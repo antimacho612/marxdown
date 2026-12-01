@@ -31,7 +31,7 @@ serde_json = "1"
 # 開いているファイルの変更監視（F-EDIT-16 / N-REL-02）。
 # デバウンス込みの `notify-debouncer-full` を通して使う。
 # イベント駆動であり、アイドル時のポーリングを増やさないことが採用の前提。
-notify = "8"
+notify = "9"
 notify-debouncer-full = "0.7"
 
 # 自動更新（F-OS-06 / ADR-0024）。`dialog` と同じく Rust 側だけに入れ、JS の `@tauri-apps/plugin-updater` は入れない。
