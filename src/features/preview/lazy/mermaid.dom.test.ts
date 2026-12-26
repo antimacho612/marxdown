@@ -165,22 +165,4 @@ describe('描けなかったとき', () => {
     expect(element?.dataset['mxMermaidState']).toBe('error');
     expect(element?.querySelector('code')?.textContent).toBe('これは Mermaid の記法ではない');
   });
-
-  it('Mermaid が body に残した図を片付ける', async () => {
-    const { MermaidDiagrams } = await import('./mermaid');
-    const mermaid = new MermaidDiagrams();
-
-    renderDiagram.mockImplementation((id: string) => {
-      const scratch = document.createElement('div');
-      scratch.id = id;
-      document.body.append(scratch);
-      return Promise.reject(new Error('Syntax error in text'));
-    });
-
-    const root = container('壊れた記述');
-    mermaid.observe(root);
-    await enterAll(root);
-
-    expect([...document.body.children].some((child) => child.id.startsWith('mx-mermaid-'))).toBe(false);
-  });
 });

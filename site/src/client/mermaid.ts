@@ -7,7 +7,7 @@ const sources = new WeakMap<HTMLElement, string>();
 
 async function initialize(): Promise<typeof mermaid> {
   const { default: module } = await import('mermaid');
-  module.initialize({ startOnLoad: false, securityLevel: 'strict', htmlLabels: false });
+  module.initialize({ startOnLoad: false, securityLevel: 'strict' });
   return module;
 }
 
@@ -41,8 +41,6 @@ async function draw(element: HTMLElement): Promise<void> {
     element.dataset['mxMermaidState'] = 'done';
   } catch {
     element.dataset['mxMermaidState'] = 'error';
-  } finally {
-    document.querySelector(`#d${id}`)?.remove();
   }
 }
 

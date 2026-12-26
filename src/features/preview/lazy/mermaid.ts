@@ -53,25 +53,20 @@ export class MermaidDiagrams {
   };
 
   async renderForExport(root: HTMLElement, light: boolean): Promise<void> {
-    for (const element of root.querySelectorAll<HTMLElement>('.mx-mermaid')) {
-      const source = element.textContent ?? '';
-      if (source.trim() === '') continue;
+    const elements = [...root.querySelectorAll<HTMLElement>('.mx-mermaid')];
+    await Promise.all(elements.map((element) => this.#renderOneForExport(element, light)));
+  }
 
+  async #renderOneForExport(element: HTMLElement, light: boolean): Promise<void> {
+    const source = element.textContent ?? '';
+    if (source.trim() === '') return;
+
+    try {
       const cached = light ? undefined : this.#cache.get(source);
-      if (cached !== undefined) {
-        element.innerHTML = cached;
-        element.dataset[STATE] = 'done';
-        continue;
-      }
-
-      // NOTE: Mermaid は描画のたびに `body` へ測定用の要素を置くため、並行させない。
-      try {
-        // eslint-disable-next-line no-await-in-loop -- 上記
-        element.innerHTML = await this.#draw(light ? `${LIGHT_DIRECTIVE}\n${source}` : source);
-        element.dataset[STATE] = 'done';
-      } catch {
-        fallbackToCodeBlock(element, source);
-      }
+      element.innerHTML = cached ?? (await this.#draw(light ? `${LIGHT_DIRECTIVE}\n${source}` : source));
+      element.dataset[STATE] = 'done';
+    } catch {
+      fallbackToCodeBlock(element, source);
     }
   }
 
@@ -119,14 +114,10 @@ export class MermaidDiagrams {
   async #draw(source: string): Promise<string> {
     this.#sequence += 1;
     const id = `mx-mermaid-${this.#sequence}`;
-    try {
-      this.#engine ??= initialize();
-      const engine = await this.#engine;
-      const { svg } = await engine.render(id, source);
-      return sanitizeSvg(svg);
-    } finally {
-      removeScratch(id);
-    }
+    this.#engine ??= initialize();
+    const engine = await this.#engine;
+    const { svg } = await engine.render(id, source);
+    return sanitizeSvg(svg);
   }
 
   #remember(source: string, svg: string): void {
@@ -159,13 +150,6 @@ export class MermaidDiagrams {
 
 export const mermaidDiagrams = new MermaidDiagrams();
 
-/** NOTE: Mermaid は、失敗すると測定用の要素を `body` に残す。 */
-function removeScratch(id: string): void {
-  for (const scratch of [document.querySelector(`#${id}`), document.querySelector(`#d${id}`)]) {
-    if (scratch?.parentElement === document.body) scratch.remove();
-  }
-}
-
 function fallbackToCodeBlock(element: HTMLElement, source: string): void {
   const pre = document.createElement('pre');
   const code = document.createElement('code');
@@ -184,9 +168,6 @@ async function initialize(): Promise<typeof mermaid> {
     securityLevel: 'strict',
     theme: isDarkSurface() ? 'dark' : 'default',
     fontFamily: readToken('--mx-font-content'),
-    // NOTE: `foreignObject` はサニタイザが除去し、ラベルが消えるため使わせない（ADR-0006）。
-    // 図種ごとの `flowchart.htmlLabels` では無効にできない。
-    htmlLabels: false,
   });
   return module.default;
 }

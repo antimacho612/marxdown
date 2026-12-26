@@ -13,33 +13,7 @@ const host = process.env.TAURI_DEV_HOST;
  * NOTE: 一覧に無い依存は `shared-*` に数えられ、critical path の計測値が増える。
  * `dompurify` と `katex` は直接使うため含めない。
  */
-const MERMAID_PACKAGES = [
-  '@braintree',
-  '@iconify',
-  '@mermaid-js',
-  '@upsetjs',
-  'cytoscape',
-  'cytoscape-cose-bilkent',
-  'cytoscape-fcose',
-  'd3',
-  'dagre-d3-es',
-  'dayjs',
-  'delaunator',
-  'es-toolkit',
-  'fastdom',
-  'internmap',
-  'khroma',
-  'marked',
-  'mermaid',
-  'path-data-parser',
-  'points-on-curve',
-  'points-on-path',
-  'robust-predicates',
-  'roughjs',
-  'stylis',
-  'ts-dedent',
-  'uuid',
-];
+const MERMAID_PACKAGES = ['@mermaid-js', 'mermaid'];
 
 /** 対象の WebView はすべて woff2 に対応するため、残りの 2 形式は同梱しない。 */
 function katexWoff2Only(): Plugin {
