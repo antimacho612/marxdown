@@ -25,9 +25,9 @@
           <div class="speed__stat" data-reveal style:--reveal-delay={120 + index * 90}>
             <dt>{stat.label}</dt>
             <dd>
-              <span class="speed__value" data-count={stat.value}>{stat.value}</span><span class="speed__unit"
-                >{stat.unit}</span
-              >
+              <span class="speed__value" data-count={stat.value}>{stat.value}</span><span class="speed__unit">
+                {stat.unit}
+              </span>
             </dd>
           </div>
         {/each}

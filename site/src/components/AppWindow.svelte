@@ -90,9 +90,9 @@
               {#if item.folder}
                 <svg class="mw__tree-chevron" viewBox="0 0 16 16" width="12" height="12"><path d="M6 4l4 4-4 4" /></svg>
               {:else}
-                <svg class="mw__tree-file" viewBox="0 0 16 16" width="12" height="12"
-                  ><path d="M4 2h5l3 3v9H4zM9 2v3h3" /></svg
-                >
+                <svg class="mw__tree-file" viewBox="0 0 16 16" width="12" height="12">
+                  <path d="M4 2h5l3 3v9H4zM9 2v3h3" />
+                </svg>
               {/if}
               <span>{item.name}</span>
             </li>
