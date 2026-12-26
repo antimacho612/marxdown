@@ -45,9 +45,8 @@ it('Preview、Edit、Split を行き来しても、カーソルとスクロー�
   await setMode('preview');
   await expect.poll(currentEditScope).toEqual({ kind: 'none' });
   await setMode('edit');
-  await nextFrames();
-  expect(currentEditScope()).toEqual({ kind: 'document' });
-  expect(editor.getScrollTop()).toBe(1500);
+  await expect.poll(currentEditScope).toEqual({ kind: 'document' });
+  await expect.poll(() => editor.getScrollTop()).toBe(1500);
 
   await setMode('split');
   await nextFrames();
@@ -55,16 +54,20 @@ it('Preview、Edit、Split を行き来しても、カーソルとスクロー�
   expect(editor.getScrollTop()).toBe(1500);
 });
 
+/** NOTE: 同期は `setMode` の完了より後に始まるため、始まるまで位置を変え続ける。 */
+function previewTopAfterScrolling(top: number): number {
+  editor.setScrollTop(editor.getScrollTop() === top ? top + 1 : top);
+  return preview?.scrollTop ?? Number.NaN;
+}
+
 it('Split のときだけスクロールが同期する', async () => {
   await setMode('split');
-  await nextFrames();
-  editor.setScrollTop(0);
-  await expect.poll(() => preview.scrollTop).toBe(0);
-  editor.setScrollTop(2000);
-  await expect.poll(() => preview.scrollTop).toBeGreaterThan(500);
+  await expect.poll(() => previewTopAfterScrolling(0)).toBeLessThan(10);
+  await expect.poll(() => previewTopAfterScrolling(2000)).toBeGreaterThan(500);
 
   await setMode('edit');
   await setMode('preview');
+  await expect.poll(currentEditScope).toEqual({ kind: 'none' });
   await nextFrames();
   const before = preview.scrollTop;
   editor.setScrollTop(0);
