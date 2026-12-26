@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 
-import { run } from '../../../../tests/editor-harness';
+import { run, runAt } from '../../../../tests/editor-harness';
 import { continuationOf, continueList, deleteMarkupBackward } from './enter';
 
 describe('継続の組み立て (continuationOf)', () => {
@@ -56,6 +56,19 @@ describe('Enter で続ける (F-EDIT-09, 10)', () => {
 
   it('選択範囲は置き換わる', () => {
     expect(run(continueList, '- a|bc|d')).toBe('- a\n- |d');
+  });
+
+  it.each(['|- a', '|1. a', '|- [ ] a', '|> a', '  |- a', '|  - a', '-| a', '|- ', '|- a|'])(
+    '記法の途中や手前なら手を引く: %s',
+    (source) => {
+      expect(run(continueList, source)).toBeNull();
+    },
+  );
+
+  it('複数カーソルでは、記法の手前のカーソルだけ通常の改行になる', () => {
+    const atEndAndLineStart = [[3], [4]];
+    expect(runAt(continueList, '- a\n- b', atEndAndLineStart)).toBe('- a\n- |\n\n|- b');
+    expect(runAt(continueList, '- a\n  - b', atEndAndLineStart)).toBe('- a\n- |\n\n|  - b');
   });
 
   it('リストでなければ手を引く', () => {

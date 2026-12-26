@@ -3,6 +3,7 @@
  * 後続の項目の番号は変更しない（N-CMP-03）。
  */
 import { byRange, lineInfo, offsetRange, type MarkdownEdit } from './edits';
+import type { monaco } from './monaco';
 
 /** NOTE: `- [ ] ` は `- ` にも一致するため、箇条書きより先に判定する。 */
 const TASK = /^([\t ]*)([-*+] )\[[ xX]\] (.*)$/;
@@ -53,19 +54,28 @@ function indentOf(text: string): string {
   return /^[\t ]*/.exec(text)?.[0] ?? '';
 }
 
+/** NOTE: 記法の途中や手前で継続すると `- - a` のように記法が重複するため、`null` を返して通常の改行にする。 */
+function continuationAt(model: monaco.editor.ITextModel, offset: number): Continuation | null {
+  const line = lineInfo(model, model.getPositionAt(offset).lineNumber);
+  const continuation = continuationOf(line.text);
+  if (!continuation || offset - line.from < continuation.markerLength) return null;
+  return continuation;
+}
+
 export const continueList: MarkdownEdit = (model, selections) => {
   if (selections.length === 0) return null;
 
-  const lines = selections.map((selection) => lineInfo(model, selection.startLineNumber));
-  const continuations = lines.map((line) => continuationOf(line.text));
+  const continuations = selections.map((selection) =>
+    continuationAt(model, model.getOffsetAt(selection.getStartPosition())),
+  );
   if (continuations.every((continuation) => continuation === null)) return null;
 
   return byRange(model, selections, ({ from, to }) => {
     const line = lineInfo(model, model.getPositionAt(from).lineNumber);
-    const continuation = continuationOf(line.text);
+    const continuation = continuationAt(model, from);
 
     if (!continuation) {
-      const insert = `\n${indentOf(line.text)}`;
+      const insert = `\n${indentOf(line.text).slice(0, from - line.from)}`;
       return { edits: [{ from, to, text: insert }], select: { from: from + insert.length, to: from + insert.length } };
     }
 
