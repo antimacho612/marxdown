@@ -58,7 +58,7 @@
       const tab = workspace.tabs.find((t) => t.id === dragging);
       if (tab === undefined) return;
       const shown = { name: nameOf(tab), dirty: tab.isDirty };
-      void loadHandoff().then((module) => module.trackOutside(shown));
+      void loadHandoff().then((module) => module.tabDrag.trackOutside(shown));
       return;
     }
 
@@ -69,7 +69,7 @@
   function comeBack(): void {
     if (!away) return;
     away = false;
-    void loadHandoff().then((module) => module.returnToWindow());
+    void loadHandoff().then((module) => module.tabDrag.returnToWindow());
   }
 
   function outside(event: PointerEvent): boolean {
@@ -111,7 +111,7 @@
 
   async function detachTab(id: number, position: { x: number; y: number }, leftWindow: boolean): Promise<void> {
     const module = await loadHandoff();
-    const target = await module.dropOutside();
+    const target = await module.tabDrag.drop();
     if (target !== null) {
       await module.moveTabToWindow(id, target);
       return;

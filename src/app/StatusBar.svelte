@@ -1,22 +1,23 @@
 <script lang="ts">
-  import { documentStore, effectiveEol, nextEol as nextEolOf, notifyStatus, toggleEol } from '@/features/document';
   import { formatZoom } from '@/features/preview';
   import { viewStore } from '@/features/view';
+  import { shown } from '@/features/workspace';
   import { t } from '@/i18n';
   import { splitPath } from '@/lib/path';
+  import { statusMessage } from '@/lib/status-message.svelte';
 
   import StatusBarButton from './StatusBarButton.svelte';
   import StatusMenuButton from './StatusMenuButton.svelte';
 
-  const meta = $derived(documentStore.meta);
-  const message = $derived(documentStore.statusMessage);
-  const textStats = $derived(documentStore.textStats);
-  const stats = $derived(documentStore.stats);
+  const meta = $derived(shown.session.meta);
+  const message = $derived(statusMessage.current);
+  const textStats = $derived(shown.textStats);
+  const stats = $derived(shown.stats);
 
-  const cursor = $derived(viewStore.mode === 'preview' ? null : documentStore.cursor);
+  const cursor = $derived(viewStore.mode === 'preview' ? null : shown.cursor);
 
-  const eol = $derived(effectiveEol());
-  const nextEol = $derived(nextEolOf());
+  const eol = $derived(shown.session.eol);
+  const nextEol = $derived(shown.session.nextEol);
 
   const path = $derived.by(() => {
     const full = meta?.path ?? null;
@@ -26,13 +27,13 @@
   });
 
   async function copyPath(): Promise<void> {
-    const full = documentStore.meta?.path;
+    const full = shown.session.meta?.path;
     if (!full) return;
     try {
       await navigator.clipboard.writeText(full);
-      notifyStatus(t.status.pathCopied);
+      statusMessage.show(t.status.pathCopied);
     } catch {
-      notifyStatus(t.status.pathCopyFailed);
+      statusMessage.show(t.status.pathCopyFailed);
     }
   }
 </script>
@@ -42,7 +43,7 @@
     <StatusMenuButton kind="mode" label={t.status.mode[viewStore.mode]} title={t.status.modeSwitch} />
     <StatusMenuButton kind="encoding" label={t.status.encoding[meta.encoding]} title={t.status.encodingReinterpret} />
     {#if eol && nextEol}
-      <StatusBarButton onclick={() => toggleEol()} title={t.status.eolConvert(nextEol)}>
+      <StatusBarButton onclick={() => shown.session.toggleEol()} title={t.status.eolConvert(nextEol)}>
         {eol.toUpperCase()}
       </StatusBarButton>
     {/if}

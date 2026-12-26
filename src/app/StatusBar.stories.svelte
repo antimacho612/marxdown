@@ -1,8 +1,9 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
-  import { documentStore, type StoredMeta } from '@/features/document';
   import { viewStore } from '@/features/view';
+  import { shown, type StoredMeta } from '@/features/workspace';
+  import { statusMessage } from '@/lib/status-message.svelte';
   import type { ViewMode } from '@/platform';
 
   import StatusBar from './StatusBar.svelte';
@@ -25,12 +26,13 @@
 
   function seed(meta: StoredMeta | null, zoom = 1, mode: ViewMode = 'preview', message: string | null = null) {
     return () => {
-      documentStore.meta = meta;
-      documentStore.statusMessage = message;
-      documentStore.textStats = meta ? { chars: 12_345, words: 2100, readingMinutes: 4 } : null;
+      shown.session.meta = meta;
+      if (message === null) statusMessage.clear();
+      else statusMessage.show(message);
+      shown.textStats = meta ? { chars: 12_345, words: 2100, readingMinutes: 4 } : null;
       viewStore.zoom = zoom;
       viewStore.mode = mode;
-      documentStore.cursor = mode === 'preview' ? null : { line: 42, column: 8 };
+      shown.cursor = mode === 'preview' ? null : { line: 42, column: 8 };
     };
   }
 </script>

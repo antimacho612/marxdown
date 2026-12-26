@@ -1,6 +1,7 @@
+import { setTreeRoot, treeDrop } from '@/features/explorer';
 import { openLeftPane } from '@/features/panes';
 import { isSatellite } from '@/features/view';
-import { setTreeRoot, treeDropHandler, workspace } from '@/features/workspace';
+import { workspace } from '@/features/workspace';
 import type { Platform } from '@/platform';
 
 /** NOTE: ドラッグ中は `over` が毎フレーム発火するため、Svelte を通さない。 */
@@ -12,7 +13,7 @@ export function installDrop({ explorer, windows }: Pick<Platform, 'explorer' | '
   };
 
   const stopFiles = windows.onDragDrop((event) => {
-    const tree = treeDropHandler();
+    const tree = treeDrop.handler;
     if (event.type === 'over') {
       highlight(tree?.over(event.x, event.y) !== true);
       return;

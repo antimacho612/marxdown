@@ -2,7 +2,7 @@
  * NOTE: provider を登録すると、Monaco は字下げと region の印による折りたたみを行わなくなる。
  * 範囲は行を走査せず、アウトラインと同じ見出しから作る。
  */
-import { liveRender } from '@/features/document';
+import { liveRender } from '@/features/workspace';
 
 import { headingRanges } from './heading-ranges';
 import { MARKDOWN_LANGUAGE_ID, monaco } from './monaco';

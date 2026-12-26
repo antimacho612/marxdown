@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { registerAppCommands } from '@/app/commands';
-import { documentStore, recentStore } from '@/features/document';
 import { initWindowRole, viewStore } from '@/features/view';
+import { recentStore, shown } from '@/features/workspace';
 import type { DocumentMeta } from '@/platform';
 
 import { buildMenu, MENU_RECENT_SHOWN, type MenuAction, type MenuGroup, type MenuItem } from './items';
@@ -43,7 +43,7 @@ function label(groups: MenuGroup[], itemId: string): string | undefined {
 
 beforeEach(() => {
   initWindowRole({ role: 'main' });
-  documentStore.meta = null;
+  shown.session.meta = null;
   recentStore.entries = [];
   viewStore.mode = 'preview';
   viewStore.zoom = 1;
@@ -64,7 +64,7 @@ describe('ハンバーガーメニューの項目', () => {
   });
 
   it('ファイルを開くと、その文書に対する操作が増える', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
 
     expect(ids(buildMenu())).toEqual([
       'open',
@@ -90,7 +90,7 @@ describe('ハンバーガーメニューの項目', () => {
   });
 
   it('サテライトでは、ペインとファイルツリーの項目を並べない (F-OPEN-06)', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
     initWindowRole({ role: 'satellite' });
 
     const ids = new Set(buildMenu().flatMap((g) => g.items.map((i) => i.id)));
@@ -102,7 +102,7 @@ describe('ハンバーガーメニューの項目', () => {
   });
 
   it('検索のラベルは、いま見ている面で変わる', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
 
     viewStore.mode = 'preview';
     expect(label(buildMenu(), 'search')).toBe('プレビュー内を検索');
@@ -112,7 +112,7 @@ describe('ハンバーガーメニューの項目', () => {
   });
 
   it('置換は Edit モードのときだけ並べる', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
 
     viewStore.mode = 'preview';
     expect(ids(buildMenu())).not.toContain('replace');
@@ -130,13 +130,13 @@ describe('ハンバーガーメニューの項目', () => {
   });
 
   it('書き出しの形式はサブメニューに並べる (F-VIEW-18)', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
 
     expect(submenu(buildMenu(), 'export')?.map((i) => i.id)).toEqual(['export-html', 'export-pdf']);
   });
 
   it('表示倍率は現在値つきの 1 行にまとめる (F-VIEW-11)', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
     viewStore.zoom = 1.25;
 
     const zoom = item(buildMenu(), 'zoom');
@@ -150,7 +150,7 @@ describe('ハンバーガーメニューの項目', () => {
   });
 
   it('表示倍率が端に達すると、その側のボタンを無効として示す', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
 
     viewStore.zoom = 0.5;
     const min = item(buildMenu(), 'zoom');
@@ -183,12 +183,12 @@ describe('ハンバーガーメニューの項目', () => {
   it('ファイルを開いていてもいなくても、終了できる', () => {
     expect(ids(buildMenu())).toContain('quit');
 
-    documentStore.meta = META;
+    shown.session.meta = META;
     expect(ids(buildMenu())).toContain('quit');
   });
 
   it('項目の id が重複しない', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
     recentStore.entries = [{ path: META.path, openedAtMs: 0 }];
 
     const groups = buildMenu();

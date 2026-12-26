@@ -1,6 +1,6 @@
-import { saveCurrent } from '@/features/document';
 import { getPlatform } from '@/platform';
 
+import { saveCurrent } from './save';
 import { isShown, workspace } from './workspace.svelte';
 
 /** 終了や更新の前に確認するのは Rust 側のため、表示していないタブも含めた状態を伝える（N-REL-01）。 */

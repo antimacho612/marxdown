@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { documentStore, reloadCurrent } from '@/features/document';
 import { noticeStore } from '@/lib/notices.svelte';
 import type { DocumentPayload } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
 import { closeAllTabs } from '../../../tests/workspace';
+import { reloadCurrent } from './open';
+import { shown } from './shown.svelte';
 import { workspace } from './workspace.svelte';
 
 vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
@@ -61,7 +62,7 @@ beforeEach(async () => {
   });
 
   await closeAllTabs();
-  documentStore.meta = null;
+  shown.session.meta = null;
 });
 
 afterEach(() => {
@@ -75,12 +76,12 @@ describe('戻る / 進む (F-NAV-07 / Alt+← / Alt+→)', () => {
 
     await workspace.goBack();
 
-    expect(documentStore.meta?.path).toBe('a.md');
+    expect(shown.session.meta?.path).toBe('a.md');
     expect(workspace.active?.history.canGoForward).toBe(true);
 
     await workspace.goForward();
 
-    expect(documentStore.meta?.path).toBe('b.md');
+    expect(shown.session.meta?.path).toBe('b.md');
   });
 
   it('読んでいた位置ごと戻る', async () => {
@@ -104,7 +105,7 @@ describe('戻る / 進む (F-NAV-07 / Alt+← / Alt+→)', () => {
 
     await workspace.goBack();
 
-    expect(documentStore.meta?.path).toBe('a.md');
+    expect(shown.session.meta?.path).toBe('a.md');
     expect(workspace.active?.history.canGoBack).toBe(false);
   });
 
@@ -115,7 +116,7 @@ describe('戻る / 進む (F-NAV-07 / Alt+← / Alt+→)', () => {
     await workspace.goBack();
     await workspace.goBack();
 
-    expect(documentStore.meta?.path).toBe('a.md');
+    expect(shown.session.meta?.path).toBe('a.md');
   });
 
   it('戻った先が消えていたら、押した回数と段数がずれない', async () => {
@@ -126,7 +127,7 @@ describe('戻る / 進む (F-NAV-07 / Alt+← / Alt+→)', () => {
 
     await workspace.goBack();
 
-    expect(documentStore.meta?.path).toBe('c.md');
+    expect(shown.session.meta?.path).toBe('c.md');
     expect(noticeStore.current?.level).toBe('error');
 
     expect(workspace.active?.history.canGoBack).toBe(true);

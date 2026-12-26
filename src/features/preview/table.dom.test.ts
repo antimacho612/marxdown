@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { measureTables, observeTables, releaseTables } from './table';
+import { measureTables, TableObserver } from './table';
 
 const CONTENT_WIDTH = 600;
 const PANE_WIDTH = 900;
@@ -20,6 +20,7 @@ function addTable(container: HTMLElement, natural: number): HTMLElement {
   return table;
 }
 
+const tables = new TableObserver();
 let container: HTMLElement;
 
 beforeEach(() => {
@@ -29,7 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  releaseTables();
+  tables.release();
 });
 
 describe('表の幅の判定（features/preview/table.ts）', () => {
@@ -106,10 +107,10 @@ describe('幅の監視（N-PERF-05 / N-PERF-06）', () => {
     );
 
     addTable(container, 400);
-    observeTables(container);
+    tables.observe(container);
     expect(observe).toHaveBeenCalledTimes(1);
 
-    releaseTables();
+    tables.release();
 
     expect(disconnect).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();

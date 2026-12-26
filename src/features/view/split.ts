@@ -1,3 +1,4 @@
+import { debounce, PERSIST_DELAY_MS } from '@/lib/debounce';
 import { getPlatform, SPLIT_DEFAULT, SPLIT_MAX, SPLIT_MIN, type Bootstrap } from '@/platform';
 
 import { viewStore } from './store.svelte';
@@ -6,10 +7,9 @@ import { viewStore } from './store.svelte';
 const EDITOR_VARIABLE = '--mx-split-editor';
 const PREVIEW_VARIABLE = '--mx-split-preview';
 
-/** 永続化を待つ時間。`panes.ts` と揃えてある。 */
-const PERSIST_DEBOUNCE_MS = 400;
-
-let persistTimer: ReturnType<typeof setTimeout> | null = null;
+const schedulePersist = debounce(() => {
+  void getPlatform().settings.setSplit(viewStore.split);
+}, PERSIST_DELAY_MS);
 
 export function initSplit(bootstrap: Bootstrap | null): void {
   applySplit(clampSplit(bootstrap?.split ?? SPLIT_DEFAULT));
@@ -22,7 +22,7 @@ export function setSplit(split: number, persist = true): number {
   return next;
 }
 
-export function resetSplit(): void {
+export function restoreDefaultSplit(): void {
   setSplit(SPLIT_DEFAULT);
 }
 
@@ -36,12 +36,4 @@ function applySplit(split: number): void {
   const style = document.documentElement.style;
   style.setProperty(EDITOR_VARIABLE, `${split}fr`);
   style.setProperty(PREVIEW_VARIABLE, `${1 - split}fr`);
-}
-
-function schedulePersist(): void {
-  if (persistTimer !== null) clearTimeout(persistTimer);
-  persistTimer = setTimeout(() => {
-    persistTimer = null;
-    void getPlatform().settings.setSplit(viewStore.split);
-  }, PERSIST_DEBOUNCE_MS);
 }

@@ -31,8 +31,7 @@ export interface RenderConfig {
   syntax?: readonly string[];
 }
 
-let cached: MarkdownIt | null = null;
-let cachedKey: string | null = null;
+let cached: { key: string; md: MarkdownIt } | null = null;
 
 /** NOTE: 追加記法の読み込みが済むと、設定が同じでも結果が変わるため、読み込み済みのものだけを含める。 */
 function configKey(config: RenderConfig): string {
@@ -76,11 +75,8 @@ export function createMarkdownIt(config: RenderConfig = {}): MarkdownIt {
 
 export function getMarkdownIt(config: RenderConfig = {}): MarkdownIt {
   const key = configKey(config);
-  if (cached === null || cachedKey !== key) {
-    cached = createMarkdownIt(config);
-    cachedKey = key;
-  }
-  return cached;
+  if (cached?.key !== key) cached = { key, md: createMarkdownIt(config) };
+  return cached.md;
 }
 
 export function slugifyHeading(text: string): string {

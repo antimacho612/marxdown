@@ -1,7 +1,7 @@
-import { documentStore, ENCODINGS, reinterpret } from '@/features/document';
 import { setMode } from '@/features/mode';
 import { applyZoom, formatZoom, ZOOM_STEPS } from '@/features/preview';
 import { viewStore } from '@/features/view';
+import { ENCODINGS, reinterpret, shown } from '@/features/workspace';
 import { t } from '@/i18n';
 import type { Encoding, ViewMode } from '@/platform';
 
@@ -35,7 +35,7 @@ export function statusMenuItems(kind: StatusMenuKind): StatusMenuItem[] {
 }
 
 function encodingItems(): StatusMenuItem[] {
-  const current = documentStore.meta?.encoding;
+  const current = shown.session.meta?.encoding;
   return ENCODINGS.map((encoding) => ({
     id: encoding,
     label: t.status.encoding[encoding],

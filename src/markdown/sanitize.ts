@@ -1,5 +1,6 @@
 import DOMPurify, { type Config } from 'dompurify';
 
+import { once } from '@/lib/once';
 import { PREVIEW_SELECTOR } from '@/lib/preview-element';
 import { formatSrcset, parseSrcset } from '@/lib/srcset';
 
@@ -31,12 +32,7 @@ function filterSrcset(value: string): string {
   return formatSrcset(parseSrcset(value).filter((candidate) => isAllowedUri(candidate.url)));
 }
 
-let configured = false;
-
-function configure(): void {
-  if (configured) return;
-  configured = true;
-
+const configure = once(() => {
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     if (!(node instanceof Element)) return;
 
@@ -66,7 +62,7 @@ function configure(): void {
       node.removeAttribute('target');
     }
   });
-}
+});
 
 const CONFIG: Config = {
   // NOTE: `button` 以降は、本文に操作できる部品を置かないために加えている。

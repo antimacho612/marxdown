@@ -2,12 +2,6 @@
 
 const TOLERANCE = 1;
 
-/** NOTE: 高さは属性の付け外しでも変わり、循環的な再計算になるため幅だけを見る。 */
-let lastWidth = 0;
-
-let observer: ResizeObserver | null = null;
-let observed: HTMLElement | null = null;
-
 function overflows(table: HTMLElement): boolean {
   return table.scrollWidth - table.clientWidth > TOLERANCE;
 }
@@ -37,28 +31,30 @@ export function measureTables(container: HTMLElement): void {
   }
 }
 
-export function observeTables(container: HTMLElement): void {
-  measureTables(container);
+/** 本文の幅が変わるたびに、表を測り直す。 */
+export class TableObserver {
+  #observed: { container: HTMLElement; observer: ResizeObserver } | null = null;
 
-  if (observed === container) return;
-  observer?.disconnect();
-  observed = container;
-  lastWidth = container.clientWidth;
+  observe(container: HTMLElement): void {
+    measureTables(container);
+    if (this.#observed?.container === container) return;
+    this.release();
 
-  observer ??= new ResizeObserver((entries) => {
-    const width = entries[0]?.contentRect.width ?? 0;
-    if (Math.abs(width - lastWidth) < TOLERANCE) return;
-    lastWidth = width;
-    if (observed) measureTables(observed);
-  });
+    // NOTE: 高さは属性の付け外しでも変わり、循環的な再計算になるため幅だけを見る。
+    let lastWidth = container.clientWidth;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? 0;
+      if (Math.abs(width - lastWidth) < TOLERANCE) return;
+      lastWidth = width;
+      measureTables(container);
+    });
+    observer.observe(container);
+    this.#observed = { container, observer };
+  }
 
-  observer.observe(container);
-}
-
-/** 常駐するため、閉じた文書の監視を残さない。 */
-export function releaseTables(): void {
-  observer?.disconnect();
-  observer = null;
-  observed = null;
-  lastWidth = 0;
+  /** 常駐するため、閉じた文書の監視を残さない。 */
+  release(): void {
+    this.#observed?.observer.disconnect();
+    this.#observed = null;
+  }
 }

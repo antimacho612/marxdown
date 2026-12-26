@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
-  import { documentStore, recentStore } from '@/features/document';
+  import { recentStore, shown } from '@/features/workspace';
   import type { DocumentMeta } from '@/platform';
 
   import AppMenu from './AppMenu.svelte';
@@ -31,7 +31,7 @@
 
   function seed(meta: DocumentMeta | null, paths: string[]) {
     return () => {
-      documentStore.meta = meta;
+      shown.session.meta = meta;
       recentStore.entries = paths.map((path, i) => ({ path, openedAtMs: i }));
     };
   }

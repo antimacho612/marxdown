@@ -2,9 +2,9 @@
  * NOTE: エディターを破棄すると Undo 履歴が失われるため、表示は属性で切り替える。
  * `display: none` の要素は `scrollTop` を保てないため、保存して戻す。
  */
-import { documentStore, liveRender, scrollTopOf, type StoredMeta } from '@/features/document';
 import { mountEditorLazily, setEditScopeLazily, setSplitSyncLazily, type EditScope } from '@/features/editor';
 import { viewStore } from '@/features/view';
+import { liveRender, scrollTopOf, shown, type StoredMeta } from '@/features/workspace';
 import { t } from '@/i18n';
 import { noticeStore } from '@/lib/notices.svelte';
 import { previewElement } from '@/lib/preview-element';
@@ -68,7 +68,7 @@ export async function setMode(mode: ViewMode): Promise<void> {
   const willBeVisible = isPreviewVisible(mode);
 
   if (wasVisible && !willBeVisible) {
-    const { session } = documentStore;
+    const { session } = shown;
     session.scrollTop = scrollTopOf(session);
     // NOTE: パネルは `document.body` にあるため、閉じないと非表示の面の上に残る。
     find.closePreview();
@@ -133,13 +133,13 @@ export function isPreviewVisible(mode: ViewMode): boolean {
 /** NOTE: 属性の変更直後はレイアウトが確定していないため、次のフレームで設定し直す。 */
 function restorePreviewScroll(): void {
   const container = previewElement();
-  const { session } = documentStore;
+  const { session } = shown;
   const { scrollTop } = session;
   if (!container) return;
 
   // NOTE: 非表示にする前の位置をブラウザーが復元するため、先頭へ戻す場合も設定する。
   container.scrollTop = scrollTop;
   requestAnimationFrame(() => {
-    if (documentStore.session === session && container.scrollTop < scrollTop) container.scrollTop = scrollTop;
+    if (shown.session === session && container.scrollTop < scrollTop) container.scrollTop = scrollTop;
   });
 }

@@ -230,3 +230,22 @@ export async function waitForEditorText(needle: string): Promise<void> {
     { timeout: 20_000, timeoutMsg: `エディターに「${needle}」が現れなかった` },
   );
 }
+
+/** 失敗したときに、アプリの画面が表示されているかと、起動時に受け取った値を調べる。 */
+export async function describePage(): Promise<string> {
+  const page = await browser.execute(() => {
+    const bootstrap = (globalThis as { __MARXDOWN_BOOTSTRAP__?: { session?: string[]; sessionActive?: number } })
+      .__MARXDOWN_BOOTSTRAP__;
+    return {
+      href: location.href,
+      readyState: document.readyState,
+      visibility: document.visibilityState,
+      hasShell: document.querySelector('.mx-statusbar') !== null,
+      tabs: [...document.querySelectorAll('.mx-tab__name')].map((element) => element.textContent),
+      notice: document.querySelector('.mx-notice')?.textContent ?? null,
+      session: bootstrap?.session ?? null,
+      sessionActive: bootstrap?.sessionActive ?? null,
+    };
+  });
+  return JSON.stringify(page, null, 2);
+}

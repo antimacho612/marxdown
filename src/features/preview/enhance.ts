@@ -8,10 +8,12 @@ import { dirOf } from '@/lib/path';
 import { formatSrcset, parseSrcset } from '@/lib/srcset';
 import { getPlatform, type CoreError } from '@/platform';
 
-import { releaseMarp } from './marp';
-import { observeTables, releaseTables } from './table';
+import { releaseLazyResources, releaseOnClose } from './lazy-resources';
+import { TableObserver } from './table';
 
 const DONE = 'mxEnhanced';
+
+const tables = new TableObserver();
 
 export interface EnhanceOptions {
   baseDir: string;
@@ -19,7 +21,7 @@ export interface EnhanceOptions {
 
 export function enhance(container: HTMLElement, options: EnhanceOptions): void {
   // 後に回すと、読み始めてから表の見た目が変わる。
-  observeTables(container);
+  tables.observe(container);
   void enhanceCodeBlocks(container);
   void enhanceImages(container, options.baseDir);
   void enhanceMath(container);
@@ -28,23 +30,18 @@ export function enhance(container: HTMLElement, options: EnhanceOptions): void {
 
 /** NOTE: 描画のたびに呼ぶとキャッシュが空になり、Split の編集中に全図が再描画される。 */
 export function releasePreviewResources(): void {
-  disposeMermaid?.();
-  disposeMermaid = null;
-  releaseTables();
-  releaseMarp();
+  releaseLazyResources();
+  tables.release();
 }
-
-/** `main` から Mermaid を静的に参照しないよう、関数だけを保持する。 */
-let disposeMermaid: (() => void) | null = null;
 
 async function enhanceMermaid(container: HTMLElement): Promise<void> {
   if (container.querySelector('.mx-mermaid') === null) return;
 
-  const { observeMermaid, disposeMermaid: dispose } = await import('./lazy/mermaid');
-  disposeMermaid = dispose;
+  const { mermaidDiagrams } = await import('./lazy/mermaid');
+  releaseOnClose(mermaidDiagrams.release);
 
   if (!container.isConnected) return;
-  observeMermaid(container);
+  mermaidDiagrams.observe(container);
 }
 
 async function enhanceMath(container: HTMLElement): Promise<void> {

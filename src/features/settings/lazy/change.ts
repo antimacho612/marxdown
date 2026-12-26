@@ -1,4 +1,5 @@
 import { describeOpenError } from '@/i18n/describe-error';
+import { debounce, PERSIST_DELAY_MS } from '@/lib/debounce';
 import { noticeStore } from '@/lib/notices.svelte';
 import {
   clampSetting,
@@ -12,9 +13,7 @@ import {
 import { applyAppearance } from '../appearance';
 import { settingsStore } from '../store.svelte';
 
-const PERSIST_DEBOUNCE_MS = 400;
-
-let timer: ReturnType<typeof setTimeout> | null = null;
+const schedulePersist = debounce(() => void persist(), PERSIST_DELAY_MS);
 
 /** `null` はキーの削除を表す。 */
 let pending: SettingsPatch = {};
@@ -35,14 +34,6 @@ function resolve<K extends keyof Settings>(key: K, value: Settings[K] | null): S
     return clampSetting(key, value) as Settings[K];
   }
   return value;
-}
-
-function schedulePersist(): void {
-  if (timer !== null) clearTimeout(timer);
-  timer = setTimeout(() => {
-    timer = null;
-    void persist();
-  }, PERSIST_DEBOUNCE_MS);
 }
 
 async function persist(): Promise<void> {
@@ -66,9 +57,6 @@ async function persist(): Promise<void> {
 }
 
 export async function flushSettingWrites(): Promise<void> {
-  if (timer !== null) {
-    clearTimeout(timer);
-    timer = null;
-  }
+  schedulePersist.cancel();
   await persist();
 }

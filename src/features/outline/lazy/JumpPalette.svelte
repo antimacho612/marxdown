@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { documentStore } from '@/features/document';
   import Palette, { type PaletteItem } from '@/features/palette/lazy/Palette.svelte';
+  import { shown } from '@/features/workspace';
   import { t } from '@/i18n';
 
   import { jumpToHeading } from '../jump';
@@ -11,7 +11,7 @@
 
   const { onclose }: Props = $props();
 
-  const headings = $derived(documentStore.outline);
+  const headings = $derived(shown.outline);
 
   const items = $derived<PaletteItem[]>(
     headings.map((heading) => ({

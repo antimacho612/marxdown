@@ -1,10 +1,9 @@
-import { documentStore } from '@/features/document';
+import { once } from '@/lib/once';
 
+import { shown } from '../shown.svelte';
 import { isShown, workspace } from '../workspace.svelte';
 
 let pending: Promise<boolean> = Promise.resolve(true);
-
-let watching = false;
 
 export function openPathInTemporaryTab(path: string): Promise<boolean> {
   pending = replace(path);
@@ -39,14 +38,12 @@ async function replace(path: string): Promise<boolean> {
   return true;
 }
 
-function watchEdits(): void {
-  if (watching) return;
-  watching = true;
+const watchEdits = once(() => {
   $effect.root(() => {
     $effect(() => {
-      if (!documentStore.isDirty) return;
+      if (!shown.session.isDirty) return;
       const active = workspace.active;
       if (active?.temporary && isShown(active)) active.temporary = false;
     });
   });
-}
+});

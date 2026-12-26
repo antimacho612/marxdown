@@ -2,9 +2,8 @@
 import { mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { documentStore } from '@/features/document';
 import { openPaletteLazily } from '@/features/palette';
-import { Welcome } from '@/features/workspace';
+import { shown } from '@/features/workspace';
 import type * as Commands from '@/lib/commands';
 import { commandKeys, editorCommandKeys, replaceCommandKeys, shortcutOf } from '@/lib/commands';
 import { formatShortcut, setKeyProfile } from '@/lib/shortcuts';
@@ -13,6 +12,7 @@ import { install as installMacos } from '@/platform-ui/macos';
 import { installCommands } from './commands';
 import { buildMenu, type MenuAction } from './menu/lazy/items';
 import { listedCommands } from './palette/lazy/catalog';
+import Welcome from './Welcome.svelte';
 
 const run = vi.hoisted(() => vi.fn());
 
@@ -48,7 +48,7 @@ function press(shortcut: string, init: KeyboardEventInit = {}): KeyboardEvent {
 }
 
 beforeEach(() => {
-  documentStore.meta = null;
+  shown.session.meta = null;
   uninstall = installCommands();
   run.mockClear();
 });
@@ -74,15 +74,17 @@ describe('コマンドの表とキー', () => {
   });
 
   it('パレットに出るキーは、押すとそのコマンドが動くキーと同じである', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
     const works = new Set([...commandKeys(), ...editorCommandKeys()].map(({ id, key }) => `${id} ${key}`));
-    const shown = listedCommands().flatMap(({ id, shortcut }) => (shortcut === undefined ? [] : [`${id} ${shortcut}`]));
-    expect(shown.length).toBeGreaterThan(15);
-    expect(shown.filter((entry) => !works.has(entry))).toEqual([]);
+    const listed = listedCommands().flatMap(({ id, shortcut }) =>
+      shortcut === undefined ? [] : [`${id} ${shortcut}`],
+    );
+    expect(listed.length).toBeGreaterThan(15);
+    expect(listed.filter((entry) => !works.has(entry))).toEqual([]);
   });
 
   it('メニューに出るキーは、パレットに出るキーと同じである', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
     const palette = new Map(listedCommands().map(({ label, shortcut }) => [label, shortcut]));
     const actions = buildMenu()
       .flatMap((group) => group.items)
@@ -122,7 +124,7 @@ describe('macOS のキー', () => {
   });
 
   it('付け替えたキーを押すとコマンドが動き、パレットにもそのキーが出る', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
     press('[', { code: 'BracketLeft', metaKey: true });
     expect(run).toHaveBeenLastCalledWith('history.back', undefined);
     press('ƒ', { code: 'KeyF', metaKey: true, altKey: true });

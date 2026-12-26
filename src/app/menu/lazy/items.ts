@@ -1,7 +1,7 @@
 import { resolveCommand, type ListedId } from '@/app/palette/lazy/catalog';
-import { recentStore } from '@/features/document';
 import { formatZoom, ZOOM_MAX, ZOOM_MIN } from '@/features/preview';
 import { viewStore } from '@/features/view';
+import { recentStore } from '@/features/workspace';
 import { t } from '@/i18n';
 import { isCommandListed, runCommand } from '@/lib/commands';
 import { splitPath } from '@/lib/path';

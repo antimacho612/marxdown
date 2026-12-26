@@ -2,11 +2,11 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { documentStore, setDirty } from '@/features/document';
 import type { DocumentPayload, Platform, RecentEntry } from '@/platform';
 
 import { stubPlatform } from '../../../../tests/platform';
 import { closeAllTabs } from '../../../../tests/workspace';
+import { shown } from '../shown.svelte';
 import { workspace } from '../workspace.svelte';
 import { keepTab, keepTabOf, openPathInTemporaryTab } from './temporary-tab.svelte';
 
@@ -48,9 +48,9 @@ beforeEach(async () => {
     lifecycle: { setDirty: () => Promise.resolve(), confirmDiscard: confirmDiscard },
   });
 
-  documentStore.meta = null;
-  documentStore.eolOverride = null;
-  setDirty(false);
+  shown.session.meta = null;
+  shown.session.eolOverride = null;
+  shown.session.textDirty = false;
   await closeAllTabs();
 });
 
@@ -71,7 +71,7 @@ describe('仮タブ (ADR-0025)', () => {
     await workspace.activate(workspace.tabs[0]?.id ?? 0);
     await openPathInTemporaryTab('C:/work/c.md');
     expect(strip()).toEqual(['C:/work/a.md', 'C:/work/c.md*']);
-    expect(documentStore.meta?.path).toBe('C:/work/c.md');
+    expect(shown.session.meta?.path).toBe('C:/work/c.md');
   });
 
   it('置き換えた仮タブは「閉じたタブを再度開く」に載らない', async () => {
@@ -110,14 +110,14 @@ describe('仮タブ (ADR-0025)', () => {
 
   it('編集すると通常のタブになる', async () => {
     await openPathInTemporaryTab('C:/work/a.md');
-    setDirty(true);
+    shown.session.textDirty = true;
     flushSync();
     expect(strip()).toEqual(['C:/work/a.md']);
   });
 
   it('ダーティなタブから仮タブへ切り替えても、仮タブは固定されない', async () => {
     await workspace.openHere('C:/work/a.md');
-    setDirty(true);
+    shown.session.textDirty = true;
     await openPathInTemporaryTab('C:/work/b.md');
     flushSync();
     expect(strip()).toEqual(['C:/work/a.md', 'C:/work/b.md*']);

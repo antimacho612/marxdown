@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { documentStore } from '@/features/document';
 import { tUpdate } from '@/i18n/update';
 import { noticeStore } from '@/lib/notices.svelte';
+import { statusMessage } from '@/lib/status-message.svelte';
 import { getPlatform, type InstallRefusal, type UpdateInfo } from '@/platform';
 
 import { stubPlatform } from '../../../../tests/platform';
@@ -12,7 +12,7 @@ const INFO: UpdateInfo = { version: '0.2.0', notesUrl: 'https://example.com/v0.2
 
 afterEach(() => {
   noticeStore.current = null;
-  documentStore.statusMessage = null;
+  statusMessage.clear();
 });
 
 describe('自動の確認', () => {
@@ -39,7 +39,7 @@ describe('手動の確認', () => {
 
     await checkForUpdates();
 
-    expect(documentStore.statusMessage).toBe(tUpdate.upToDate);
+    expect(statusMessage.current).toBe(tUpdate.upToDate);
     expect(noticeStore.current).toBeNull();
   });
 

@@ -2,9 +2,9 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
   import TitleBar from '@/app/TitleBar.svelte';
-  import { documentStore } from '@/features/document';
   import { Outline } from '@/features/outline';
   import { viewStore } from '@/features/view';
+  import { shown } from '@/features/workspace';
   import type { OutlineItem } from '@/markdown/plugins/line-map';
   import type { DocumentMeta } from '@/platform';
 
@@ -36,8 +36,8 @@
 
   function seed(width: number) {
     return () => {
-      documentStore.meta = META;
-      documentStore.outline = OUTLINE;
+      shown.session.meta = META;
+      shown.outline = OUTLINE;
       viewStore.panes = { left: { open: false, width: 240 }, right: { open: true, width } };
     };
   }

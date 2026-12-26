@@ -1,5 +1,5 @@
 /** NOTE: `id` は記号だけの見出しで空になりうるため、`data-line` を優先する。 */
-import { jumpToEditorLine } from '@/features/view';
+import { scrollSync } from '@/features/view';
 import { previewElement } from '@/lib/preview-element';
 import type { OutlineItem } from '@/markdown/plugins/line-map';
 
@@ -7,7 +7,7 @@ const HEADINGS = 'h1, h2, h3, h4, h5, h6';
 
 export function jumpToHeading(item: OutlineItem): void {
   // `item.line` は 0 始まり、エディターは 1 始まりである。
-  jumpToEditorLine(item.line + 1, { focus: false });
+  scrollSync.jumpToEditorLine(item.line + 1, { focus: false });
 
   const container = previewElement();
   const target = findHeading(container, item);

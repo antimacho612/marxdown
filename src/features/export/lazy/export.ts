@@ -1,4 +1,4 @@
-import { documentStore } from '@/features/document';
+import { shown } from '@/features/workspace';
 import { t } from '@/i18n';
 import { describeOpenError } from '@/i18n/describe-error';
 import { noticeStore } from '@/lib/notices.svelte';
@@ -12,7 +12,7 @@ import { printToPdf } from './print';
 import { render } from './render';
 
 export async function exportDocument(format: ExportFormat): Promise<void> {
-  const meta = documentStore.meta;
+  const meta = shown.session.meta;
   const surface = previewElement();
   if (!meta || !surface) return;
 

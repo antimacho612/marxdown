@@ -1,5 +1,13 @@
-import { documentStore, reloadCurrent, saveAsSafely, saveSafely, toggleEol } from '@/features/document';
 import { formatTableLazily, gotoLineLazily } from '@/features/editor';
+import {
+  collapseAll,
+  copyTreeLazily,
+  createInExplorer,
+  openFolderViaDialog,
+  reloadTree,
+  showExplorer,
+  treeStore,
+} from '@/features/explorer';
 import { exportLazily } from '@/features/export';
 import { runHelpLazily } from '@/features/help';
 import { cycleMode, find, setMode, togglePreview, toggleSplit } from '@/features/mode';
@@ -11,15 +19,12 @@ import { openSettingsLazily } from '@/features/settings';
 import { checkForUpdatesLazily } from '@/features/update';
 import { isSatellite, viewStore } from '@/features/view';
 import {
-  collapseAll,
-  copyTreeLazily,
-  createInExplorer,
   moveCurrentTabToMainLazily,
   moveCurrentTabToSatellite,
-  openFolderViaDialog,
-  reloadTree,
-  showExplorer,
-  treeStore,
+  reloadCurrent,
+  saveAsSafely,
+  saveSafely,
+  shown,
   workspace,
 } from '@/features/workspace';
 import { describeOpenError } from '@/i18n/describe-error';
@@ -29,7 +34,7 @@ import { bindKeys } from '@/lib/shortcuts';
 import { getPlatform } from '@/platform';
 
 function hasDocument(): boolean {
-  return documentStore.meta !== null;
+  return shown.session.meta !== null;
 }
 
 function hasPanes(): boolean {
@@ -81,7 +86,7 @@ const COMMANDS = {
   'document.exportHtml': { run: () => void exportLazily('html'), isListed: hasDocument },
   'document.exportPdf': { run: () => void exportLazily('pdf'), isListed: hasDocument },
 
-  'document.toggleEol': { run: () => toggleEol(), isListed: hasDocument },
+  'document.toggleEol': { run: () => shown.session.toggleEol(), isListed: hasDocument },
 
   'history.back': {
     keys: ['Alt+ArrowLeft'],

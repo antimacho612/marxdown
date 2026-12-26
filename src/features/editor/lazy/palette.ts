@@ -1,30 +1,32 @@
 /** NOTE: `applyEditorTheme()` は適用済みのトークンを読むため、配色を先に注入する（ADR-0014）。 */
 import { settingsStore } from '@/features/settings';
-import { loadThemeCatalog, reportThemeResult } from '@/features/theme';
+import { loadThemeCatalog, reportThemeResult, type ThemeCatalog } from '@/features/theme';
 
-type Catalog = Awaited<ReturnType<typeof loadThemeCatalog>>;
+class EditorPalette {
+  #catalog: ThemeCatalog | null = null;
+  /** `themes/` が書き換えられたときは、id が同じでも中身が違うため `null` に戻す。 */
+  #applied: string | null = null;
 
-let catalog: Catalog | null = null;
+  async install(reapply: () => void): Promise<void> {
+    const catalog = await loadThemeCatalog();
+    await catalog.refreshUserThemes();
+    this.#catalog = catalog;
 
-/** `themes/` が書き換えられたときは、id が同じでも中身が違うため `null` に戻す。 */
-let applied: string | null = null;
+    const reapplyAll = (): void => {
+      this.#applied = null;
+      reapply();
+    };
+    reapplyAll();
+    catalog.installThemesWatch(reapplyAll);
+  }
 
-export async function installEditorPalette(reapply: () => void): Promise<void> {
-  catalog = await loadThemeCatalog();
-  await catalog.refreshUserThemes();
-  applied = null;
-  reapply();
+  apply(): void {
+    const id = settingsStore.values['editor.theme'];
+    if (!this.#catalog || id === this.#applied) return;
 
-  catalog.installThemesWatch(() => {
-    applied = null;
-    reapply();
-  });
+    this.#applied = id;
+    reportThemeResult(this.#catalog.applyTheme('editor', id));
+  }
 }
 
-export function applyEditorPalette(): void {
-  const id = settingsStore.values['editor.theme'];
-  if (!catalog || id === applied) return;
-
-  applied = id;
-  reportThemeResult(catalog.applyTheme('editor', id));
-}
+export const editorPalette = new EditorPalette();

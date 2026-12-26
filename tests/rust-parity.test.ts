@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { nameProblem } from '@/features/workspace/lazy/name';
+import { nameProblem } from '@/features/explorer/lazy/name';
 import { DEFAULT_PANES, SPLIT_DEFAULT, SPLIT_MAX, SPLIT_MIN } from '@/platform';
 
 import { PANE_WIDTH_DEFAULT, PANE_WIDTH_MAX, PANE_WIDTH_MIN } from '../src/features/panes/panes';

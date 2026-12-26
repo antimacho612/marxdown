@@ -1,8 +1,8 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
-  import { documentStore } from '@/features/document';
   import { settingsStore } from '@/features/settings';
+  import { shown } from '@/features/workspace';
   import type { OutlineItem } from '@/markdown/plugins/line-map';
   import { DEFAULT_SETTINGS, type DocumentMeta } from '@/platform';
 
@@ -57,8 +57,8 @@
 
   function seed(outline: OutlineItem[]) {
     return () => {
-      documentStore.meta = META;
-      documentStore.outline = outline;
+      shown.session.meta = META;
+      shown.outline = outline;
       settingsStore.values = { ...settingsStore.values, 'outline.maxDepth': DEFAULT_SETTINGS['outline.maxDepth'] };
     };
   }

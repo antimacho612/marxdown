@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { documentStore, getDocumentText } from '@/features/document';
 import type * as editor from '@/features/editor';
 import { settingsStore } from '@/features/settings';
-import { workspace } from '@/features/workspace';
+import { getDocumentText, shown, workspace } from '@/features/workspace';
 import { t } from '@/i18n';
 import { noticeStore } from '@/lib/notices.svelte';
+import { statusMessage } from '@/lib/status-message.svelte';
 import {
   DEFAULT_PANES,
   DEFAULT_SETTINGS,
@@ -73,7 +73,7 @@ beforeEach(async () => {
   preview.id = 'mx-preview';
   document.body.append(preview);
   noticeStore.current = null;
-  documentStore.statusMessage = null;
+  statusMessage.clear();
   await closeAllTabs();
   settingsStore.values = DEFAULT_SETTINGS;
   document.documentElement.removeAttribute('style');
@@ -187,7 +187,7 @@ describe('2 枚目以降のタブ', () => {
         'C:/notes/c.md',
         'C:/notes/late.md',
       ]);
-      expect(documentStore.meta?.path).toBe('C:/notes/late.md');
+      expect(shown.session.meta?.path).toBe('C:/notes/late.md');
     });
   });
 
@@ -290,7 +290,7 @@ describe('最初の文書', () => {
 
     await start();
 
-    expect(documentStore.meta?.path).toBe('C:/notes/large.md');
+    expect(shown.session.meta?.path).toBe('C:/notes/large.md');
     expect(getDocumentText()).toBe('# C:/notes/large.md\n');
   });
 
@@ -331,9 +331,9 @@ describe('最初の文書', () => {
 
     await start();
 
-    expect(documentStore.meta?.path).toBe('C:/notes/moved.md');
+    expect(shown.session.meta?.path).toBe('C:/notes/moved.md');
     expect(getDocumentText()).toBe('編集中');
-    expect(documentStore.isDirty).toBe(true);
+    expect(shown.session.isDirty).toBe(true);
   });
 });
 

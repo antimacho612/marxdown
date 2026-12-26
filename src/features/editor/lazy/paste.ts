@@ -1,7 +1,8 @@
 /** NOTE: `onDidPaste` は貼り付けの後に発火し、Undo が 2 回に分かれて選択範囲も失われるため使わない。 */
-import { documentStore } from '@/features/document';
+import { shown } from '@/features/workspace';
 import { t } from '@/i18n';
 import { noticeStore } from '@/lib/notices.svelte';
+import { statusMessage } from '@/lib/status-message.svelte';
 import { getPlatform } from '@/platform';
 
 import { byRange, runEdit, textAt, type MarkdownEdit } from './edits';
@@ -52,9 +53,9 @@ export function imageLink(relativePath: string): MarkdownEdit {
 }
 
 async function pasteImage(editor: monaco.editor.IStandaloneCodeEditor, file: File, extension: string): Promise<void> {
-  const path = documentStore.meta?.path ?? null;
+  const path = shown.session.meta?.path ?? null;
   if (path === null || path === '') {
-    documentStore.statusMessage = t.editor.pasteImageUntitled;
+    statusMessage.show(t.editor.pasteImageUntitled);
     return;
   }
 

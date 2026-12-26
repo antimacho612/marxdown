@@ -1,8 +1,9 @@
 import { untrack } from 'svelte';
 
-import { liveRender } from '@/features/document';
+import { reloadTree } from '@/features/explorer';
 import { enabledSyntax, settingsStore } from '@/features/settings';
-import { reloadTree } from '@/features/workspace';
+import { liveRender } from '@/features/workspace';
+import { debounce } from '@/lib/debounce';
 import type { Settings } from '@/platform';
 
 /** NOTE: `settingsStore.values` は 1 項目の変更や保存の完了でもオブジェクトごと差し替わるため、値を比べないと無関係な変更で再描画される。 */
@@ -16,7 +17,7 @@ const MARP_THEMES_WAIT_MS = 500;
 export function watchRenderSettings(): () => void {
   let previous: string | null = null;
   let previousThemes: string | null = null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  const renderLater = debounce(() => void liveRender.renderNow(), MARP_THEMES_WAIT_MS);
 
   return $effect.root(() => {
     $effect(() => {
@@ -31,16 +32,9 @@ export function watchRenderSettings(): () => void {
       previousThemes = themes;
       if (isFirstRun) return;
 
-      if (timer !== null) clearTimeout(timer);
-      timer = null;
-      if (!onlyThemes) {
-        void liveRender.renderNow();
-        return;
-      }
-      timer = setTimeout(() => {
-        timer = null;
-        void liveRender.renderNow();
-      }, MARP_THEMES_WAIT_MS);
+      renderLater.cancel();
+      if (onlyThemes) renderLater();
+      else void liveRender.renderNow();
     });
   });
 }

@@ -1,8 +1,8 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
-  import { documentStore } from '@/features/document';
   import { viewStore } from '@/features/view';
+  import { shown } from '@/features/workspace';
   import type { DocumentMeta } from '@/platform';
 
   import TitleBar from './TitleBar.svelte';
@@ -25,7 +25,7 @@
 
   function seed(meta: DocumentMeta | null, maximized = false) {
     return () => {
-      documentStore.meta = meta;
+      shown.session.meta = meta;
       viewStore.maximized = maximized;
     };
   }

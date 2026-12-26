@@ -10,8 +10,7 @@ export interface MarpHelpers {
   extractOutline: (tokens: Token[]) => OutlineItem[];
 }
 
-let marp: Marp | null = null;
-let registered: MarpThemeSet | null = null;
+let current: { marp: Marp; themes: MarpThemeSet } | null = null;
 
 function createMarp({ mathPlugin, extractOutline }: MarpHelpers): Marp {
   const instance = new Marp({
@@ -58,13 +57,12 @@ interface MarpEnv {
 /** NOTE: 組み込みと同じ名前で上書きしたテーマを元に戻すため、テーマが変わるたびに作り直す。 */
 export function renderMarp(text: string, helpers: MarpHelpers, themes: MarpThemeSet): MarpRender {
   let themeProblems: MarpThemeProblem[] | undefined;
-  if (!marp || registered !== themes) {
-    marp = createMarp(helpers);
-    themeProblems = [...themes.problems, ...register(marp, themes)];
-    registered = themes;
+  if (current?.themes !== themes) {
+    current = { marp: createMarp(helpers), themes };
+    themeProblems = [...themes.problems, ...register(current.marp, themes)];
   }
   const env: MarpEnv = { htmlAsArray: true };
-  const { html, css } = marp.render(text, env);
+  const { html, css } = current.marp.render(text, env);
   return { slides: html, css, outline: env.outline ?? [], ...(themeProblems && { themeProblems }) };
 }
 

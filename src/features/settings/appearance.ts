@@ -2,7 +2,7 @@
  * NOTE: 再描画を避けるため、本文を描く前に同期的に適用する。
  * 既定値は書き込まず、`tokens.css` の値を使う。
  */
-import { applyPreviewTheme } from '@/features/theme';
+import { previewTheme } from '@/features/theme';
 import { clampSetting, DEFAULT_SETTINGS, type NumericKey, type Settings } from '@/platform';
 
 import { formatFontFamily } from './format';
@@ -14,7 +14,7 @@ export function applyAppearance(values: Settings): void {
   applyPalette(document.querySelector(PREVIEW_ROOT), 'mxTheme', values['preview.theme']);
   applyPalette(document.querySelector(EDITOR_ROOT), 'mxEditorTheme', values['editor.theme']);
 
-  applyPreviewTheme(values['preview.theme']);
+  previewTheme.apply(values['preview.theme']);
 
   applyTableStyle(document.querySelector(PREVIEW_ROOT), values['preview.tableStyle']);
 
