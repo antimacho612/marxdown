@@ -71,7 +71,6 @@ const FEATURE_BARREL_ENFORCED = [
   'editor',
   'help',
   'history',
-  'menu',
   'mode',
   'outline',
   'panes',

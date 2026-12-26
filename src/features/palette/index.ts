@@ -1,1 +1,1 @@
-export { openCommandPaletteLazily, openQuickOpenLazily } from './open-palette';
+export { openPaletteLazily, openQuickOpenLazily } from './open-palette';

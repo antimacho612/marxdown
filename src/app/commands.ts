@@ -11,7 +11,7 @@ import { exportLazily } from '@/features/export';
 import { runHelpLazily } from '@/features/help';
 import { cycleMode, openFind, openReplace, setMode, togglePreview, toggleSplit } from '@/features/mode';
 import { openJumpLazily, showOutline } from '@/features/outline';
-import { openCommandPaletteLazily, openQuickOpenLazily } from '@/features/palette';
+import { openPaletteLazily, openQuickOpenLazily } from '@/features/palette';
 import { toggleLeftPane, toggleRightPane } from '@/features/panes';
 import { zoomIn, zoomOut, zoomReset } from '@/features/preview';
 import { openSettingsLazily } from '@/features/settings';
@@ -29,7 +29,7 @@ import {
   treeStore,
   workspace,
 } from '@/features/workspace';
-import { registerCommands, runCommand, type Command, type CommandId } from '@/lib/commands';
+import { commandKeys, registerCommands, runCommand, type Command } from '@/lib/commands';
 import { bindKeys } from '@/lib/shortcuts';
 import { getPlatform } from '@/platform';
 
@@ -49,184 +49,141 @@ function hasTabs(): boolean {
   return workspace.tabs.length > 1;
 }
 
-const COMMANDS: Command[] = [
-  { id: 'document.new', run: () => void newUntitled() },
+const COMMANDS = {
+  // NOTE: 既定動作を止めないと、WebView の「新しいウィンドウ」が動作する。
+  'document.new': { keys: ['Ctrl+N'], run: () => void newUntitled() },
 
-  { id: 'document.open', run: () => void openViaDialogSafely() },
+  'document.open': { keys: ['Ctrl+O'], run: () => void openViaDialogSafely() },
 
-  { id: 'folder.open', run: () => void openFolderSafely(), isListed: hasPanes },
+  'folder.open': { keys: ['Ctrl+Alt+O'], run: () => void openFolderSafely(), isListed: hasPanes },
 
-  { id: 'window.moveTab', run: () => void moveCurrentTabToSatellite(), isListed: hasDocument },
+  'window.moveTab': { run: () => void moveCurrentTabToSatellite(), isListed: hasDocument },
 
-  {
-    id: 'window.moveTabToMain',
+  'window.moveTabToMain': {
     run: () => void moveCurrentTabToMainLazily(),
     isListed: () => isSatellite() && hasDocument(),
   },
 
-  {
-    id: 'document.openPath',
+  'document.openPath': {
     run: (target) => {
       if (target !== undefined) void workspace.openHere(target);
     },
   },
 
-  { id: 'document.quickOpen', run: () => void openQuickOpenLazily() },
+  'document.quickOpen': { keys: ['Ctrl+P'], run: () => void openQuickOpenLazily() },
 
-  { id: 'document.reload', run: () => void reloadCurrent(), isListed: hasDocument },
+  // NOTE: 既定動作を止めないと、WebView がページごと再読み込みし、起動時の bootstrap が再適用される。
+  'document.reload': {
+    keys: ['F5', 'Ctrl+R', 'Ctrl+Shift+R', 'Ctrl+F5', 'Shift+F5'],
+    run: () => void reloadCurrent(),
+    isListed: hasDocument,
+  },
 
-  { id: 'document.save', run: () => void saveSafely(), isListed: hasDocument },
-  { id: 'document.saveAs', run: () => void saveAsSafely(), isListed: hasDocument },
+  // NOTE: 既定動作を止めないと、WebView の「名前を付けて保存」が開く。
+  'document.save': { keys: ['Ctrl+S'], run: () => void saveSafely(), isListed: hasDocument },
+  'document.saveAs': { keys: ['Ctrl+Shift+S'], run: () => void saveAsSafely(), isListed: hasDocument },
 
-  { id: 'document.exportHtml', run: () => void exportLazily('html'), isListed: hasDocument },
-  { id: 'document.exportPdf', run: () => void exportLazily('pdf'), isListed: hasDocument },
+  'document.exportHtml': { run: () => void exportLazily('html'), isListed: hasDocument },
+  'document.exportPdf': { run: () => void exportLazily('pdf'), isListed: hasDocument },
 
-  { id: 'document.toggleEol', run: () => toggleEol(), isListed: hasDocument },
+  'document.toggleEol': { run: () => toggleEol(), isListed: hasDocument },
 
-  {
-    id: 'history.back',
+  'history.back': {
+    keys: ['Alt+ArrowLeft'],
     run: () => void workspace.goBack(),
     isListed: () => workspace.active?.history.canGoBack === true,
   },
-  {
-    id: 'history.forward',
+  'history.forward': {
+    keys: ['Alt+ArrowRight'],
     run: () => void workspace.goForward(),
     isListed: () => workspace.active?.history.canGoForward === true,
   },
 
-  { id: 'pane.toggleLeft', run: () => toggleLeftPane(), isListed: () => hasDocument() && hasPanes() },
-  { id: 'pane.toggleRight', run: () => toggleRightPane(), isListed: () => hasDocument() && hasPanes() },
-  { id: 'outline.show', run: () => void showOutline(), isListed: hasPanes },
-  { id: 'explorer.show', run: () => void showExplorer(), isListed: hasPanes },
-  { id: 'explorer.newFile', run: () => void createInExplorer('file'), isListed: hasTree },
-  { id: 'explorer.newFolder', run: () => void createInExplorer('folder'), isListed: hasTree },
-  { id: 'explorer.refresh', run: () => void reloadTree(), isListed: hasTree },
-  { id: 'explorer.collapseAll', run: () => collapseAll(), isListed: hasTree },
-  { id: 'explorer.copyTree', run: (target) => void copyTreeLazily(target), isListed: hasTree },
+  'pane.toggleLeft': {
+    keys: ['Ctrl+Shift+B'],
+    run: () => toggleLeftPane(),
+    isListed: () => hasDocument() && hasPanes(),
+  },
+  'pane.toggleRight': {
+    keys: ['Ctrl+Alt+B'],
+    run: () => toggleRightPane(),
+    isListed: () => hasDocument() && hasPanes(),
+  },
+  'outline.show': { keys: ['Ctrl+Shift+U'], run: () => void showOutline(), isListed: hasPanes },
+  'explorer.show': { keys: ['Ctrl+Shift+E'], run: () => void showExplorer(), isListed: hasPanes },
+  'explorer.newFile': { run: () => void createInExplorer('file'), isListed: hasTree },
+  'explorer.newFolder': { run: () => void createInExplorer('folder'), isListed: hasTree },
+  'explorer.refresh': { run: () => void reloadTree(), isListed: hasTree },
+  'explorer.collapseAll': { run: () => collapseAll(), isListed: hasTree },
+  'explorer.copyTree': { run: (target) => void copyTreeLazily(target), isListed: hasTree },
 
-  { id: 'outline.jump', run: () => void openJumpLazily(), isListed: hasDocument },
+  'outline.jump': { keys: ['Ctrl+Shift+O'], run: () => void openJumpLazily(), isListed: hasDocument },
 
-  { id: 'view.togglePreview', run: () => void togglePreview(), isListed: hasDocument },
-  { id: 'view.toggleSplit', run: () => void toggleSplit(), isListed: hasDocument },
-  { id: 'view.cycleMode', run: () => void cycleMode() },
+  'view.togglePreview': { keys: ['Ctrl+Shift+V'], run: () => void togglePreview(), isListed: hasDocument },
+  'view.toggleSplit': { keys: ['Ctrl+\\'], run: () => void toggleSplit(), isListed: hasDocument },
+  'view.cycleMode': { keys: ['Ctrl+Shift+M'], run: () => void cycleMode() },
 
-  {
-    id: 'view.toggleScrollSync',
+  'view.toggleScrollSync': {
     run: () => (viewStore.scrollSync = !viewStore.scrollSync),
     isListed: () => viewStore.mode === 'split',
   },
 
-  { id: 'find.open', run: () => void openFind(), isListed: hasDocument },
-  {
-    id: 'find.replace',
+  'find.open': { keys: ['Ctrl+F'], run: () => void openFind(), isListed: hasDocument },
+  // NOTE: `Ctrl+H` は Preview では何もしないが、WebView の既定動作を止めるために登録する。
+  'find.replace': {
+    keys: ['Ctrl+H'],
     run: () => void openReplace(),
     isListed: () => hasDocument() && viewStore.mode !== 'preview',
   },
 
-  { id: 'preview.zoomIn', run: () => void zoomIn(), isListed: hasDocument },
-  { id: 'preview.zoomOut', run: () => void zoomOut(), isListed: hasDocument },
-  { id: 'preview.zoomReset', run: () => void zoomReset(), isListed: hasDocument },
+  // NOTE: 既定動作を止めないと、WebView のズームと二重に適用される。
+  'preview.zoomIn': { keys: ['Ctrl+='], run: () => void zoomIn(), isListed: hasDocument },
+  'preview.zoomOut': { keys: ['Ctrl+-'], run: () => void zoomOut(), isListed: hasDocument },
+  'preview.zoomReset': { keys: ['Ctrl+0'], run: () => void zoomReset(), isListed: hasDocument },
 
-  { id: 'settings.open', run: () => void openSettingsLazily() },
+  'settings.open': { keys: ['Ctrl+,'], run: () => void openSettingsLazily() },
 
-  { id: 'palette.open', run: () => void openCommandPaletteLazily() },
+  'palette.open': { keys: ['Ctrl+Shift+P'], run: () => void openCommandPaletteLazily() },
 
-  {
-    id: 'editor.gotoLine',
+  'editor.gotoLine': {
+    keys: ['Ctrl+G'],
     run: () => void gotoLineLazily(),
     isListed: () => hasDocument() && viewStore.mode !== 'preview',
   },
 
-  {
-    id: 'editor.formatTable',
+  'editor.formatTable': {
+    editorKey: 'Shift+Alt+F',
     run: () => void formatTableLazily(),
     isListed: () => hasDocument() && viewStore.mode !== 'preview',
   },
 
-  { id: 'tab.close', run: () => void closeCurrentTab(), isListed: hasDocument },
-  { id: 'tab.next', run: () => void workspace.cycle(1), isListed: hasTabs },
-  { id: 'tab.previous', run: () => void workspace.cycle(-1), isListed: hasTabs },
-  {
-    id: 'tab.select',
+  'tab.close': { keys: ['Ctrl+W'], run: () => void closeCurrentTab(), isListed: hasDocument },
+  'tab.next': { keys: ['Ctrl+Tab'], run: () => void workspace.cycle(1), isListed: hasTabs },
+  'tab.previous': { keys: ['Ctrl+Shift+Tab'], run: () => void workspace.cycle(-1), isListed: hasTabs },
+  'tab.select': {
+    keys: Array.from({ length: 9 }, (_, i) => ({ key: `Ctrl+${i + 1}`, target: String(i + 1) })),
     run: (target) => {
       if (target !== undefined) void workspace.selectAt(Number(target));
     },
   },
-  { id: 'tab.reopen', run: () => void workspace.reopenClosed() },
+  'tab.reopen': { keys: ['Ctrl+Shift+T'], run: () => void workspace.reopenClosed() },
 
-  { id: 'app.quit', run: () => void getPlatform().quitApp() },
-  { id: 'app.checkUpdate', run: () => void checkForUpdatesLazily() },
+  'app.quit': { keys: ['Ctrl+Q'], run: () => void getPlatform().quitApp() },
+  'app.checkUpdate': { run: () => void checkForUpdatesLazily() },
 
-  { id: 'help.reportIssue', run: () => void runHelpLazily('reportIssue') },
-  { id: 'help.suggestFeature', run: () => void runHelpLazily('suggestFeature') },
-  { id: 'help.license', run: () => void runHelpLazily('license') },
-  { id: 'help.thirdPartyNotices', run: () => void runHelpLazily('thirdPartyNotices') },
-  { id: 'help.about', run: () => void runHelpLazily('about') },
-];
+  'help.reportIssue': { run: () => void runHelpLazily('reportIssue') },
+  'help.suggestFeature': { run: () => void runHelpLazily('suggestFeature') },
+  'help.license': { run: () => void runHelpLazily('license') },
+  'help.thirdPartyNotices': { run: () => void runHelpLazily('thirdPartyNotices') },
+  'help.about': { run: () => void runHelpLazily('about') },
+} satisfies Record<string, Command>;
 
-interface KeyBinding {
-  key: string;
-  id: CommandId;
-  target?: string;
+type AppCommands = typeof COMMANDS;
+
+declare module '@/lib/commands' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface CommandTable extends AppCommands {}
 }
-
-/** Chromium 系では、いずれもページの再読み込みに割り当たっている。 */
-const RELOAD_KEYS = ['F5', 'Ctrl+R', 'Ctrl+Shift+R', 'Ctrl+F5', 'Shift+F5'];
-
-export const KEY_BINDINGS: KeyBinding[] = [
-  // NOTE: 既定動作を止めないと、WebView の「新しいウィンドウ」が動作する。
-  { key: 'Ctrl+N', id: 'document.new' },
-  { key: 'Ctrl+O', id: 'document.open' },
-  { key: 'Ctrl+Alt+O', id: 'folder.open' },
-
-  // NOTE: 既定動作を止めないと、WebView の「名前を付けて保存」が開く。
-  { key: 'Ctrl+S', id: 'document.save' },
-  { key: 'Ctrl+Shift+S', id: 'document.saveAs' },
-
-  // NOTE: 既定動作を止めないと、WebView がページごと再読み込みし、起動時の bootstrap が再適用される。
-  ...RELOAD_KEYS.map((key) => ({ key, id: 'document.reload' as const })),
-
-  { key: 'Ctrl+,', id: 'settings.open' },
-
-  { key: 'Ctrl+Shift+V', id: 'view.togglePreview' },
-
-  { key: 'Ctrl+\\', id: 'view.toggleSplit' },
-  { key: 'Ctrl+Shift+M', id: 'view.cycleMode' },
-
-  { key: 'Ctrl+Shift+B', id: 'pane.toggleLeft' },
-  { key: 'Ctrl+Alt+B', id: 'pane.toggleRight' },
-  { key: 'Ctrl+Shift+E', id: 'explorer.show' },
-  { key: 'Ctrl+Shift+U', id: 'outline.show' },
-  { key: 'Ctrl+Shift+O', id: 'outline.jump' },
-
-  { key: 'Ctrl+Shift+P', id: 'palette.open' },
-
-  { key: 'Ctrl+P', id: 'document.quickOpen' },
-
-  { key: 'Ctrl+G', id: 'editor.gotoLine' },
-
-  { key: 'Alt+ArrowLeft', id: 'history.back' },
-  { key: 'Alt+ArrowRight', id: 'history.forward' },
-
-  // NOTE: 既定動作を止めないと、WebView のズームと二重に適用される。
-  { key: 'Ctrl+=', id: 'preview.zoomIn' },
-  { key: 'Ctrl+-', id: 'preview.zoomOut' },
-  { key: 'Ctrl+0', id: 'preview.zoomReset' },
-
-  // NOTE: `Ctrl+H` は Preview では何もしないが、WebView の既定動作を止めるために登録する。
-  { key: 'Ctrl+F', id: 'find.open' },
-  { key: 'Ctrl+H', id: 'find.replace' },
-
-  { key: 'Ctrl+Q', id: 'app.quit' },
-
-  { key: 'Ctrl+Tab', id: 'tab.next' },
-  { key: 'Ctrl+Shift+Tab', id: 'tab.previous' },
-  { key: 'Ctrl+W', id: 'tab.close' },
-  { key: 'Ctrl+Shift+T', id: 'tab.reopen' },
-  ...Array.from({ length: 9 }, (_, i) => ({ key: `Ctrl+${i + 1}`, id: 'tab.select' as const, target: String(i + 1) })),
-];
-
-export const COMMAND_IDS: CommandId[] = COMMANDS.map((command) => command.id);
 
 /** Storybook ではグローバルキーを有効にしないため、コマンドの登録だけを分ける。 */
 export function registerAppCommands(): () => void {
@@ -236,10 +193,10 @@ export function registerAppCommands(): () => void {
 export function installCommands(): () => void {
   const unregister = registerAppCommands();
   const unbind = bindKeys(
-    KEY_BINDINGS.map((binding) => ({
-      key: binding.key,
+    commandKeys().map(({ id, key, target }) => ({
+      key,
       run: () => {
-        runCommand(binding.id, binding.target);
+        runCommand(id, target);
       },
     })),
   );
@@ -273,4 +230,11 @@ async function openFolderSafely(): Promise<void> {
   } catch (e) {
     documentStore.notice = { level: 'error', message: describeOpenError(e, '') };
   }
+}
+
+async function openCommandPaletteLazily(): Promise<void> {
+  await openPaletteLazily(async () => {
+    const { openCommandPalette } = await import('./palette/lazy/command-palette');
+    return openCommandPalette;
+  });
 }

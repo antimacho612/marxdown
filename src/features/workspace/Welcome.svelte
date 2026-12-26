@@ -1,9 +1,10 @@
 <script lang="ts">
   import { t } from '@/i18n';
-  import { runCommand } from '@/lib/commands';
+  import { runCommand, shortcutOf } from '@/lib/commands';
   import Icon from '@/lib/Icon.svelte';
   import Mark from '@/lib/Mark.svelte';
   import { splitPath } from '@/lib/path';
+  import { formatShortcut } from '@/lib/shortcuts';
 
   import { recentStore } from './recent.svelte';
 
@@ -22,19 +23,19 @@
     <button type="button" class="mx-welcome__action" onclick={() => runCommand('document.open')}>
       <Icon name="document" />
       <span>{t.welcome.openFile}</span>
-      <kbd>Ctrl+O</kbd>
+      <kbd>{formatShortcut(shortcutOf('document.open') ?? '')}</kbd>
     </button>
 
     <button type="button" class="mx-welcome__action" onclick={() => runCommand('folder.open')}>
       <Icon name="folder" />
       <span>{t.welcome.openFolder}</span>
-      <kbd>Ctrl+Alt+O</kbd>
+      <kbd>{formatShortcut(shortcutOf('folder.open') ?? '')}</kbd>
     </button>
 
     <button type="button" class="mx-welcome__action" onclick={() => runCommand('document.new')}>
       <Icon name="document-plus" />
       <span>{t.welcome.newFile}</span>
-      <kbd>Ctrl+N</kbd>
+      <kbd>{formatShortcut(shortcutOf('document.new') ?? '')}</kbd>
     </button>
 
     <section class="mx-welcome__recent">

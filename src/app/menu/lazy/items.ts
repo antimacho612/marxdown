@@ -1,9 +1,9 @@
-import { commandEntry, resolve } from '@/features/palette/lazy/catalog';
+import { resolveCommand, type ListedId } from '@/app/palette/lazy/catalog';
 import { formatZoom, ZOOM_MAX, ZOOM_MIN } from '@/features/preview';
 import { viewStore } from '@/features/view';
 import { recentStore } from '@/features/workspace';
 import { t } from '@/i18n';
-import { isCommandListed, runCommand, type CommandId } from '@/lib/commands';
+import { isCommandListed, runCommand } from '@/lib/commands';
 import { splitPath } from '@/lib/path';
 
 export const MENU_RECENT_SHOWN = 6;
@@ -47,7 +47,7 @@ export interface MenuGroup {
 
 interface CommandEntry {
   id: string;
-  command: CommandId;
+  command: ListedId;
 }
 
 interface SubmenuEntry {
@@ -165,19 +165,17 @@ function listed(entries: CommandEntry[]): MenuAction[] {
   return entries.filter((entry) => isCommandListed(entry.command)).map(toAction);
 }
 
-/** カタログへの載せ忘れに気づけるよう、id をそのまま表示する。 */
-function toAction(entry: CommandEntry): MenuAction {
-  const found = commandEntry(entry.command);
-  const shown: { label: string; shortcut?: string } = found === undefined ? { label: entry.command } : resolve(found);
-  const action: MenuAction = {
+function toAction({ id, command }: CommandEntry): MenuAction {
+  const { label, shortcut } = resolveCommand(command);
+  return {
     kind: 'action',
-    id: entry.id,
-    label: shown.label,
+    id,
+    label,
+    ...(shortcut !== undefined && { shortcut }),
     run: () => {
-      runCommand(entry.command);
+      runCommand(command);
     },
   };
-  return shown.shortcut === undefined ? action : { ...action, shortcut: shown.shortcut };
 }
 
 /** 下の項目の位置が変わらないよう、履歴が空でも親の行を表示する。 */

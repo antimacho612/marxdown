@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
 
-  import { splitShortcutKeys } from '@/lib/shortcuts';
+  import { formatShortcut, splitShortcutKeys } from '@/lib/shortcuts';
 
   import type { AppMenuProps } from '../props';
   import { buildMenu, type MenuAction, type MenuSubmenu } from './items';
@@ -202,7 +202,7 @@
   });
 
   function hint(item: MenuAction): string {
-    return item.shortcut === undefined ? item.label : `${item.label} (${item.shortcut})`;
+    return item.shortcut === undefined ? item.label : `${item.label} (${formatShortcut(item.shortcut)})`;
   }
 </script>
 

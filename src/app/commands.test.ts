@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { documentStore } from '@/features/document';
-import { hasCommand, isCommandListed, runCommand } from '@/lib/commands';
+import { commandKeys, isCommandListed, runCommand } from '@/lib/commands';
 import type { DocumentMeta } from '@/platform';
 
-import { installCommands, KEY_BINDINGS } from './commands';
+import { installCommands } from './commands';
 
 const META: DocumentMeta = {
   path: 'C:\\Users\\me\\repos\\marxdown\\README.md',
@@ -29,14 +29,8 @@ afterEach(() => {
 });
 
 describe('コマンドレジストリ', () => {
-  it('割り当てたキーの id は、すべて登録されている', () => {
-    const unregistered = KEY_BINDINGS.filter((binding) => !hasCommand(binding.id));
-
-    expect(unregistered).toEqual([]);
-  });
-
   it('同じキーを 2 つのコマンドに割り当てていない', () => {
-    const keys = KEY_BINDINGS.map((binding) => binding.key);
+    const keys = commandKeys().map(({ key }) => key);
 
     expect(new Set(keys).size).toBe(keys.length);
   });
