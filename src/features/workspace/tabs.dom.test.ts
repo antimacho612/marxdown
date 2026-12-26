@@ -11,7 +11,6 @@ import {
   activateTab,
   closeTab,
   cycleTab,
-  isTabDirty,
   moveTab,
   openInNewTab,
   openPathInNewTab,
@@ -91,10 +90,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function tabKeys(tab: Tab): string[] {
-  return Object.getOwnPropertyNames(tab);
-}
-
 describe('タブ 1 枚のとき', () => {
   it('開くと 1 枚だけ作られ、以降は開き直しても増えない', async () => {
     await openPath('C:/work/a.md');
@@ -118,12 +113,13 @@ describe('タブ 1 枚のとき', () => {
 });
 
 describe('本文の持ち方', () => {
-  it('アクティブなタブは本文を持たない (ADR-0005)', async () => {
+  it('本文を画面へ伝わる状態に置かない (ADR-0005)', async () => {
     await openPath('C:/work/a.md');
     const active = tabsStore.active;
 
-    expect(active?.text).toBeNull();
-    expect(tabKeys(active as Tab).toSorted()).toEqual(['eolOverride', 'id', 'meta', 'scrollTop', 'text', 'textDirty']);
+    // `$state` の項目は prototype の accessor になるため、自身のプロパティに `text` があればリアクティブではない。
+    expect(Object.getOwnPropertyNames(active)).toContain('text');
+    expect(active?.text).toBe('# a\n');
     expect(active?.meta).not.toHaveProperty('content');
   });
 
@@ -158,7 +154,7 @@ describe('切り替え', () => {
     expect(await activateTab(first)).toBe(true);
     expect(documentStore.meta?.path).toBe('C:/work/a.md');
     expect(documentStore.isDirty).toBe(true);
-    expect(tabsStore.active?.text).toBeNull();
+    expect(tabsStore.active?.text).toBe('# a\n');
   });
 
   it('EOL の変換だけを指定したタブは、本文側のダーティを立てずに戻る', async () => {
@@ -170,7 +166,7 @@ describe('切り替え', () => {
     await activateTab(first);
 
     expect(documentStore.eolOverride).toBe('crlf');
-    expect(isTabDirty(tabsStore.active as Tab)).toBe(true);
+    expect((tabsStore.active as Tab).isDirty).toBe(true);
     expect(tabsStore.active?.textDirty).toBe(false);
   });
 
@@ -272,7 +268,7 @@ describe('入口', () => {
     expect(await openPathInNewTab('C:/work/missing.md')).toBe(false);
     expect(tabsStore.tabs).toHaveLength(1);
     expect(tabsStore.active?.meta.path).toBe('C:/work/a.md');
-    expect(tabsStore.active?.text).toBeNull();
+    expect(tabsStore.active?.text).toBe('# a\n');
   });
 
   it('落とされた数だけタブを開く (F-OPEN-08)', async () => {
@@ -440,7 +436,7 @@ describe('外部で削除・リネームされたタブ', () => {
     expect(tabsStore.activeId).toBe(second);
     expect(documentStore.meta?.path).toBe('C:/work/b.md');
     expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual(['C:/work/b.md']);
-    expect(tabsStore.active?.text).toBeNull();
+    expect(tabsStore.active?.text).toBe('# b\n');
     expect(documentStore.notice?.level).toBe('error');
   });
 
@@ -510,7 +506,7 @@ describe('relocateTabs（ファイルツリーでのリネーム・移動 / ADR-
 
     const moved = tabsStore.tabs.find((tab) => tab.meta.path === 'C:/work/renamed.md');
     expect(moved).toBeDefined();
-    expect(moved && isTabDirty(moved)).toBe(true);
+    expect(moved?.isDirty).toBe(true);
   });
 
   it('閉じたタブの記録も付け替える', async () => {

@@ -2,7 +2,6 @@
 import { getPlatform } from '@/platform';
 
 import { documentStore } from './store.svelte';
-import { shownDocument } from './text';
 
 let saver: (() => Promise<boolean>) | null = null;
 
@@ -17,13 +16,13 @@ export function registerSaver(save: (() => Promise<boolean>) | null): void {
 export async function confirmDiscard(): Promise<boolean> {
   if (!documentStore.isDirty) return true;
 
-  const asked = shownDocument()?.key;
+  const asked = documentStore.session;
   const choice = await getPlatform().confirmDiscard();
-  if (choice === 'cancel' || shownDocument()?.key !== asked) return false;
+  if (choice === 'cancel' || documentStore.session !== asked) return false;
   if (choice === 'discard') return true;
 
   const saved = (await saver?.()) ?? false;
-  return saved && !documentStore.isDirty && shownDocument()?.key === asked;
+  return saved && !documentStore.isDirty && documentStore.session === asked;
 }
 
 export function resetDiscardGuard(): void {

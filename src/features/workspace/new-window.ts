@@ -3,7 +3,7 @@ import { viewStore } from '@/features/view';
 import { t } from '@/i18n';
 import { getPlatform, type Eol, type ViewMode } from '@/platform';
 
-import { closeTab, isTabDirty, tabMeta, tabsStore, type Tab } from './tabs.svelte';
+import { closeTab, isShown, tabsStore, type Tab } from './tabs.svelte';
 
 export interface TabTransfer {
   meta: StoredMeta;
@@ -33,11 +33,10 @@ export type Handoff = { paths: string[] } | { transfer: number };
 
 /** 未保存か無題の文書は、パスだけでは中身が失われるため本文ごと預ける（N-REL-01）。 */
 export async function prepareHandoff(tab: Tab): Promise<Handoff | null> {
-  const meta = tabMeta(tab);
-  const dirty = isTabDirty(tab);
+  const { meta, isDirty: dirty } = tab;
   if (!dirty && meta.path !== null) return { paths: [meta.path] };
 
-  const text = textOf(tab.id, tab.text);
+  const text = isShown(tab) ? getDocumentText() : tab.text;
   if (text === null) {
     documentStore.notice = { level: 'warning', message: t.window.textUnavailable };
     return null;
@@ -71,11 +70,6 @@ export async function takeTabTransfer(id: number): Promise<TabTransfer | null> {
     documentStore.notice = { level: 'error', message: t.window.moveFailed };
     return null;
   }
-}
-
-function textOf(id: number, held: string | null): string | null {
-  if (tabsStore.loadedId === id) return getDocumentText();
-  return held;
 }
 
 export async function moveCurrentTabToSatellite(): Promise<boolean> {

@@ -7,7 +7,7 @@ import { getPlatform, setPlatform, type DocumentPayload, type Platform, type Rec
 
 import type { TabTransfer } from '../new-window';
 import { workspaceOpenerHooks } from '../opened';
-import { isTabDirty, openInNewTab, resetTabs, tabMeta, tabsStore, type Tab } from '../tabs.svelte';
+import { openInNewTab, resetTabs, tabsStore, type Tab } from '../tabs.svelte';
 import { dropOutside, moveTabToWindow, receiveTab, returnToWindow, trackOutside } from './handoff';
 
 const original = getPlatform();
@@ -53,7 +53,7 @@ function transferOf(path: string | null, text: string, dirty: boolean): TabTrans
 }
 
 function paths(): (string | null)[] {
-  return tabsStore.tabs.map((tab: Tab) => tabMeta(tab).path);
+  return tabsStore.tabs.map((tab: Tab) => tab.meta.path);
 }
 
 beforeEach(() => {
@@ -147,6 +147,17 @@ describe('既にあるウィンドウへ移す', () => {
     expect(stored.dirty).toBe(true);
   });
 
+  it('表示中のタブで選んだ改行コードも渡す', async () => {
+    await openPath('C:/work/a.md');
+    documentStore.eolOverride = 'crlf';
+
+    expect(await moveTabToWindow(tabsStore.activeId ?? 0, 'main')).toBe(true);
+
+    const [[, handoff]] = sendTabToWindow.mock.calls as [[string, { transfer: number }]];
+    const stored = JSON.parse(box.get(handoff.transfer) ?? 'null') as TabTransfer;
+    expect(stored.eolOverride).toBe('crlf');
+  });
+
   it('渡す先が無ければタブを閉じず、通知を出す', async () => {
     sendTabToWindow.mockRejectedValue({ kind: 'not-found', message: 'main' });
     await openPath('C:/work/a.md');
@@ -166,7 +177,7 @@ describe('移されてきたタブを受け取る', () => {
     expect(await receiveTab({ paths: ['C:/work/b.md'], transfer: null })).toBe(true);
 
     expect(paths()).toEqual(['C:/work/a.md', 'C:/work/b.md']);
-    expect(tabsStore.active && tabMeta(tabsStore.active).path).toBe('C:/work/b.md');
+    expect(tabsStore.active && tabsStore.active.meta.path).toBe('C:/work/b.md');
   });
 
   it('本文で届いたタブは、未保存の状態とスクロール位置を保ったまま加わる', async () => {
@@ -199,7 +210,7 @@ describe('移されてきたタブを受け取る', () => {
     expect(await receiveTab({ paths: [], transfer: 7 })).toBe(true);
 
     expect(paths()).toEqual(['C:/work/a.md', 'C:/work/a.md']);
-    expect(tabsStore.tabs.every((tab) => isTabDirty(tab))).toBe(true);
+    expect(tabsStore.tabs.every((tab) => tab.isDirty)).toBe(true);
   });
 
   it('受け渡し箱から取れなければ何も増えない', async () => {

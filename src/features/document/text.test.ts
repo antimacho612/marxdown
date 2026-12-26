@@ -1,13 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DocumentSession, type StoredMeta } from './session.svelte';
 import {
   attachEditor,
   detachEditor,
   getDocumentText,
   resetDocumentText,
   setDocumentText,
+  showDocument,
   type EditorTextPort,
 } from './text';
+
+function session(id: number, path: string): DocumentSession {
+  return new DocumentSession(id, metaOf(path));
+}
+
+function metaOf(path: string): StoredMeta {
+  return { path, eol: 'lf', bom: false, encoding: 'utf8', mtimeMs: 0, size: 0, readonly: false };
+}
 
 function fakePort(initial: string): EditorTextPort & {
   text: string;
@@ -92,7 +102,7 @@ describe('エディターが載っているあいだ', () => {
   });
 
   it('載せた時点で、開いている文書をエディターへ渡す', () => {
-    setDocumentText('本文', { key: 3, documentId: 'C:/work/a.md' });
+    showDocument(session(3, 'C:/work/a.md'), '本文');
     const port = fakePort('');
     attachEditor(port);
 
@@ -104,8 +114,10 @@ describe('エディターが載っているあいだ', () => {
     const port = fakePort('');
     attachEditor(port);
 
-    setDocumentText('a', { key: 1, documentId: 'C:/work/a.md' });
-    setDocumentText('b', { key: 1, documentId: 'C:/work/b.md' });
+    const tab = session(1, 'C:/work/a.md');
+    showDocument(tab, 'a');
+    tab.meta = metaOf('C:/work/b.md');
+    showDocument(tab, 'b');
 
     expect(port.switched).toEqual([
       { key: 0, documentId: '<none>' },

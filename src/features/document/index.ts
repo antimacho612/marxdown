@@ -29,22 +29,22 @@ export {
   reloadCurrent,
   type OpenerConfig,
 } from './open';
-export { registerBackgroundSave, saveAsSafely, saveCurrent, saveSafely, type BackgroundSave } from './save';
+export { saveAsSafely, saveCurrent, saveSafely } from './save';
+export { DocumentSession, type StoredMeta } from './session.svelte';
 export {
   documentStore,
   notifyStatus,
   toMeta,
   type Notice,
   type NoticeAction,
-  type StoredMeta,
   type StoredPayload,
 } from './store.svelte';
 export { toggleTaskAtLine } from './task';
 export {
   attachEditor,
-  disposeDocumentText,
+  disposeDocument,
   getDocumentText,
-  relabelDocumentText,
+  relabelDocument,
   resetDocumentText,
   setDocumentText,
 } from './text';

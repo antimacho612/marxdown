@@ -7,7 +7,7 @@ import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type DocumentPayload, type Platform, type WriteRequest } from '@/platform';
 
 import { workspaceOpenerHooks } from './opened';
-import { activateTab, isTabDirty, openPathInNewTab, openUntitledTab, resetTabs, tabsStore } from './tabs.svelte';
+import { activateTab, openPathInNewTab, openUntitledTab, resetTabs, tabsStore } from './tabs.svelte';
 import { saveThenCloseWindow, saveThenQuit, watchUnsaved } from './unsaved.svelte';
 
 const original = getPlatform();
@@ -123,7 +123,7 @@ describe('未保存の通知', () => {
     await openUntitledTab();
     flushSync();
 
-    expect(tabsStore.tabs.map((tab) => isTabDirty(tab))).toEqual([true, false]);
+    expect(tabsStore.tabs.map((tab) => tab.isDirty)).toEqual([true, false]);
     expect(dirtyReports().at(-1)).toBe('dirty:true');
   });
 });
@@ -161,7 +161,7 @@ describe('保存して終了・保存して閉じる（N-REL-01）', () => {
 
     expect(calls).not.toContain('quit');
     expect(tabsStore.active?.meta.path).toBe('/b.md');
-    expect(tabsStore.tabs.map((tab) => isTabDirty(tab))).toEqual([false, true, false]);
+    expect(tabsStore.tabs.map((tab) => tab.isDirty)).toEqual([false, true, false]);
   });
 
   it('無題の文書の保存先を取り消したら終了しない', async () => {

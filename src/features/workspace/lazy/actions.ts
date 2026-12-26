@@ -5,7 +5,7 @@ import { dirOf, relocatePath, splitPath } from '@/lib/path';
 import { getPlatform, type DirEntry } from '@/platform';
 
 import { openPathInSatellite } from '../new-window';
-import { isTabDirty, openPathInNewTab, tabMeta, tabsStore } from '../tabs.svelte';
+import { openPathInNewTab, tabsStore } from '../tabs.svelte';
 import { expandDir, refreshDirs, treeStore } from '../tree.svelte';
 import { toAsciiTree } from './ascii-tree';
 import { visibleTree } from './filter.svelte';
@@ -90,8 +90,8 @@ export async function commitRename(path: string, name: string): Promise<void> {
 
 function hasDirtyTab(paths: readonly string[]): boolean {
   return tabsStore.tabs.some((tab) => {
-    const path = tabMeta(tab).path;
-    return path !== null && isTabDirty(tab) && paths.some((target) => relocatePath(path, target, target) !== null);
+    const path = tab.meta.path;
+    return path !== null && tab.isDirty && paths.some((target) => relocatePath(path, target, target) !== null);
   });
 }
 

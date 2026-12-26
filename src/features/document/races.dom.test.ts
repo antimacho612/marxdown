@@ -10,7 +10,6 @@ import { mountEditor } from '@/features/editor/lazy/editor';
 import {
   activateTab,
   closeTab,
-  isTabDirty,
   openPathsInTabs,
   resetTabs,
   saveThenQuit,
@@ -230,7 +229,7 @@ describe('保存を待つ間の操作', () => {
     await saving;
 
     expect(documentStore.meta?.path).toBe('b.md');
-    expect(isTabDirty(tab('c'))).toBe(false);
+    expect(tab('c').isDirty).toBe(false);
 
     await saveCurrent();
     expect(diskText('b')).toBe('disk b');
@@ -251,7 +250,7 @@ describe('保存を待つ間の操作', () => {
     gate.open();
     await saving;
 
-    expect(isTabDirty(tab('c'))).toBe(true);
+    expect(tab('c').isDirty).toBe(true);
     await activateTab(tab('c').id);
     expect(getDocumentText()).toBe('edit 2');
     expect(await saveCurrent()).toBe(true);
@@ -303,7 +302,7 @@ describe('保存を待つ間の操作', () => {
     expect(documentStore.notice?.level).toBe('warning');
     expect(documentStore.notice?.actions).toBeUndefined();
     expect(diskText('c')).toBe('external');
-    expect(isTabDirty(tab('c'))).toBe(true);
+    expect(tab('c').isDirty).toBe(true);
   });
 
   it('「保存する」を選んで閉じる間に打った文字があれば、閉じない', async () => {
@@ -333,9 +332,9 @@ describe('切り替え先の読み込みを待つ間の操作', () => {
     expect(getDocumentText()).toBe('disk b');
     expect(preview()).toBe('disk b');
     expect(tab('a').text).toBeNull();
-    expect(isTabDirty(tab('a'))).toBe(false);
+    expect(tab('a').isDirty).toBe(false);
     expect(tab('c').text).toBe('edit c');
-    expect(isTabDirty(tab('c'))).toBe(true);
+    expect(tab('c').isDirty).toBe(true);
   });
 
   it('未保存の元のタブへ戻っても、本文が残る', async () => {

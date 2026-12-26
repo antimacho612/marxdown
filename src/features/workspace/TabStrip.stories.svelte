@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
-  import { tabsStore, type Tab } from './tabs.svelte';
+  import { createTab, tabsStore, type Tab } from './tabs.svelte';
   import TabStrip from './TabStrip.svelte';
 
   const { Story } = defineMeta({
@@ -10,14 +10,17 @@
   });
 
   function tab(id: number, path: string | null, dirty = false): Tab {
-    return {
-      id,
-      meta: { path, eol: 'lf', bom: false, encoding: 'utf8', mtimeMs: 0, size: 0, readonly: false },
-      text: null,
-      scrollTop: 0,
-      textDirty: dirty,
-      eolOverride: null,
-    };
+    const created = createTab(id, {
+      path,
+      eol: 'lf',
+      bom: false,
+      encoding: 'utf8',
+      mtimeMs: 0,
+      size: 0,
+      readonly: false,
+    });
+    created.textDirty = dirty;
+    return created;
   }
 
   function withTabs(tabs: Tab[], activeId: number) {

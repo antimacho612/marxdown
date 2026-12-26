@@ -2,6 +2,8 @@
  * NOTE: 本文を `$state` に置かない（ADR-0005）。
  * エディターのマウント後は Monaco のモデルが本文を持ち、こちらの保持分は破棄する。
  */
+import { documentIdOf, emptySession, type DocumentSession } from './session.svelte';
+import { documentStore } from './store.svelte';
 
 export interface EditorTextPort {
   read: () => string;
@@ -24,28 +26,20 @@ export interface EditorTextPort {
   relabel: (key: number, documentId: string) => void;
 }
 
-let held: string | null = null;
-
 let port: EditorTextPort | null = null;
 
-let current: DocumentIdentity | null = null;
+/** 表示中の文書の本文を差し替える。 */
+export function setDocumentText(text: string): void {
+  port?.replace(text);
+  documentStore.session.text = port ? null : text;
+}
 
-/** タブ id は 1 から始まるため衝突しない。 */
-const NO_DOCUMENT: DocumentIdentity = { key: 0, documentId: '<none>' };
-
-/** 表示中の文書のタブが閉じられ、次の文書へ移る前の状態。この間は本文を読めない。 */
-const CLOSED_DOCUMENT: DocumentIdentity = { key: -1, documentId: '<closed>' };
-
-export function setDocumentText(text: string, document: DocumentIdentity | null = null): void {
-  if (document !== null) current = document;
-
-  if (port) {
-    if (document === null) port.replace(text);
-    else port.switchTo(document.key, document.documentId, text);
-    held = null;
-    return;
-  }
-  held = text;
+/** 表示する文書を切り替える。`session.meta` を先に設定しておく。 */
+export function showDocument(session: DocumentSession, text: string): void {
+  session.documentId = documentIdOf(session.meta);
+  documentStore.session = session;
+  port?.switchTo(session.id, session.documentId, text);
+  session.text = port ? null : text;
 }
 
 export interface DocumentIdentity {
@@ -53,31 +47,35 @@ export interface DocumentIdentity {
   documentId: string;
 }
 
-export function relabelDocumentText(key: number, documentId: string): void {
-  if (current?.key === key) current = { key, documentId };
-  port?.relabel(key, documentId);
-}
-
-export function shownDocument(): DocumentIdentity | null {
-  return current;
-}
-
-export function isShownDocumentClosed(): boolean {
-  return current === CLOSED_DOCUMENT;
+export function relabelDocument(session: DocumentSession, path: string): void {
+  session.documentId = path;
+  port?.relabel(session.id, path);
 }
 
 export interface TextSnapshot {
-  document: DocumentIdentity | null;
+  session: DocumentSession;
+  documentId: string;
   content: string;
   revision: number | null;
 }
 
 export function captureText(): TextSnapshot {
-  return { document: current, content: getDocumentText(), revision: port?.revision() ?? null };
+  const { session } = documentStore;
+  return {
+    session,
+    documentId: session.documentId,
+    content: getDocumentText(),
+    revision: port?.revision() ?? null,
+  };
+}
+
+/** タブが閉じられるか、同じタブで別の文書が開かれると `false` になる。 */
+export function isStillOpen({ session, documentId }: TextSnapshot): boolean {
+  return !session.closed && session.documentId === documentId;
 }
 
 export function isStillShown(snapshot: TextSnapshot): boolean {
-  return current?.key === snapshot.document?.key && current?.documentId === snapshot.document?.documentId;
+  return documentStore.session === snapshot.session && isStillOpen(snapshot);
 }
 
 /** 途中でエディターがマウントされると版を比べられないため、その場合は本文を比べる。 */
@@ -88,16 +86,17 @@ export function isTextUnchanged(snapshot: TextSnapshot): boolean {
 }
 
 export function rebaseDocumentText(snapshot: TextSnapshot): void {
-  if (snapshot.document !== null && snapshot.revision !== null) port?.rebase(snapshot.document, snapshot.revision);
+  const { session, documentId, revision } = snapshot;
+  if (revision !== null) port?.rebase({ key: session.id, documentId }, revision);
 }
 
 export function markDocumentTextUnsaved(): void {
   port?.markUnsaved();
 }
 
-export function disposeDocumentText(key: number): void {
-  port?.dispose(key);
-  if (current?.key === key) current = CLOSED_DOCUMENT;
+export function disposeDocument(session: DocumentSession): void {
+  port?.dispose(session.id);
+  session.closed = true;
 }
 
 /** NOTE: エディター経由では `onDidChangeContent` でダーティになるため、マウントされていないときだけここで設定する。 */
@@ -107,16 +106,17 @@ export function replaceDocumentLine(line: number, text: string): boolean {
     return true;
   }
 
-  const lines = (held ?? '').split('\n');
+  const { session } = documentStore;
+  const lines = (session.text ?? '').split('\n');
   if (lines[line] === undefined) return false;
   lines[line] = text;
-  held = lines.join('\n');
+  session.text = lines.join('\n');
   return true;
 }
 
 export function getDocumentText(): string {
   if (port) return port.read();
-  return held ?? '';
+  return documentStore.session.text ?? '';
 }
 
 export function syncDocumentText(): void {
@@ -130,19 +130,19 @@ export function syncDocumentText(): void {
 export function attachEditor(next: EditorTextPort): void {
   port = next;
 
-  const identity = current ?? NO_DOCUMENT;
-  next.switchTo(identity.key, identity.documentId, held ?? '');
-  held = null;
+  // 閉じたタブのモデルを作り直すと、破棄する機会が無い。
+  const session = documentStore.session.closed ? emptySession() : documentStore.session;
+  next.switchTo(session.id, session.documentId, documentStore.session.text ?? '');
+  documentStore.session.text = null;
 }
 
 export function detachEditor(): void {
   if (!port) return;
-  held = port.read();
+  documentStore.session.text = port.read();
   port = null;
 }
 
 export function resetDocumentText(): void {
-  held = null;
   port = null;
-  current = null;
+  documentStore.session = emptySession();
 }

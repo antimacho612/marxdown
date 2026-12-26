@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { setDirty } from './dirty';
 import { documentStore } from './store.svelte';
 import { toggleTaskAtLine } from './task';
 import { getDocumentText, resetDocumentText, setDocumentText } from './text';
 
 beforeEach(() => {
   resetDocumentText();
-  documentStore.isDirty = false;
+  setDirty(false);
 });
 
 describe('チェックの反転', () => {

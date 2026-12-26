@@ -2,38 +2,24 @@
 import { t } from '@/i18n';
 import { getPlatform, type Eol, type SaveResult, type WriteRequest } from '@/platform';
 
-import { setDirty } from './dirty';
 import { registerSaver } from './discard';
 import { effectiveEol, isEolChanged } from './eol';
 import { describeOpenError, openPath } from './open';
-import { documentStore, notifyStatus, type StoredMeta } from './store.svelte';
+import type { StoredMeta } from './session.svelte';
+import { documentStore, notifyStatus } from './store.svelte';
 import {
   captureText,
-  isShownDocumentClosed,
+  isStillOpen,
   isStillShown,
   isTextUnchanged,
   rebaseDocumentText,
-  relabelDocumentText,
+  relabelDocument,
   syncDocumentText,
   type TextSnapshot,
 } from './text';
 
 // `open.ts` がこのモジュールを import すると循環するため、こちらから登録する。
 registerSaver(() => saveCurrent());
-
-/** 保存を待つ間に表示が別のタブへ移った文書の、保存の結果。`key` と `from` は保存を始めた時点のタブとパス。 */
-export interface BackgroundSave {
-  key: number;
-  from: string | null;
-  content: string;
-  saved: Pick<StoredMeta, 'path' | 'mtimeMs' | 'size' | 'eol'>;
-}
-
-let notifyBackgroundSave: ((save: BackgroundSave) => void) | null = null;
-
-export function registerBackgroundSave(notify: (save: BackgroundSave) => void): void {
-  notifyBackgroundSave = notify;
-}
 
 /** 保存を始めた時点の文書。書き込みを待つ間に、編集も別の文書への切り替えもできるため控えておく。 */
 interface SaveTicket {
@@ -44,9 +30,9 @@ interface SaveTicket {
 }
 
 function takeTicket(): SaveTicket | null {
-  const meta = documentStore.meta;
+  const { meta, closed } = documentStore.session;
   // タブを閉じて次の文書を読み込んでいる間は、本文が既に無い。
-  if (meta === null || isShownDocumentClosed()) return null;
+  if (meta === null || closed) return null;
   return {
     meta,
     text: captureText(),
@@ -100,9 +86,8 @@ async function showSavedAs(ticket: SaveTicket, target: string): Promise<void> {
     });
   }
 
-  const shown = ticket.text.document;
-  if (shown === null || !isStillShown(ticket.text) || ticket.meta.path === target) return;
-  relabelDocumentText(shown.key, target);
+  if (!isStillShown(ticket.text) || ticket.meta.path === target) return;
+  relabelDocument(ticket.text.session, target);
   void getPlatform()
     .watchPath(target)
     .catch(() => {});
@@ -161,28 +146,30 @@ async function write(
   return result.mtimeMs;
 }
 
-/** NOTE: 待つ間に編集できるため、ダーティは書き込んだ版からの変化で決める。 */
-function applySaved(ticket: SaveTicket, saved: BackgroundSave['saved']): void {
-  const meta = documentStore.meta;
-  if (meta === null || !isStillShown(ticket.text)) {
-    const key = ticket.text.document?.key;
-    rebaseDocumentText(ticket.text);
-    if (key !== undefined) {
-      notifyBackgroundSave?.({ key, from: ticket.meta.path, content: ticket.text.content, saved });
-    }
+/** NOTE: 待つ間に編集も切り替えもできるため、ダーティは書き込んだ版からの変化で決める。 */
+function applySaved(ticket: SaveTicket, saved: Pick<StoredMeta, 'path' | 'mtimeMs' | 'size' | 'eol'>): void {
+  const { session, content } = ticket.text;
+  if (session.meta === null || !isStillOpen(ticket.text)) return;
+
+  // 待つ間に改行コードの指定が変わっていれば、その指定を残す。
+  const eol = session.eolOverride ?? session.meta.eol;
+  // NOTE: `eol` を更新しないと、変換の指定を破棄した時点で表示が古い改行コードへ戻る。
+  session.meta = { ...session.meta, ...saved };
+  session.eolOverride = eol === saved.eol ? null : eol;
+
+  if (isStillShown(ticket.text)) {
+    const unchanged = isTextUnchanged(ticket.text);
+    if (unchanged) syncDocumentText();
+    else rebaseDocumentText(ticket.text);
+    session.textDirty = !unchanged;
     return;
   }
 
-  // 待つ間に改行コードの指定が変わっていれば、その指定を残す。
-  const eol = effectiveEol();
-  const unchanged = isTextUnchanged(ticket.text);
-
-  // NOTE: `eol` を更新しないと、変換の指定を破棄した時点で表示が古い改行コードへ戻る。
-  documentStore.meta = { ...meta, ...saved };
-  documentStore.eolOverride = eol === saved.eol ? null : eol;
-  if (unchanged) syncDocumentText();
-  else rebaseDocumentText(ticket.text);
-  setDirty(!unchanged);
+  rebaseDocumentText(ticket.text);
+  if (saved.path !== null && saved.path !== ticket.meta.path) relabelDocument(session, saved.path);
+  if (session.text !== content) return;
+  session.textDirty = false;
+  if (session.eolOverride === null) session.text = null;
 }
 
 /**

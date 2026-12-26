@@ -1,55 +1,32 @@
-/**
- * NOTE: 本文は複製しない。
- * Monaco の `ITextModel` か `document/text.ts` だけが持つ（ADR-0005）。
- */
 import {
   cancelPendingOpen,
   closeDocument,
   confirmDiscard,
-  disposeDocumentText,
+  disposeDocument,
+  DocumentSession,
   documentStore,
   getDocumentText,
   isOpened,
-  isTextDirty,
   openDocument,
   openPath,
   previewScrollTop,
-  registerBackgroundSave,
-  relabelDocumentText,
+  relabelDocument,
   toMeta,
   untitledPayload,
-  type BackgroundSave,
   type StoredMeta,
   type StoredPayload,
   type UnsavedState,
 } from '@/features/document';
 import { dropHistory } from '@/features/history';
 import { isSatellite } from '@/features/view';
-import { getPlatform, type Eol } from '@/platform';
+import { getPlatform } from '@/platform';
 
-export interface Tab {
-  readonly id: number;
-  meta: StoredMeta;
-  /**
-   * 退避した本文。
-   * ディスクから読み直せるタブと、アクティブなタブでは `null`。
-   */
-  text: string | null;
-  scrollTop: number;
-  textDirty: boolean;
-  eolOverride: Eol | null;
-  temporary?: boolean;
-}
+export type Tab = DocumentSession & { meta: StoredMeta };
 
 class TabsStore {
   tabs = $state<Tab[]>([]);
+  /** NOTE: 読み込みの前に切り替わるため、`documentStore.session` と一致しない間がある。 */
   activeId = $state<number | null>(null);
-
-  /**
-   * NOTE: `activeId` は読み込みの前に切り替わる。
-   * 一致しない間、`documentStore.meta` は前のタブの値である。
-   */
-  loadedId = $state<number | null>(null);
 
   get active(): Tab | null {
     return this.tabs.find((tab) => tab.id === this.activeId) ?? null;
@@ -60,66 +37,31 @@ export const tabsStore = new TabsStore();
 
 let nextId = 1;
 
-/**
- * NOTE: 表示中のタブの値は `documentStore` にあり、タブ側の値は切り替えのときにしか更新されない（ADR-0005）。
- * 切り替え先を読み込んでいる間は、切り替え元がまだ表示中である。
- */
-export function tabMeta(tab: Tab): StoredMeta {
-  if (tab.id !== tabsStore.loadedId) return tab.meta;
-  return documentStore.meta ?? tab.meta;
+export function createTab(id: number, meta: StoredMeta): Tab {
+  return new DocumentSession(id, meta) as Tab;
 }
 
-export function isTabDirty(tab: Tab): boolean {
-  if (tab.id === tabsStore.loadedId) return documentStore.isDirty;
-  return tab.textDirty || tab.eolOverride !== null;
+/** 切り替え先を読み込んでいる間は、切り替え元がまだ表示中である。 */
+export function isShown(tab: Tab): boolean {
+  return documentStore.session === tab;
 }
 
-export function targetTabKey(): number {
+export function targetTab(): Tab {
   const active = tabsStore.active;
-  if (active !== null) return active.id;
+  if (active !== null) return active;
 
-  const tab: Tab = {
-    id: nextId++,
-    meta: placeholder(''),
-    text: null,
-    scrollTop: 0,
-    textDirty: false,
-    eolOverride: null,
-  };
+  const tab = createTab(nextId++, placeholder(''));
   tabsStore.tabs = [...tabsStore.tabs, tab];
   tabsStore.activeId = tab.id;
-  return tab.id;
-}
-
-export function adoptOpened(meta: StoredMeta): void {
-  const active = tabsStore.active;
-  if (active === null) {
-    const tab: Tab = { id: nextId++, meta, text: null, scrollTop: 0, textDirty: false, eolOverride: null };
-    tabsStore.tabs = [...tabsStore.tabs, tab];
-    tabsStore.activeId = tab.id;
-    tabsStore.loadedId = tab.id;
-    return;
-  }
-
-  active.meta = meta;
-  active.text = null;
-  active.textDirty = false;
-  active.eolOverride = null;
-  tabsStore.loadedId = active.id;
+  return tab;
 }
 
 export async function openInNewTab(
   payload: StoredPayload,
   options: { restoreScroll?: number; remember?: boolean; unsaved?: UnsavedState } = {},
 ): Promise<boolean> {
-  const tab: Tab = {
-    id: nextId++,
-    meta: toMeta(payload),
-    text: null,
-    scrollTop: options.restoreScroll ?? 0,
-    textDirty: false,
-    eolOverride: null,
-  };
+  const tab = createTab(nextId++, toMeta(payload));
+  tab.scrollTop = options.restoreScroll ?? 0;
   tabsStore.tabs = [...tabsStore.tabs, tab];
   tabsStore.activeId = tab.id;
 
@@ -145,12 +87,11 @@ export async function activateTab(id: number, options: { anchor?: string } = {})
   tabsStore.activeId = id;
 
   // 切り替え先を読み込んでいる間に、まだ表示中の元のタブへ戻ってきた。
-  if (tabsStore.loadedId === id) {
+  if (isShown(target)) {
     cancelPendingOpen();
     return true;
   }
 
-  // NOTE: 開く途中で `adoptOpened` が初期化するため、先に取り出す。
   const { text: held, textDirty, eolOverride, scrollTop } = target;
   const unsaved = { textDirty, eolOverride };
   const landing = options.anchor === undefined ? { restoreScroll: scrollTop } : { anchor: options.anchor };
@@ -170,7 +111,7 @@ export async function activateTab(id: number, options: { anchor?: string } = {})
         );
 
   if (opened === null) {
-    if (tabsStore.loadedId !== id) await dropUnopenable(id);
+    if (!isShown(target)) await dropUnopenable(target);
     return false;
   }
   return isOpened(opened);
@@ -186,7 +127,7 @@ export async function closeTab(id: number, options: CloseTabOptions = {}): Promi
   const target = tabsStore.tabs[index];
   if (target === undefined) return false;
 
-  if (options.confirm !== false && isTabDirty(target)) {
+  if (options.confirm !== false && target.isDirty) {
     if (tabsStore.activeId !== id && !(await activateTab(id))) return false;
     if (!(await confirmDiscard())) return false;
   }
@@ -195,7 +136,7 @@ export async function closeTab(id: number, options: CloseTabOptions = {}): Promi
   if (options.remember !== false) rememberClosed(target, index);
   tabsStore.tabs = tabsStore.tabs.filter((tab) => tab.id !== id);
 
-  disposeDocumentText(id);
+  disposeDocument(target);
   dropHistory(id);
 
   if (!wasActive) return true;
@@ -221,18 +162,12 @@ export async function openPathInNewTab(
   options: { scrollTop?: number; index?: number; remember?: boolean; anchor?: string } = {},
 ): Promise<boolean> {
   const landing = options.anchor === undefined ? {} : { anchor: options.anchor };
-  const existing = tabsStore.tabs.find((tab) => tabMeta(tab).path === path);
+  const existing = tabsStore.tabs.find((tab) => tab.meta.path === path);
   if (existing !== undefined) return activateTab(existing.id, landing);
 
   const scrollTop = options.scrollTop ?? 0;
-  const tab: Tab = {
-    id: nextId++,
-    meta: placeholder(path),
-    text: null,
-    scrollTop,
-    textDirty: false,
-    eolOverride: null,
-  };
+  const tab = createTab(nextId++, placeholder(path));
+  tab.scrollTop = scrollTop;
   tabsStore.tabs = insertAt(tabsStore.tabs, tab, options.index);
   tabsStore.activeId = tab.id;
 
@@ -248,33 +183,25 @@ export async function openPathInNewTab(
   if (opened !== null) return dropDuplicate(tab, landing);
 
   // 表示が切り替わっていなければ、枠を破棄して元へ戻す。
-  if (tabsStore.loadedId !== tab.id) await dropUnopenable(tab.id);
+  if (!isShown(tab)) await dropUnopenable(tab);
   return false;
 }
 
 /** 表示を変えずにタブを加える。本文は、そのタブを表示するときに読み込む。 */
 export function insertUnloadedTab(path: string, index: number): void {
-  const tab: Tab = {
-    id: nextId++,
-    meta: placeholder(path),
-    text: null,
-    scrollTop: 0,
-    textDirty: false,
-    eolOverride: null,
-  };
-  tabsStore.tabs = insertAt(tabsStore.tabs, tab, index);
+  tabsStore.tabs = insertAt(tabsStore.tabs, createTab(nextId++, placeholder(path)), index);
 }
 
 /** NOTE: パスは Rust 側で正規化されるため、同じファイルかどうかは読み込むまで判定できない。 */
 async function dropDuplicate(opened: Tab, landing: { anchor?: string }): Promise<boolean> {
   // 描画を待つ間に編集されていれば、どちらの内容も捨てずに並べる。
-  if (tabsStore.loadedId !== opened.id || documentStore.isDirty) return true;
-  const path = documentStore.meta?.path ?? null;
-  const duplicate = tabsStore.tabs.find((tab) => tab.id !== opened.id && tabMeta(tab).path === path);
+  if (!isShown(opened) || opened.isDirty) return true;
+  const { path } = opened.meta;
+  const duplicate = tabsStore.tabs.find((tab) => tab.id !== opened.id && tab.meta.path === path);
   if (path === null || duplicate === undefined) return true;
 
   tabsStore.tabs = tabsStore.tabs.filter((tab) => tab.id !== opened.id);
-  disposeDocumentText(opened.id);
+  disposeDocument(opened);
   dropHistory(opened.id);
   tabsStore.activeId = null;
   return activateTab(duplicate.id, landing);
@@ -321,15 +248,13 @@ export async function selectTabAt(index: number): Promise<boolean> {
 
 export function relocateTabs(relocate: (path: string) => string | null): void {
   for (const tab of tabsStore.tabs) {
-    const meta = tabMeta(tab);
-    if (meta.path === null) continue;
-    const next = relocate(meta.path);
+    if (tab.meta.path === null) continue;
+    const next = relocate(tab.meta.path);
     if (next === null) continue;
 
-    tab.meta = { ...meta, path: next };
-    relabelDocumentText(tab.id, next);
-    if (tab.id !== tabsStore.loadedId || documentStore.meta === null) continue;
-    documentStore.meta = { ...documentStore.meta, path: next };
+    tab.meta = { ...tab.meta, path: next };
+    relabelDocument(tab, next);
+    if (!isShown(tab)) continue;
     void getPlatform()
       .watchPath(next)
       .catch(() => {});
@@ -340,22 +265,22 @@ export function relocateTabs(relocate: (path: string) => string | null): void {
 export function resetTabs(): void {
   tabsStore.tabs = [];
   tabsStore.activeId = null;
-  tabsStore.loadedId = null;
   closed.length = 0;
   nextId = 1;
 }
 
 /** NOTE: 残したままアクティブにすると、表示は切り替え元のまま、タブの見出しだけが移った状態になる。 */
-async function dropUnopenable(id: number): Promise<void> {
-  const index = tabsStore.tabs.findIndex((tab) => tab.id === id);
-  tabsStore.tabs = tabsStore.tabs.filter((tab) => tab.id !== id);
+async function dropUnopenable(target: Tab): Promise<void> {
+  const index = tabsStore.tabs.indexOf(target);
+  tabsStore.tabs = tabsStore.tabs.filter((tab) => tab !== target);
 
-  disposeDocumentText(id);
-  dropHistory(id);
+  disposeDocument(target);
+  dropHistory(target.id);
 
   // 表示中の文書のタブが残っていれば、そこへ戻すだけで表示と一致する。
-  if (tabsStore.tabs.some((tab) => tab.id === tabsStore.loadedId)) {
-    tabsStore.activeId = tabsStore.loadedId;
+  const shown = tabsStore.tabs.find(isShown);
+  if (shown !== undefined) {
+    tabsStore.activeId = shown.id;
     return;
   }
 
@@ -385,7 +310,7 @@ const closed: { path: string; scrollTop: number; index: number }[] = [];
 const CLOSED_KEPT = 10;
 
 function rememberClosed(tab: Tab, index: number): void {
-  const path = tabMeta(tab).path;
+  const path = tab.meta.path;
   if (path === null) return;
   closed.push({ path, scrollTop: tab.scrollTop, index });
   if (closed.length > CLOSED_KEPT) closed.shift();
@@ -401,34 +326,14 @@ function placeholder(path: string): StoredMeta {
 }
 
 /**
- * 別のタブへ移る直前に、表示中の状態をそのタブへ退避する。`nextId` は移る先のタブ。
+ * 別のタブへ移る直前に、画面とエディターが持つ値を、表示中のタブへ控える。
  * 切り替えを始めた時点ではなく、移る先の読み込みが終わった時点で呼ばれる（`OpenerConfig.beforeSwitch`）。
- * 読み込みを待つ間の編集も退避に含めるためである。
+ * 読み込みを待つ間の編集も控えに含めるためである。
  */
-export function stashShown(nextId: number): void {
-  const shown = tabsStore.tabs.find((tab) => tab.id === tabsStore.loadedId);
-  if (shown === undefined || shown.id === nextId) return;
+export function stashShown(next: DocumentSession): void {
+  const shown = tabsStore.tabs.find(isShown);
+  if (shown === undefined || shown === next) return;
 
-  shown.meta = tabMeta(shown);
-  shown.textDirty = isTextDirty();
-  shown.eolOverride = documentStore.eolOverride;
   shown.scrollTop = previewScrollTop();
-  shown.text = documentStore.isDirty || shown.meta.path === null ? getDocumentText() : null;
-}
-
-registerBackgroundSave(adoptBackgroundSave);
-
-/** 保存を待つ間に背後へ移ったタブへ、保存の結果を反映する。 */
-function adoptBackgroundSave({ key, from, content, saved }: BackgroundSave): void {
-  const tab = tabsStore.tabs.find((entry) => entry.id === key);
-  // 同じタブで別の文書を開いた後なら、反映する先は無い。
-  if (tab === undefined || tab.id === tabsStore.loadedId || tab.meta.path !== from) return;
-
-  const eol = tab.eolOverride ?? tab.meta.eol;
-  tab.meta = { ...tab.meta, ...saved };
-  tab.eolOverride = eol === saved.eol ? null : eol;
-  if (saved.path !== null && saved.path !== from) relabelDocumentText(key, saved.path);
-  if (tab.text !== content) return;
-  tab.textDirty = false;
-  if (tab.eolOverride === null) tab.text = null;
+  shown.text = shown.isDirty || shown.meta.path === null ? getDocumentText() : null;
 }

@@ -21,7 +21,7 @@ beforeEach(() => {
   setPlatform({ kind: 'web', setDirty: () => Promise.resolve() } as unknown as Platform);
   documentStore.meta = { ...META };
   documentStore.eolOverride = null;
-  documentStore.isDirty = false;
+  setDirty(false);
   setDirty(false);
 });
 

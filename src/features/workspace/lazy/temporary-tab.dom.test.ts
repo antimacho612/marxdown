@@ -7,15 +7,7 @@ import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
 
 import { workspaceOpenerHooks } from '../opened';
-import {
-  activateTab,
-  closeTab,
-  openPathInNewTab,
-  reopenClosedTab,
-  resetTabs,
-  tabMeta,
-  tabsStore,
-} from '../tabs.svelte';
+import { activateTab, closeTab, openPathInNewTab, reopenClosedTab, resetTabs, tabsStore } from '../tabs.svelte';
 import { keepTab, keepTabOf, openPathInTemporaryTab } from './temporary-tab.svelte';
 
 const original = getPlatform();
@@ -86,7 +78,7 @@ afterEach(() => {
 });
 
 function strip(): string[] {
-  return tabsStore.tabs.map((tab) => `${tabMeta(tab).path ?? ''}${tab.temporary ? '*' : ''}`);
+  return tabsStore.tabs.map((tab) => `${tab.meta.path ?? ''}${tab.temporary ? '*' : ''}`);
 }
 
 describe('仮タブ (ADR-0025)', () => {

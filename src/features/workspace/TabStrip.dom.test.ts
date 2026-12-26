@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { initWindowRole } from '@/features/view';
 import { getPlatform, setPlatform, type Platform } from '@/platform';
 
-import { resetTabs, tabsStore, type Tab } from './tabs.svelte';
+import { createTab, resetTabs, tabsStore, type Tab } from './tabs.svelte';
 import TabStrip from './TabStrip.svelte';
 
 const original = getPlatform();
@@ -18,14 +18,15 @@ let captured: Element[];
 let component: ReturnType<typeof mount>;
 
 function tab(id: number): Tab {
-  return {
-    id,
-    meta: { path: `/${id}.md`, eol: 'lf', bom: false, encoding: 'utf8', mtimeMs: 0, size: 0, readonly: false },
-    text: null,
-    scrollTop: 0,
-    textDirty: false,
-    eolOverride: null,
-  };
+  return createTab(id, {
+    path: `/${id}.md`,
+    eol: 'lf',
+    bom: false,
+    encoding: 'utf8',
+    mtimeMs: 0,
+    size: 0,
+    readonly: false,
+  });
 }
 
 function show(ids: number[]): void {

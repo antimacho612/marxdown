@@ -13,15 +13,9 @@ import { restoreUnsaved, type UnsavedState } from './dirty';
 import { confirmDiscard } from './discard';
 import { loadMarpThemes } from './marp-themes';
 import { beginOpen, commitOpen } from './navigation';
-import {
-  documentStore,
-  notifyStatus,
-  toMeta,
-  type NoticeAction,
-  type StoredMeta,
-  type StoredPayload,
-} from './store.svelte';
-import { captureText, isTextUnchanged, setDocumentText, shownDocument } from './text';
+import type { DocumentSession, StoredMeta } from './session.svelte';
+import { documentStore, notifyStatus, toMeta, type NoticeAction, type StoredPayload } from './store.svelte';
+import { captureText, isTextUnchanged, showDocument } from './text';
 
 const PREVIEW_SELECTOR = '#mx-preview';
 
@@ -29,16 +23,15 @@ export interface OpenerConfig {
   parser: MarkdownParser;
   onOpened: (meta: StoredMeta, options: { remember: boolean }) => void;
   /** 表示中の文書を差し替える直前に呼ぶ。別のタブへ移る場合に、表示中のタブの状態を退避する。 */
-  beforeSwitch: (key: number) => void;
-  /** 表示中の文書を差し替えた直後に、同期的に呼ぶ。描画の完了は待たない。 */
-  onSwitched: (meta: StoredMeta) => void;
+  beforeSwitch: (next: DocumentSession) => void;
   onMissing: (path: string) => void;
   /** `document` は `settings` を参照できないため、設定はパースのたびに読む関数で受け取る。 */
   softBreak: () => boolean;
   syntax: () => readonly string[];
   frontMatter?: () => FrontMatterStyle;
   marpThemes?: () => readonly string[];
-  targetKey: () => number;
+  /** 開いた文書を入れるタブ。無ければ作る。 */
+  target: () => DocumentSession;
 }
 
 let config: OpenerConfig | null = null;
@@ -122,21 +115,20 @@ export async function openDocument(payload: StoredPayload, options: OpenOptions 
     marpThemes: () => loadMarpThemes(opener.marpThemes?.() ?? [], true),
   });
 
-  const key = opener.targetKey();
+  const session = opener.target();
   const isShown = commitOpen();
-  opener.beforeSwitch(key);
+  opener.beforeSwitch(session);
 
-  if (options.history !== false && payload.path !== null) pushHistory(key, payload.path, previewScrollTop());
+  if (options.history !== false && payload.path !== null) pushHistory(session.id, payload.path, previewScrollTop());
 
   const meta = toMeta(payload);
-  documentStore.meta = meta;
+  session.meta = meta;
 
   // NOTE: エディターがマウントされていると Monaco への書き込みを伴うため、パースの開始後に置く。
-  setDocumentText(payload.content, { key, documentId: payload.path ?? UNTITLED_ID });
+  showDocument(session, payload.content);
 
   // 開き直しでもここを通るので、再読み込み後にダーティが残らない（F-EDIT-03）。
   restoreUnsaved(options.unsaved ?? { textDirty: false, eolOverride: null });
-  opener.onSwitched(meta);
 
   options.betweenParseAndPaint?.();
 
@@ -250,7 +242,8 @@ async function readAndOpen(path: string, options: OpenOptions): Promise<OpenResu
 }
 
 function replacesShown(): boolean {
-  return documentStore.meta !== null && config?.targetKey() === shownDocument()?.key;
+  const { session } = documentStore;
+  return session.meta !== null && !session.closed && config?.target() === session;
 }
 
 export function externalOpenActions(path: string): NoticeAction[] {
@@ -313,8 +306,6 @@ async function watch(path: string): Promise<void> {
 export function previewScrollTop(): number {
   return document.querySelector<HTMLElement>(PREVIEW_SELECTOR)?.scrollTop ?? 0;
 }
-
-const UNTITLED_ID = '<untitled>';
 
 function traceMark(options: OpenOptions, id: string, note?: string): void {
   if (options.trace !== true) return;
