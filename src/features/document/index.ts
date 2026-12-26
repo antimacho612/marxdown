@@ -29,14 +29,7 @@ export {
   reloadCurrent,
   type OpenerConfig,
 } from './open';
-export {
-  registerBackgroundSave,
-  saveAsSafely,
-  saveSafely,
-  saveThenCloseWindow,
-  saveThenQuit,
-  type BackgroundSave,
-} from './save';
+export { registerBackgroundSave, saveAsSafely, saveCurrent, saveSafely, type BackgroundSave } from './save';
 export {
   documentStore,
   notifyStatus,

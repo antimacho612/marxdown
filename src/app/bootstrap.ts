@@ -12,8 +12,6 @@ import {
   openDocument,
   openPath,
   previewScrollTop,
-  saveThenCloseWindow,
-  saveThenQuit,
   toggleTaskAtLine,
   type StoredPayload,
 } from '@/features/document';
@@ -40,10 +38,13 @@ import {
   receiveTabLazily,
   recentStore,
   restoreSession,
+  saveThenCloseWindow,
+  saveThenQuit,
   setTreeRoot,
   takeTabTransfer,
   treeDropHandler,
   watchSession,
+  watchUnsaved,
   workspaceOpenerHooks,
   type TabTransfer,
 } from '@/features/workspace';
@@ -107,6 +108,7 @@ export async function startup(renderShell: () => void): Promise<void> {
   // NOTE: 後回しにすると、描画中のリンク操作でブラウザ既定の遷移が発生し、アプリに戻れない（N-SEC-04）。
   installLinks();
   installCommands();
+  watchUnsaved();
 
   installWheelZoom();
 

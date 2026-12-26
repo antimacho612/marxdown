@@ -1,5 +1,5 @@
 /** 循環を避けるため `save.ts` と分ける。 */
-import { getPlatform, type Eol } from '@/platform';
+import type { Eol } from '@/platform';
 
 import { documentStore } from './store.svelte';
 import { markDocumentTextUnsaved, syncDocumentText } from './text';
@@ -16,13 +16,9 @@ export function setDirty(dirty: boolean): void {
   refreshDirty();
 }
 
-/** NOTE: 1 打鍵ごとに呼ばれるため、値が変わらなければ何もしない。 */
 export function refreshDirty(): void {
   // 循環を避けるため、`eol.ts` ではなくストアを参照する。
-  const dirty = textDirty || documentStore.eolOverride !== null;
-  if (documentStore.isDirty === dirty) return;
-  documentStore.isDirty = dirty;
-  void getPlatform().setDirty(dirty);
+  documentStore.isDirty = textDirty || documentStore.eolOverride !== null;
 }
 
 export function markDirty(): void {
