@@ -9,7 +9,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # NOTE: push の実行を取り消すと、PR が共有するキャッシュが保存されない。
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   frontend:
