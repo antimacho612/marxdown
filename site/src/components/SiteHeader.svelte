@@ -30,8 +30,10 @@
         href={LINKS.repository}
         rel="noopener"
         data-goatcounter-click="github-header"
-        data-goatcounter-title="GitHub (header)">{m.nav.github}</a
+        data-goatcounter-title="GitHub (header)"
       >
+        {m.nav.github}
+      </a>
     </nav>
 
     <div class="site-header__actions">
@@ -70,8 +72,10 @@
               hreflang={locale}
               lang={locale}
               aria-current={locale === route.locale ? 'true' : undefined}
-              data-locale-link>{LANGUAGE_NAMES[locale]}</a
+              data-locale-link
             >
+              {LANGUAGE_NAMES[locale]}
+            </a>
           {/each}
         </div>
       </details>

@@ -40,9 +40,9 @@
             <li>
               {#if index === 0}<span class="bytes__mark bytes__mark--bom">BOM</span>{/if}
               {#if index === target.line}
-                <span>{[...line].slice(0, target.column).join('')}</span><span class="bytes__target" data-bytes-char
-                  >{t.edit.from}</span
-                ><span>{[...line].slice(target.column + 1).join('')}</span>
+                <span>{[...line].slice(0, target.column).join('')}</span><span class="bytes__target" data-bytes-char>
+                  {t.edit.from}
+                </span><span>{[...line].slice(target.column + 1).join('')}</span>
               {:else}
                 <span>{line}</span>
               {/if}
