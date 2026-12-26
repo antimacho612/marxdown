@@ -1,6 +1,7 @@
 <!-- NOTE: ネイティブのドロップを受け取る間、WebView2 では HTML5 の drag イベントが発火しないため、ポインタで並べ替える。 -->
 
 <script lang="ts">
+  import { isSatellite } from '@/features/view';
   import { t } from '@/i18n';
   import CloseIcon from '@/lib/CloseIcon.svelte';
   import { splitPath } from '@/lib/path';
@@ -12,6 +13,9 @@
   /** 並べ替えと判断するまでの移動量（px）。 */
   const DRAG_THRESHOLD = 6;
 
+  /** 切り離しと判断するまでに、タブ列の下端から離れる量（px）。 */
+  const DETACH_DISTANCE = 24;
+
   /** 切り離した窓を、ドロップした位置からずらす量（CSS px）。 */
   const DETACH_OFFSET_X = 48;
   const DETACH_OFFSET_Y = 12;
@@ -19,24 +23,35 @@
   let strip: HTMLElement | undefined = $state();
 
   let dragging = $state<number | null>(null);
+  let pointerId = 0;
   let startX = 0;
+  let startY = 0;
   let moved = $state(false);
 
   let away = false;
 
-  /** NOTE: 並べ替えでタブがポインタの下から動くため、捕捉しないとイベントが別の要素へ移る。 */
   function grab(event: PointerEvent, tab: Tab): void {
     if (event.button !== 0) return;
     dragging = tab.id;
+    pointerId = event.pointerId;
     startX = event.clientX;
+    startY = event.clientY;
     moved = false;
-    if (event.currentTarget instanceof HTMLElement) event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function drag(event: PointerEvent): void {
-    if (dragging === null) return;
-    if (!moved && Math.abs(event.clientX - startX) < DRAG_THRESHOLD) return;
-    moved = true;
+    if (dragging === null || event.pointerId !== pointerId) return;
+    if ((event.buttons & 1) === 0) {
+      cancel(event);
+      return;
+    }
+    if (!moved) {
+      if (Math.hypot(event.clientX - startX, event.clientY - startY) < DRAG_THRESHOLD) return;
+      moved = true;
+      // NOTE: 並べ替えで DOM 上の位置が変わった要素は捕捉を失うため、タブではなくタブ列で捕捉する。
+      // 押した時点で捕捉すると `click` がタブに届かないため、ドラッグと判断してから捕捉する。
+      strip?.setPointerCapture(pointerId);
+    }
 
     if (outside(event)) {
       away = true;
@@ -59,47 +74,51 @@
 
   function outside(event: PointerEvent): boolean {
     return (
-      event.screenX < globalThis.screenX ||
-      event.screenY < globalThis.screenY ||
-      event.screenX > globalThis.screenX + globalThis.innerWidth ||
-      event.screenY > globalThis.screenY + globalThis.innerHeight
+      outsideWindow(event) ||
+      (strip !== undefined && event.clientY > strip.getBoundingClientRect().bottom + DETACH_DISTANCE)
     );
+  }
+
+  function outsideWindow({ clientX, clientY }: PointerEvent): boolean {
+    return clientX < 0 || clientY < 0 || clientX > globalThis.innerWidth || clientY > globalThis.innerHeight;
   }
 
   /** NOTE: キーボードで押したときも動作するよう、切り替えは `click` で行う。 */
   function release(event: PointerEvent): void {
-    if (dragging === null) return;
+    if (dragging === null || event.pointerId !== pointerId) return;
 
     const id = dragging;
     const detach = moved && outside(event);
-    stopDragging(event);
+    dragging = null;
+    // `click` が届かないこともあるため、次の操作まで残さない。
+    setTimeout(() => (moved = false), 0);
 
     if (!detach) {
       comeBack();
       return;
     }
     away = false;
-    void detachTab(id, { x: event.screenX - DETACH_OFFSET_X, y: event.screenY - DETACH_OFFSET_Y });
+    const position = { x: event.screenX - DETACH_OFFSET_X, y: event.screenY - DETACH_OFFSET_Y };
+    void detachTab(id, position, outsideWindow(event));
   }
 
   function cancel(event: PointerEvent): void {
-    if (dragging === null) return;
-    stopDragging(event);
+    if (dragging === null || event.pointerId !== pointerId) return;
+    dragging = null;
+    moved = false;
     comeBack();
   }
 
-  function stopDragging(event: PointerEvent): void {
-    if (event.currentTarget instanceof HTMLElement && event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    dragging = null;
-  }
-
-  async function detachTab(id: number, position: { x: number; y: number }): Promise<void> {
+  async function detachTab(id: number, position: { x: number; y: number }, leftWindow: boolean): Promise<void> {
     const module = await loadHandoff();
     const target = await module.dropOutside();
-    if (target === null) await moveTabToSatellite(id, position);
-    else await module.moveTabToWindow(id, target);
+    if (target !== null) {
+      await module.moveTabToWindow(id, target);
+      return;
+    }
+    // タブが 1 枚だけのサテライトの中で離したときは、同じ窓を作り直すだけになる。
+    if (!leftWindow && isSatellite() && tabsStore.tabs.length === 1) return;
+    await moveTabToSatellite(id, position);
   }
 
   /** ドラッグの直後に届く `click` は無視する。 */
@@ -178,6 +197,8 @@
   }
 </script>
 
+<svelte:window onpointermove={drag} onpointerup={release} onpointercancel={cancel} />
+
 <div
   class="mx-tabs"
   role="tablist"
@@ -205,9 +226,6 @@
         ondblclick={() => (tab.temporary = false)}
         oncontextmenu={(event) => openMenu(event, tab)}
         onpointerdown={(event) => grab(event, tab)}
-        onpointermove={drag}
-        onpointerup={release}
-        onpointercancel={cancel}
       >
         <span class="mx-tab__name">{name}</span>
         {#if isTabDirty(tab)}

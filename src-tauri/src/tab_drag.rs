@@ -130,29 +130,44 @@ fn window_under_cursor<R: Runtime>(app: &AppHandle<R>, except: &str) -> Option<S
 }
 
 /// NOTE: Windows 以外では重なり順を調べず、矩形に入る最初のウィンドウを返す。
+/// 元のウィンドウの上では、背後に隠れたウィンドウへ移さないよう、常に対象なしとする。
 #[cfg(not(windows))]
 fn window_under_cursor<R: Runtime>(app: &AppHandle<R>, except: &str) -> Option<String> {
     let cursor = app.cursor_position().ok()?;
+    let windows = app.webview_windows();
 
-    app.webview_windows()
+    if windows
+        .get(except)
+        .is_some_and(|source| contains(source, cursor))
+    {
+        return None;
+    }
+
+    windows
         .into_iter()
         .filter(|(label, window)| {
             label != except
                 && window.is_visible().unwrap_or(false)
                 && !window.is_minimized().unwrap_or(true)
         })
-        .find(|(_, window)| {
-            let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) else {
-                return false;
-            };
-            let left = f64::from(position.x);
-            let top = f64::from(position.y);
-            cursor.x >= left
-                && cursor.y >= top
-                && cursor.x < left + f64::from(size.width)
-                && cursor.y < top + f64::from(size.height)
-        })
+        .find(|(_, window)| contains(window, cursor))
         .map(|(label, _)| label)
+}
+
+#[cfg(not(windows))]
+fn contains<R: Runtime>(
+    window: &tauri::WebviewWindow<R>,
+    cursor: tauri::PhysicalPosition<f64>,
+) -> bool {
+    let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) else {
+        return false;
+    };
+    let left = f64::from(position.x);
+    let top = f64::from(position.y);
+    cursor.x >= left
+        && cursor.y >= top
+        && cursor.x < left + f64::from(size.width)
+        && cursor.y < top + f64::from(size.height)
 }
 
 #[cfg(test)]
