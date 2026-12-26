@@ -70,6 +70,19 @@ const FEATURE_BARREL_ENFORCED = [
   'workspace',
 ];
 
+const STATIC_IMPORT_FORBIDDEN = [
+  {
+    regex: '(^|/)lazy(/|$)',
+    allowTypeImports: true,
+    message: '遅延チャンクは動的 import で読み込む。静的に import すると、起動時に読み込まれる。',
+  },
+  {
+    regex: '^@/markdown/(pipeline|front-matter-table|marp)$|^monaco-editor',
+    allowTypeImports: true,
+    message: '起動時に読み込まれないよう、動的 import で読み込む。',
+  },
+];
+
 const rules = {
   eqeqeq: 'error',
   'no-console': ['warn', { allow: ['warn', 'error', 'info'] }],
@@ -208,6 +221,28 @@ export default tseslint.config(
       '.storybook/**',
     ],
     rules: { 'import-x/no-unassigned-import': 'off' },
+  },
+
+  {
+    files: ['src/**/*.{ts,svelte}'],
+    ignores: ['src/**/lazy/**', '**/*.test.ts', '**/*.stories.svelte'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: STATIC_IMPORT_FORBIDDEN }] },
+  },
+
+  {
+    // NOTE: 設定の見本のチャンクから参照される。
+    files: ['src/features/settings/format.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...STATIC_IMPORT_FORBIDDEN,
+            { regex: '^@/platform', allowTypeImports: true, message: '見本のチャンクに platform が含まれる。' },
+          ],
+        },
+      ],
+    },
   },
 
   {

@@ -3,9 +3,9 @@ use std::path::Path;
 /// `**` はセグメント数に対して分岐するため、上限を設ける。
 const MAX_SEGMENTS: usize = 32;
 
-const MAX_PATTERNS: usize = 64;
+pub const MAX_PATTERNS: usize = 64;
 
-const MAX_PATTERN_LEN: usize = 256;
+pub const MAX_PATTERN_LEN: usize = 256;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Segment {

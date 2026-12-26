@@ -100,7 +100,7 @@ const RULERS_MAX: usize = 8;
 const WORD_SEGMENTER_LOCALES_MAX: usize = 8;
 const LOCALE_TAG_MAX_LEN: usize = 35;
 
-const EXCLUDE_MAX: usize = 64;
+const EXCLUDE_MAX: usize = crate::glob::MAX_PATTERNS;
 
 const MARP_THEMES_MAX: usize = 32;
 const MARP_THEME_PATH_MAX_LEN: usize = 1024;
