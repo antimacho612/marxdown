@@ -200,9 +200,9 @@ describe('2 枚目以降のタブ', () => {
     await startup(() => {});
 
     await vi.waitFor(() => {
-      expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md', null, null]);
+      expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md', null, null]);
       expect(getDocumentText()).toBe('two');
-      expect(tabsStore.tabs[2]?.text).toBe('one');
+      expect(workspace.tabs[2]?.text).toBe('one');
     });
   });
 });
