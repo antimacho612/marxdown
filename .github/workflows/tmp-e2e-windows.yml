@@ -1,0 +1,63 @@
+name: 一時的な調査 (Windows E2E)
+
+on:
+  push:
+    branches: [claude/project-thread-921n7u]
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E ${{ matrix.ref }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [e7202ea, 3edff03]
+    env:
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: 1
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - shell: bash
+        run: |
+          git checkout "$GITHUB_SHA" -- .github && cp .github/diag-session.txt "$RUNNER_TEMP/diag-session.e2e.ts"
+          git checkout -f ${{ matrix.ref }}
+          cp "$RUNNER_TEMP/diag-session.e2e.ts" e2e/specs/diag-session.e2e.ts
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: src-tauri
+          save-if: false
+      - run: pnpm install --frozen-lockfile
+      - run: cargo install tauri-driver --locked
+      - run: pnpm tauri build --no-bundle
+      - name: msedgedriver
+        shell: pwsh
+        run: |
+          $k = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $v = (Get-ItemProperty $k).pv
+          Write-Host "WebView2 $v"
+          New-Item -ItemType Directory -Force e2e\.drivers | Out-Null
+          Invoke-WebRequest "https://msedgedriver.microsoft.com/$v/edgedriver_win64.zip" -OutFile d.zip
+          Expand-Archive d.zip -DestinationPath e2e\.drivers -Force
+      - name: 前回のタブだけ
+        if: always()
+        run: pnpm exec wdio run e2e/wdio.conf.ts --spec e2e/specs/session.e2e.ts
+      - name: 詳しい記録
+        if: always()
+        run: pnpm exec wdio run e2e/wdio.conf.ts --spec e2e/specs/diag-session.e2e.ts
+      - name: 全体
+        if: always()
+        run: pnpm e2e
