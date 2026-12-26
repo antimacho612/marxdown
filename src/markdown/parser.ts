@@ -1,15 +1,7 @@
 /** NOTE: `pipeline` の動的 import は、`main` チャンクの予算を実態に合わせるためである。 */
-import {
-  DEFAULT_CHUNK_BLOCKS,
-  DEFAULT_FIRST_CHUNK_BLOCKS,
-  type FrontMatterStyle,
-  type MarpThemeSet,
-  type ParseResult,
-} from './protocol';
+import { type FrontMatterStyle, type MarpThemeSet, type ParseResult } from './protocol';
 
 export interface ParseOptions {
-  firstChunkBlocks?: number;
-  chunkBlocks?: number;
   breaks?: boolean;
   syntax?: readonly string[];
   frontMatter?: FrontMatterStyle;
@@ -24,7 +16,6 @@ export interface MarkdownParser {
 }
 
 export function createParser(): MarkdownParser {
-  let nextId = 1;
   const pipeline = import('./pipeline');
   const textStats = import('./text-stats');
 
@@ -32,9 +23,8 @@ export function createParser(): MarkdownParser {
 
   return {
     async parse(text, options = {}) {
-      const id = nextId++;
       const {
-        renderChunks,
+        renderBlocks,
         resetMarkdownIt,
         loadSyntax,
         marpFrontMatter,
@@ -50,8 +40,6 @@ export function createParser(): MarkdownParser {
         const started = performance.now();
         const rendered = renderMarp(text, { mathPlugin, extractOutline }, (await options.marpThemes?.()) ?? NO_THEMES);
         return {
-          id,
-          chunks: [],
           blocks: [],
           outline: rendered.outline,
           frontMatter,
@@ -71,18 +59,11 @@ export function createParser(): MarkdownParser {
       }
 
       const started = performance.now();
-      const result = renderChunks(
-        text,
-        options.firstChunkBlocks ?? DEFAULT_FIRST_CHUNK_BLOCKS,
-        options.chunkBlocks ?? DEFAULT_CHUNK_BLOCKS,
-        { breaks: options.breaks ?? false, syntax: names },
-      );
+      const result = renderBlocks(text, { breaks: options.breaks ?? false, syntax: names });
       const parseMs = performance.now() - started;
       const style = options.frontMatter ?? 'table';
 
       return {
-        id,
-        chunks: result.chunks,
         blocks: result.blocks,
         outline: result.outline,
         frontMatter: result.frontMatter,

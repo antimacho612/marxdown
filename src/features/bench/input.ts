@@ -10,6 +10,7 @@ import {
 } from '@/features/document';
 import { setMode } from '@/features/mode';
 import { viewStore } from '@/features/view';
+import { previewElement } from '@/lib/preview-element';
 import { getPlatform } from '@/platform';
 
 const PLAN = {
@@ -194,7 +195,7 @@ export async function runInputBench(): Promise<void> {
       live: liveRenderDebug(),
       hasParser: getParser() !== null,
       hasMeta: documentStore.meta !== null,
-      hasContainer: document.querySelector('#mx-preview') !== null,
+      hasContainer: previewElement() !== null,
     },
     keyResponseMs: stats(keys.map((s) => s.responseMs)),
     keyLatencyMs: stats(keys.map((s) => s.latencyMs)),

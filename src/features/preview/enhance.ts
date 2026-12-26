@@ -26,7 +26,7 @@ export function enhance(container: HTMLElement, options: EnhanceOptions): void {
   void enhanceMermaid(container);
 }
 
-/** NOTE: `paint` のたびに呼ぶとキャッシュが空になり、Split の編集中に全図が再描画される。 */
+/** NOTE: 描画のたびに呼ぶとキャッシュが空になり、Split の編集中に全図が再描画される。 */
 export function releasePreviewResources(): void {
   disposeMermaid?.();
   disposeMermaid = null;

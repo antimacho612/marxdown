@@ -5,7 +5,7 @@ import { recentHooks, recentStore, workspace } from '@/features/workspace';
 import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type Platform } from '@/platform';
 
-const { configureOpener } = await import('./open');
+const { configureOpener } = await import('./opener');
 const { documentStore } = await import('./store.svelte');
 const { setDirty } = await import('./dirty');
 
@@ -15,8 +15,6 @@ function fakeParser(): MarkdownParser {
   return {
     parse: (text) =>
       Promise.resolve({
-        id: 1,
-        chunks: [`<p>${text.length}</p>`],
         blocks: [`<p>${text.length}</p>`],
         outline: [],
         frontMatter: null,

@@ -45,6 +45,7 @@ import {
 import { t } from '@/i18n';
 import { runCommand } from '@/lib/commands';
 import { requestIdle } from '@/lib/idle';
+import { previewElement } from '@/lib/preview-element';
 import { adoptT4, drain, initTrace, isTracing, mark } from '@/lib/trace';
 import { createParser } from '@/markdown/parser';
 import { getPlatform, type Bootstrap, type DocumentPayload } from '@/platform';
@@ -52,8 +53,6 @@ import { getPlatform, type Bootstrap, type DocumentPayload } from '@/platform';
 import { installCommands } from './commands';
 import { installSoftBreakRerender } from './watch-render-settings.svelte';
 import { installWindowState, reportSnapLayoutsTarget } from './window';
-
-const PREVIEW_SELECTOR = '#mx-preview';
 
 export function readBootstrap(): Bootstrap | null {
   return getPlatform().getBootstrap();
@@ -192,7 +191,7 @@ function installInitialEditor(): void {
 }
 
 function installLinks(): void {
-  const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
+  const container = previewElement();
   if (!container) return;
 
   installLinkHandler(container, {

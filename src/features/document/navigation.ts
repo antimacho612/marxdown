@@ -23,6 +23,12 @@ export function commitOpen(): () => boolean {
   return () => own === committed;
 }
 
+/** 返す関数は、呼んだ時点で表示していた文書が差し替わっていなければ `true` を返す。 */
+export function whileShown(): () => boolean {
+  const current = committed;
+  return () => current === committed;
+}
+
 /** 読み込み中の処理を無効にする。表示中の文書の描画は続ける。 */
 export function cancelPendingOpen(): void {
   loading = null;

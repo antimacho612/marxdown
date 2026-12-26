@@ -2,8 +2,6 @@ import type { OutlineItem } from './plugins/line-map';
 import type { TextStats } from './text-stats';
 
 export interface ParseResult {
-  id: number;
-  chunks: string[];
   blocks: string[];
   outline: OutlineItem[];
   frontMatter: string | null;
@@ -33,8 +31,5 @@ export interface MarpThemeProblem {
 
 export type FrontMatterStyle = 'table' | 'code' | 'hidden';
 
-export const DEFAULT_FIRST_CHUNK_BLOCKS = 40;
-export const DEFAULT_CHUNK_BLOCKS = 200;
-
-/** NOTE: `features/preview/paint.ts` と同じ判定でブロックの境界を求める。 */
+/** NOTE: `features/preview/blocks.ts` と同じ判定でブロックの境界を求める。 */
 export const LINE_HEAD = /^<[a-z][^\s/>]*\s[^>]*?\bdata-line[\s=/>]/i;

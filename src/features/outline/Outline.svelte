@@ -2,12 +2,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { documentStore, refreshOutlineOnOpen } from '@/features/document';
+  import { documentStore, refreshOutlineOnOpen, setOutlineOnScreen } from '@/features/document';
+  import { previewSurface } from '@/features/preview';
   import { settingsStore } from '@/features/settings';
   import { viewStore } from '@/features/view';
   import { t } from '@/i18n';
   import ChevronIcon from '@/lib/ChevronIcon.svelte';
-  import { registerOutlineRefresher, setOutlineOnScreen } from '@/lib/refresh';
+  import { previewElement } from '@/lib/preview-element';
   import type { OutlineItem } from '@/markdown/plugins/line-map';
 
   import { followHeadings, headingAtLine } from './follow';
@@ -19,8 +20,6 @@
     index: number;
     depth: number;
   }
-
-  const PREVIEW_SELECTOR = '#mx-preview';
 
   const AUTO_COLLAPSE_MAX = 2;
 
@@ -72,17 +71,17 @@
     if (followsCursor) return;
 
     activeIndex = -1;
-    const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
+    const container = previewElement();
     if (!container || total === 0) return;
 
     const follower = followHeadings(container, (index) => {
       activeIndex = index;
     });
 
-    registerOutlineRefresher(follower.refresh);
+    const unsubscribe = previewSurface.onRendered(follower.refresh);
 
     return () => {
-      registerOutlineRefresher(null);
+      unsubscribe();
       follower.stop();
     };
   });

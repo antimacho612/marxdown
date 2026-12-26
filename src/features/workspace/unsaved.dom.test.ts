@@ -27,8 +27,6 @@ function fakeParser(): MarkdownParser {
   return {
     parse: () =>
       Promise.resolve({
-        id: 1,
-        chunks: [],
         blocks: [],
         outline: [],
         frontMatter: null,

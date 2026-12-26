@@ -1,16 +1,15 @@
-import { enhance, paintMarp, patch } from '@/features/preview';
+import { previewSurface } from '@/features/preview';
 import { takeEditorLead, viewStore } from '@/features/view';
 import { t } from '@/i18n';
 import { toMessage } from '@/lib/error';
 import { dirOf } from '@/lib/path';
-import { isOutlineOnScreen, refreshOutline, refreshSearch } from '@/lib/refresh';
 import type { OutlineItem } from '@/markdown/plugins/line-map';
+import type { ParseResult } from '@/markdown/protocol';
 
-import { getParseOptions, getParser } from './open';
+import { whileShown } from './navigation';
+import { getParseOptions, getParser } from './opener';
 import { documentStore } from './store.svelte';
 import { getDocumentText } from './text';
-
-const PREVIEW_SELECTOR = '#mx-preview';
 
 /** 日本語入力で確定までに何度も発火する変更イベントを吸収できる長さにする。 */
 const DEBOUNCE_MS = 120;
@@ -20,6 +19,8 @@ let inflight: Promise<void> | null = null;
 let again = false;
 
 let outlineStale = false;
+let outlineOnScreen = false;
+let edits = 0;
 
 export interface LiveRenderTiming {
   scheduledAt: number;
@@ -43,6 +44,7 @@ export function observeLiveRender(next: ((timing: LiveRenderTiming) => void) | n
 }
 
 export function scheduleLiveRender(): void {
+  edits++;
   outlineStale = true;
   if (!wantsRender()) return;
 
@@ -59,7 +61,17 @@ export function scheduleLiveRender(): void {
 function wantsRender(): boolean {
   const mode = viewStore.mode;
   if (mode === 'split') return true;
-  return mode === 'edit' && isOutlineOnScreen();
+  return mode === 'edit' && outlineOnScreen;
+}
+
+export function setOutlineOnScreen(on: boolean): void {
+  outlineOnScreen = on;
+}
+
+/** 返す関数は、呼んだ後に本文が編集されていなければ `true` を返す。 */
+export function whileUnedited(): () => boolean {
+  const before = edits;
+  return () => before === edits;
 }
 
 export async function refreshOutlineOnOpen(): Promise<void> {
@@ -104,10 +116,10 @@ async function renderUntilSettled(): Promise<void> {
 
 async function renderOnce(): Promise<void> {
   const parser = getParser();
-  const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
-  const meta = documentStore.meta;
-  if (!parser || !container || !meta) return;
+  const { session } = documentStore;
+  if (!parser || !session.meta) return;
 
+  const isShown = whileShown();
   debug.started++;
   // NOTE: 次の打鍵で上書きされるため、予約した時刻を先に控える。
   const scheduledFor = scheduledAt;
@@ -116,33 +128,20 @@ async function renderOnce(): Promise<void> {
   outlineStale = false;
   try {
     const parsed = await parser.parse(getDocumentText(), getParseOptions());
+    if (!isShown()) return;
     const parsedAt = observer ? performance.now() : 0;
 
-    const visible = viewStore.mode !== 'edit';
-
-    if (visible) {
+    if (viewStore.mode !== 'edit') {
       // 再描画によるスクロールで、エディターが打っている行から離れないようにする。
       takeEditorLead();
-      if (parsed.marp) {
-        // NOTE: スライドは差分更新せず、全体を入れ直す。
-        const scrollTop = container.scrollTop;
-        const { notice } = await paintMarp(container, parsed.marp, dirOf(meta.path ?? ''));
-        if (container.scrollTop !== scrollTop) container.scrollTop = scrollTop;
-        if (notice) documentStore.notice = { level: 'warning', message: notice };
-      } else {
-        patch(container, parsed.blocks, parsed.frontMatterHtml);
-      }
+      const baseDir = dirOf(session.meta.path ?? '');
+      const rendered = await previewSurface.render(parsed, { mode: 'patch', owner: session, baseDir });
+      if (!rendered || !isShown()) return;
+      if (rendered.notice !== null) documentStore.notice = { level: 'warning', message: rendered.notice };
     }
 
-    documentStore.frontMatter = parsed.frontMatter;
-    documentStore.textStats = parsed.textStats;
+    publishText(parsed);
     documentStore.outline = parsed.outline;
-
-    if (visible) {
-      enhance(container, { baseDir: dirOf(meta.path ?? '') });
-      refreshSearch();
-      refreshOutline();
-    }
 
     observer?.({
       scheduledAt: scheduledFor,
@@ -153,11 +152,17 @@ async function renderOnce(): Promise<void> {
     });
     debug.finished++;
   } catch (e) {
+    if (!isShown()) return;
     // NOTE: `void renderNow()` で呼ばれるため、例外を投げても捕捉されない。
     debug.lastError = toMessage(e);
     outlineStale = true;
     documentStore.notice = { level: 'error', message: t.error.renderFailed };
   }
+}
+
+export function publishText({ frontMatter, textStats }: ParseResult): void {
+  documentStore.frontMatter = frontMatter;
+  documentStore.textStats = textStats;
 }
 
 export function resetLiveRender(): void {

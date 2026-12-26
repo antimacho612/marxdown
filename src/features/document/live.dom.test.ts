@@ -20,8 +20,6 @@ let parses = 0;
 function parsed(): ParseResult {
   const blocks = texts.map((text, index) => `<p data-line="${index * 2}">${text}</p>\n`);
   return {
-    id: 1,
-    chunks: blocks,
     blocks,
     outline: headings,
     frontMatter: null,
@@ -31,7 +29,7 @@ function parsed(): ParseResult {
   };
 }
 
-vi.mock('./open', () => ({
+vi.mock('./opener', () => ({
   getParser: () => ({
     parse: () => {
       parses++;
@@ -43,7 +41,7 @@ vi.mock('./open', () => ({
 }));
 
 const { latestOutline, renderNow, resetLiveRender, scheduleLiveRender } = await import('./live');
-const { paint } = await import('@/features/preview');
+const { previewSurface } = await import('@/features/preview');
 
 const META: DocumentMeta = {
   path: 'C:/notes/a.md',
@@ -94,7 +92,7 @@ beforeEach(async () => {
 
   texts = Array.from({ length: BLOCKS }, (_, index) => `段落 ${index}`);
   const initial = parsed();
-  await paint(container, initial.chunks, initial.frontMatterHtml, initial.blocks).done;
+  await previewSurface.render(initial, { mode: 'patch', owner: documentStore.session, baseDir: '' });
   container.scrollTop = 700;
   history = [];
   headings = [];

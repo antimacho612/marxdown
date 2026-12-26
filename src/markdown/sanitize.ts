@@ -1,5 +1,6 @@
 import DOMPurify, { type Config } from 'dompurify';
 
+import { PREVIEW_SELECTOR } from '@/lib/preview-element';
 import { formatSrcset, parseSrcset } from '@/lib/srcset';
 
 /** 接頭辞の無い相対パス（`img/a.png`）を通すため、スキームの有無で判定する。 */
@@ -92,9 +93,6 @@ const CONFIG: Config = {
   // NOTE: `<style>` が本文の先頭にあると、解析で `<head>` へ移されて失われる。
   FORCE_BODY: true,
 };
-
-/** `index.html` のプレビューの要素と一致させる。 */
-const PREVIEW_SELECTOR = '#mx-preview';
 
 /** NOTE: `<style>` の規則は DOM 上の位置に関係なく文書全体に適用されるため、`@scope` で範囲を限定する。 */
 function scopeStyles(html: string): string {

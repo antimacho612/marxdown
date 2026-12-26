@@ -11,25 +11,23 @@ export {
   refreshOutlineOnOpen,
   renderNow,
   scheduleLiveRender,
+  setOutlineOnScreen,
   type LiveRenderTiming,
 } from './live';
 export { cancelPendingOpen } from './navigation';
 export { untitledPayload } from './new';
 export {
-  configureOpener,
   describeOpenError,
   externalOpenActions,
-  getParseOptions,
-  getParser,
   isOpened,
   openDocument,
   openPath,
   reloadCurrent,
   scrollTopOf,
-  type OpenerConfig,
   type OpenOptions,
   type OpenResult,
 } from './open';
+export { configureOpener, getParseOptions, getParser, type OpenerConfig } from './opener';
 export { saveAsSafely, saveCurrent, saveSafely } from './save';
 export { DocumentSession, type StoredMeta } from './session.svelte';
 export {

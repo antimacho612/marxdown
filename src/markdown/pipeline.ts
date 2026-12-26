@@ -122,13 +122,10 @@ function shiftTokenLines(tokens: Token[], offset: number): void {
   }
 }
 
-export function renderChunks(
+export function renderBlocks(
   text: string,
-  firstChunkBlocks: number,
-  chunkBlocks: number,
   config: RenderConfig = {},
 ): {
-  chunks: string[];
   blocks: string[];
   outline: OutlineItem[];
   frontMatter: string | null;
@@ -140,17 +137,12 @@ export function renderChunks(
   const tokens = md.parse(body, env);
   if (bodyStartLine > 0) shiftTokenLines(tokens, bodyStartLine);
 
-  const chunks: string[] = [];
   const blocks: string[] = [];
-  let pending: string[] = [];
   let start = 0;
-  let count = 0;
-  let limit = firstChunkBlocks;
 
   const pushBlock = (end: number): void => {
     const html = md.renderer.render(tokens.slice(start, end), md.options, env);
     start = end;
-    pending.push(html);
     const last = blocks.length - 1;
     if (last >= 0 && !LINE_HEAD.test(html)) blocks[last] += html;
     else blocks.push(html);
@@ -163,22 +155,12 @@ export function renderChunks(
   for (let i = 0; i < cutEnd; i++) {
     const token = tokens[i];
     if (!token) continue;
-    if (token.level === 0 && token.nesting <= 0) {
-      pushBlock(i + 1);
-      count++;
-      if (count >= limit) {
-        chunks.push(pending.join(''));
-        pending = [];
-        count = 0;
-        limit = chunkBlocks;
-      }
-    }
+    if (token.level === 0 && token.nesting <= 0) pushBlock(i + 1);
   }
 
   if (start < tokens.length) pushBlock(tokens.length);
-  if (pending.length > 0) chunks.push(pending.join(''));
 
-  return { chunks, blocks, outline: extractOutline(tokens), frontMatter };
+  return { blocks, outline: extractOutline(tokens), frontMatter };
 }
 
 export function marpFrontMatter(text: string): string | null {

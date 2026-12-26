@@ -83,7 +83,7 @@
   </span>
 
   {#if import.meta.env.DEV && stats}
-    {#if stats.chunks > 1}<span>{stats.chunks} chunks</span>{/if}
+    <span>{stats.blocks} blocks</span>
     <span>{t.status.parsedIn(stats.parseMs)}</span>
     <span>{t.status.paintedIn(stats.paintMs)}</span>
   {/if}

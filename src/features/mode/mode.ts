@@ -5,11 +5,10 @@
 import { cancelLiveRender, documentStore, renderNow, scrollTopOf, type StoredMeta } from '@/features/document';
 import { mountEditorLazily, relayoutEditorLazily, setSplitSyncLazily } from '@/features/editor';
 import { viewStore } from '@/features/view';
+import { previewElement } from '@/lib/preview-element';
 import type { Bootstrap, ViewMode } from '@/platform';
 
 import { closePreviewFind } from './find';
-
-const PREVIEW_SELECTOR = '#mx-preview';
 
 let lastEditingMode: Exclude<ViewMode, 'preview'> = 'edit';
 
@@ -93,7 +92,7 @@ export function isEditorVisible(mode: ViewMode): boolean {
 
 /** NOTE: 属性の変更直後はレイアウトが確定していないため、次のフレームで設定し直す。 */
 function restorePreviewScroll(): void {
-  const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
+  const container = previewElement();
   const { session } = documentStore;
   const { scrollTop } = session;
   if (!container) return;

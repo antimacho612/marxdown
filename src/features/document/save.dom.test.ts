@@ -6,7 +6,7 @@ import { setPlatform, type DocumentMeta, type Platform, type SaveResult, type Wr
 import { documentStore } from './store.svelte';
 import { resetDocumentText, setDocumentText } from './text';
 
-const rereadPath = vi.fn((_session: unknown, _path: string) => Promise.resolve({ parseMs: 0, paintMs: 0, chunks: 1 }));
+const rereadPath = vi.fn((_session: unknown, _path: string) => Promise.resolve({ parseMs: 0, paintMs: 0, blocks: 1 }));
 
 vi.mock('./open', () => ({
   rereadPath: (session: unknown, path: string) => rereadPath(session, path),

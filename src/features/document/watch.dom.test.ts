@@ -7,7 +7,7 @@ import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type DocumentPayload, type FileChange, type Platform } from '@/platform';
 
 import { setDirty } from './dirty';
-import { configureOpener } from './open';
+import { configureOpener } from './opener';
 import { documentStore } from './store.svelte';
 import { installFileWatch } from './watch';
 
@@ -30,8 +30,6 @@ function fakeParser(): MarkdownParser {
   return {
     parse: (text) =>
       Promise.resolve({
-        id: 1,
-        chunks: [`<p>${text.length}</p>`],
         blocks: [`<p>${text.length}</p>`],
         outline: [],
         frontMatter: null,

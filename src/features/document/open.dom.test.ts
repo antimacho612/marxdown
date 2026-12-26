@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { previewSurface } from '@/features/preview';
 import { recentHooks, recentStore, workspace } from '@/features/workspace';
 import { t } from '@/i18n';
 import type { MarkdownParser } from '@/markdown/parser';
@@ -8,7 +9,8 @@ import type { ParseResult } from '@/markdown/protocol';
 import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
 
 import { setDirty } from './dirty';
-import { configureOpener, reloadCurrent } from './open';
+import { reloadCurrent } from './open';
+import { configureOpener } from './opener';
 import { documentStore } from './store.svelte';
 
 const original = getPlatform();
@@ -30,8 +32,6 @@ function fakeParser(): MarkdownParser {
   return {
     parse: (text) =>
       Promise.resolve({
-        id: 1,
-        chunks: [`<p>${text.length}</p>`],
         blocks: [`<p>${text.length}</p>`],
         outline: [{ level: 1, text: 'hello', slug: 'hello', line: 0 }],
         frontMatter: null,
@@ -96,8 +96,45 @@ describe('openHere', () => {
     expect(outcome).toBe(true);
     expect(documentStore.meta?.path).toBe('C:/work/a.md');
     expect(documentStore.outline).toHaveLength(1);
-    expect(documentStore.stats?.chunks).toBe(1);
+    expect(documentStore.stats?.blocks).toBe(1);
     expect(document.querySelector('#mx-preview')?.textContent).not.toBe('');
+  });
+
+  it('長い文書は、先頭を描画してから全体をパースする', async () => {
+    const content = '## 見出し\n\n本文\n\n'.repeat(12_000);
+    install({ readDocument: vi.fn((path: string) => Promise.resolve({ ...payload(path), content })) });
+    const parse = vi.fn(fakeParser().parse);
+    const painted: string[] = [];
+    configureOpener({
+      parser: {
+        parse: (text, options) => {
+          painted.push(document.querySelector('#mx-preview')?.textContent ?? '');
+          return parse(text, options);
+        },
+        dispose: () => {},
+      },
+      softBreak: () => false,
+      syntax: () => [],
+      ...recentHooks(),
+    });
+
+    await workspace.openHere('C:/work/long.md');
+
+    const [head = '', whole] = parse.mock.calls.map(([text]) => text);
+    expect(whole).toBe(content);
+    expect(content.startsWith(head)).toBe(true);
+    expect(painted[1]).toBe(String(head.length));
+    expect(document.querySelector('#mx-preview')?.textContent).toBe(String(content.length));
+  });
+
+  it('描画を待つ間の編集が先に描画されても、開く処理は最後まで進む', async () => {
+    const spies = install();
+    const render = vi.spyOn(previewSurface, 'render').mockResolvedValueOnce(null);
+
+    expect(await workspace.openHere('C:/work/a.md')).toBe(true);
+
+    render.mockRestore();
+    expect(spies.pushRecent).toHaveBeenCalledWith('C:/work/a.md');
   });
 
   it('開いたファイルを最近開いたファイルに積む (F-OPEN-09)', async () => {
@@ -208,8 +245,6 @@ describe('configureOpener', () => {
     expect(order).toEqual(['parse-posted', 'shell']);
 
     resolveParse({
-      id: 1,
-      chunks: ['<p>x</p>'],
       blocks: ['<p>x</p>'],
       outline: [],
       frontMatter: null,

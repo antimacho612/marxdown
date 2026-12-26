@@ -1,7 +1,7 @@
-const PREVIEW_SELECTOR = '#mx-preview';
+import { previewElement } from '@/lib/preview-element';
 
 export async function openSearchLazily(): Promise<(() => void) | null> {
-  const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
+  const container = previewElement();
   if (!container) return null;
   const { openSearch, closeSearch } = await import('./lazy/search');
   openSearch(container);

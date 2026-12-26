@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { bench, describe } from 'vitest';
 
-import { render, renderChunks } from '@/markdown/pipeline';
+import { render, renderBlocks } from '@/markdown/pipeline';
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
@@ -38,21 +38,11 @@ for (const [name, label] of cases) {
     );
 
     bench(
-      'renderChunks (段階的)',
+      'renderBlocks (分割)',
       () => {
-        renderChunks(text, 40, 200);
+        renderBlocks(text);
       },
       options,
     );
   });
 }
-
-describe('段階的描画の最初のチャンクだけ', () => {
-  const text = load('huge.md');
-  if (text === null) return;
-
-  // NOTE: パースは全体に対して行われるため、測れるのは分割のオーバーヘッドであって最初の画面までの時間ではない。
-  bench('先頭 40 ブロックで分割', () => {
-    renderChunks(text, 40, 200);
-  });
-});
