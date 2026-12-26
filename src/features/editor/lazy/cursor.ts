@@ -3,26 +3,20 @@ import { shown } from '@/features/workspace';
 
 import type { monaco } from './monaco';
 
-/** 返す関数は報告を止め、位置を消す。 */
-export function installCursorReport(editor: monaco.editor.IStandaloneCodeEditor): () => void {
-  let pending: monaco.IPosition | null = null;
+export function installCursorReport(editor: monaco.editor.IStandaloneCodeEditor): void {
   let frame: number | null = null;
 
   publish(editor.getPosition());
 
-  const subscription = editor.onDidChangeCursorPosition(({ position }) => {
-    pending = position;
+  // NOTE: モデルの切り替えでは `onDidChangeCursorPosition` が発火しない。
+  editor.onDidChangeModel(() => publish(editor.getPosition()));
+
+  editor.onDidChangeCursorPosition(() => {
     frame ??= requestAnimationFrame(() => {
       frame = null;
-      publish(pending);
+      publish(editor.getPosition());
     });
   });
-
-  return () => {
-    subscription.dispose();
-    if (frame !== null) cancelAnimationFrame(frame);
-    shown.cursor = null;
-  };
 }
 
 function publish(position: monaco.IPosition | null): void {

@@ -11,34 +11,39 @@ type Listener = (e: { position: monaco.IPosition }) => void;
 
 function fakeEditor(initial: monaco.IPosition | null) {
   let listener: Listener | null = null;
+  let onModel: (() => void) | null = null;
+  let current = initial;
   return {
     editor: {
-      getPosition: () => initial,
+      getPosition: () => current,
+      onDidChangeModel: (fn: () => void) => {
+        onModel = fn;
+        return { dispose: () => (onModel = null) };
+      },
       onDidChangeCursorPosition: (fn: Listener) => {
         listener = fn;
         return { dispose: () => (listener = null) };
       },
     } as unknown as monaco.editor.IStandaloneCodeEditor,
     move(lineNumber: number, column: number): void {
-      listener?.({ position: { lineNumber, column } });
+      current = { lineNumber, column };
+      listener?.({ position: current });
+    },
+    switchModel(position: monaco.IPosition | null): void {
+      current = position;
+      onModel?.();
     },
   };
 }
 
 let frames: (() => void)[] = [];
-let cancelled = 0;
 
 beforeEach(() => {
   frames = [];
-  cancelled = 0;
   shown.cursor = null;
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => {
     frames.push(() => fn(0));
     return frames.length;
-  });
-  vi.stubGlobal('cancelAnimationFrame', (handle: number) => {
-    cancelled = handle;
-    frames = [];
   });
 });
 
@@ -87,19 +92,26 @@ describe('カーソル位置の報告', () => {
     expect(shown.cursor).toBe(first);
   });
 
-  it('止めると `null` に戻り、予約したフレームも取り消される', () => {
-    const { editor, move } = fakeEditor({ lineNumber: 1, column: 1 });
-    const stop = installCursorReport(editor);
-
-    move(99, 1);
-    expect(frames).toHaveLength(1);
-
-    stop();
-
-    expect(shown.cursor).toBeNull();
-    expect(cancelled).toBe(1);
+  it('別の文書に切り替えると、移動しなくても新しい文書の位置になる', () => {
+    const { editor, move, switchModel } = fakeEditor({ lineNumber: 1, column: 1 });
+    installCursorReport(editor);
+    move(15, 1);
     flush();
-    expect(shown.cursor).toBeNull();
+
+    switchModel({ lineNumber: 1, column: 1 });
+
+    expect(shown.cursor).toEqual({ line: 1, column: 1 });
+  });
+
+  it('切り替える前に予約した報告は、切り替え後の位置を上書きしない', () => {
+    const { editor, move, switchModel } = fakeEditor({ lineNumber: 1, column: 1 });
+    installCursorReport(editor);
+    move(15, 1);
+
+    switchModel({ lineNumber: 2, column: 3 });
+    flush();
+
+    expect(shown.cursor).toEqual({ line: 2, column: 3 });
   });
 
   it('位置を持たないエディターでは何も出さない', () => {
