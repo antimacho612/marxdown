@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { configureOpener, documentStore, openPath, setDirty, type StoredMeta } from '@/features/document';
+import { initWindowRole } from '@/features/view';
 import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
 
@@ -15,6 +16,7 @@ import {
   openInNewTab,
   openPathInNewTab,
   openPathsInTabs,
+  openUntitledTab,
   relocateTabs,
   reopenClosedTab,
   resetTabs,
@@ -522,5 +524,53 @@ describe('relocateTabs（ファイルツリーでのリネーム・移動 / ADR-
     await reopenClosedTab();
 
     expect(documentStore.meta?.path).toBe('C:/work/renamed.md');
+  });
+});
+
+describe('サテライトのタブが 0 枚になったとき', () => {
+  let calls: string[];
+  let missing: string | null;
+
+  beforeEach(() => {
+    calls = [];
+    missing = null;
+    const base = getPlatform();
+    setPlatform({
+      ...base,
+      setDirty: (dirty: boolean) => {
+        calls.push(`dirty:${dirty}`);
+        return Promise.resolve();
+      },
+      closeWindow: () => {
+        calls.push('close');
+        return Promise.resolve();
+      },
+      readDocument: (path: string) =>
+        path === missing ? Promise.reject(new Error('missing')) : base.readDocument(path),
+    });
+    initWindowRole({ role: 'satellite' });
+  });
+
+  afterEach(() => initWindowRole(null));
+
+  it('未保存の内容を破棄すると、未保存の状態を解除してから窓を閉じる', async () => {
+    confirmDiscard.mockResolvedValue('discard');
+    await openUntitledTab();
+    setDirty(true);
+
+    await closeTab(tabsStore.activeId ?? 0);
+
+    expect(calls.slice(-2)).toEqual(['dirty:false', 'close']);
+  });
+
+  it('隣のタブを開けずに 0 枚になっても、窓を閉じる', async () => {
+    await openPathInNewTab('/a.md');
+    await openPathInNewTab('/b.md');
+    missing = '/a.md';
+
+    await closeTab(tabsStore.activeId ?? 0);
+
+    expect(tabsStore.tabs).toEqual([]);
+    expect(calls.at(-1)).toBe('close');
   });
 });

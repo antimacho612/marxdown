@@ -204,12 +204,7 @@ export async function closeTab(id: number, options: CloseTabOptions = {}): Promi
   tabsStore.activeId = null;
 
   if (neighbor === undefined) {
-    // サテライトは空の状態を持たない（F-OPEN-06）。
-    if (isSatellite()) {
-      void getPlatform().closeWindow();
-      return true;
-    }
-    closeDocument();
+    await leaveEmpty();
     return true;
   }
   return activateTab(neighbor.id);
@@ -357,8 +352,19 @@ async function dropUnopenable(id: number): Promise<void> {
     return;
   }
 
+  await leaveEmpty();
+}
+
+/** サテライトは空の状態を持たないため、ウィンドウごと閉じる（ADR-0016 §3.3）。 */
+async function leaveEmpty(): Promise<void> {
   tabsStore.activeId = null;
   closeDocument();
+  if (!isSatellite()) return;
+
+  // NOTE: 未保存の状態が Rust 側に残ったまま閉じると確認が再び表示され、取り消すと空のウィンドウが残る。
+  const platform = getPlatform();
+  await platform.setDirty(false);
+  await platform.closeWindow();
 }
 
 const closed: { path: string; scrollTop: number; index: number }[] = [];
