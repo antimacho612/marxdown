@@ -18,14 +18,14 @@ export function initSettings(bootstrap: Bootstrap | null): void {
 }
 
 export function installSettingsWatch(): void {
-  getPlatform().onSettingsChanged(() => void refreshSettings());
+  getPlatform().settings.onSettingsChanged(() => void refreshSettings());
 }
 
 /** 保存の途中で一時的に壊れた JSON を読んだときは、いまの値を保つ。 */
 export async function refreshSettings(): Promise<void> {
   let loaded;
   try {
-    loaded = await getPlatform().readSettings();
+    loaded = await getPlatform().settings.readSettings();
   } catch {
     return;
   }
@@ -57,7 +57,7 @@ export function reportSettingsProblem(problem: SettingsProblem | null): void {
     actions: [
       {
         label: t.settings.openFile,
-        run: () => void getPlatform().openSettingsFile(),
+        run: () => void getPlatform().settings.openSettingsFile(),
       },
     ],
   };

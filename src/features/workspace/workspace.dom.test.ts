@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { configureOpener, documentStore, setDirty, type StoredMeta } from '@/features/document';
 import { initWindowRole, viewStore } from '@/features/view';
 import type { MarkdownParser } from '@/markdown/parser';
-import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
+import { getPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { recentHooks } from './opened';
 import { workspace, type Tab } from './workspace.svelte';
 
-const original = getPlatform();
-
-let confirmDiscard: ReturnType<typeof vi.fn>;
+let confirmDiscard: Mock<Platform['lifecycle']['confirmDiscard']>;
 
 const disk = new Map<string, string>();
 
@@ -49,17 +48,17 @@ beforeEach(() => {
   disk.set('C:/work/a.md', '# a\n');
   disk.set('C:/work/b.md', '# b\n');
 
-  setPlatform({
-    ...original,
-    readDocument: (path: string) =>
-      disk.has(path) ? Promise.resolve(payload(path)) : Promise.reject({ kind: 'not-found', message: path }),
-    pushRecent: (path: string) => Promise.resolve([{ path, openedAtMs: 1 }] as RecentEntry[]),
-    removeRecent: () => Promise.resolve([] as RecentEntry[]),
-    watchPath: () => Promise.resolve(),
-    unwatchPath: () => Promise.resolve(),
-    setDirty: () => Promise.resolve(),
-    confirmDiscard: confirmDiscard,
-  } as Platform);
+  stubPlatform({
+    files: {
+      readDocument: (path: string) =>
+        disk.has(path) ? Promise.resolve(payload(path)) : Promise.reject({ kind: 'not-found', message: path }),
+      pushRecent: (path: string) => Promise.resolve([{ path, openedAtMs: 1 }] as RecentEntry[]),
+      removeRecent: () => Promise.resolve([] as RecentEntry[]),
+      watchPath: () => Promise.resolve(),
+      unwatchPath: () => Promise.resolve(),
+    },
+    lifecycle: { setDirty: () => Promise.resolve(), confirmDiscard: confirmDiscard },
+  });
 
   documentStore.meta = null;
   documentStore.eolOverride = null;
@@ -69,7 +68,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setPlatform(original);
   vi.unstubAllGlobals();
 });
 
@@ -230,10 +228,7 @@ describe('入口', () => {
 
   it('正規化前のパスでも、読み込んだ結果が開いているファイルなら新しいタブを残さない', async () => {
     const platform = getPlatform();
-    setPlatform({
-      ...platform,
-      readDocument: (path: string) => platform.readDocument(path.replace('/./', '/')),
-    } as Platform);
+    stubPlatform({ files: { readDocument: (path: string) => platform.files.readDocument(path.replace('/./', '/')) } });
     await workspace.openHere('C:/work/a.md');
     const first = workspace.activeId;
     await workspace.openPath('C:/work/b.md');
@@ -508,7 +503,7 @@ describe('relocate（ファイルツリーでのリネーム・移動 / ADR-0020
 
   it('表示中のタブは文書のパスも付け替え、監視を新しいパスへ移す', async () => {
     const watched: string[] = [];
-    setPlatform({ ...getPlatform(), watchPath: (path: string) => (watched.push(path), Promise.resolve()) } as Platform);
+    stubPlatform({ files: { watchPath: (path: string) => (watched.push(path), Promise.resolve()) } });
     await workspace.openPath('C:/work/a.md');
 
     workspace.relocate(rename);
@@ -552,18 +547,23 @@ describe('サテライトのタブが 0 枚になったとき', () => {
     calls = [];
     missing = null;
     const base = getPlatform();
-    setPlatform({
-      ...base,
-      setDirty: (dirty: boolean) => {
-        calls.push(`dirty:${dirty}`);
-        return Promise.resolve();
+    stubPlatform({
+      lifecycle: {
+        setDirty: (dirty: boolean) => {
+          calls.push(`dirty:${dirty}`);
+          return Promise.resolve();
+        },
       },
-      closeWindow: () => {
-        calls.push('close');
-        return Promise.resolve();
+      windows: {
+        closeWindow: () => {
+          calls.push('close');
+          return Promise.resolve();
+        },
       },
-      readDocument: (path: string) =>
-        path === missing ? Promise.reject(new Error('missing')) : base.readDocument(path),
+      files: {
+        readDocument: (path: string) =>
+          path === missing ? Promise.reject(new Error('missing')) : base.files.readDocument(path),
+      },
     });
     initWindowRole({ role: 'satellite' });
   });

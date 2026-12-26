@@ -18,6 +18,7 @@ const RELEASES_URL: &str = "https://github.com/antimacho612/marxdown/releases/ta
 pub const ENABLED: bool = cfg!(windows);
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateInfo {
     pub version: String,
@@ -25,6 +26,7 @@ pub struct UpdateInfo {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub enum InstallRefusal {
     Dirty,

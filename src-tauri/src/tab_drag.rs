@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 pub const EVENT_TAB_DRAG_OVER: &str = "marxdown://tab-drag-over";
 
 #[derive(Debug, Default, Clone, Copy, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct GhostColors {
     pub background: [u8; 3],
     pub foreground: [u8; 3],

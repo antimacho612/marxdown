@@ -169,7 +169,7 @@ async function readAndOpen(session: DocumentSession, path: string, options: Open
 
   let payload: DocumentPayload;
   try {
-    payload = await getPlatform().readDocument(path, options.encoding);
+    payload = await getPlatform().files.readDocument(path, options.encoding);
   } catch (e) {
     if (!isLatest()) return 'superseded';
     cancelPendingOpen();
@@ -234,7 +234,7 @@ export function externalOpenActions(path: string): NoticeAction[] {
       label: t.link.open,
       run: () => {
         void getPlatform()
-          .openLocalFile(path)
+          .shell.openLocalFile(path)
           .catch(() => {
             documentStore.notice = { level: 'error', message: t.link.outOfScope(path) };
           });
@@ -243,7 +243,7 @@ export function externalOpenActions(path: string): NoticeAction[] {
     {
       label: t.link.reveal,
       run: () => {
-        void getPlatform().revealInFileManager(path);
+        void getPlatform().shell.revealInFileManager(path);
       },
     },
   ];
@@ -266,7 +266,7 @@ export async function reloadCurrent(options: ReloadOptions = {}): Promise<OpenRe
 
 async function watch(path: string): Promise<void> {
   try {
-    await getPlatform().watchPath(path);
+    await getPlatform().files.watchPath(path);
   } catch {
     // 監視できなくても、文書は開ける。
   }

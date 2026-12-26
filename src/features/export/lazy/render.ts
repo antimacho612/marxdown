@@ -67,7 +67,7 @@ async function images(root: HTMLElement, baseDir: string): Promise<void> {
       img.removeAttribute('srcset');
       try {
         if (baseDir === '') throw new Error('基準のディレクトリが無い');
-        img.src = await platform.resolveAsset(img.getAttribute('src') ?? '', baseDir);
+        img.src = await platform.files.resolveAsset(img.getAttribute('src') ?? '', baseDir);
       } catch {
         img.replaceWith(document.createTextNode(img.alt));
       }

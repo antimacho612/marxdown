@@ -12,17 +12,17 @@ export function watchUnsaved(): () => void {
       const unsaved = workspace.tabs.some((tab) => tab.isDirty);
       if (unsaved === reported) return;
       reported = unsaved;
-      void getPlatform().setDirty(unsaved);
+      void getPlatform().lifecycle.setDirty(unsaved);
     });
   });
 }
 
 export async function saveThenQuit(): Promise<void> {
-  if (await saveAllTabs()) await getPlatform().quitApp();
+  if (await saveAllTabs()) await getPlatform().lifecycle.quitApp();
 }
 
 export async function saveThenCloseWindow(): Promise<void> {
-  if (await saveAllTabs()) await getPlatform().closeWindow();
+  if (await saveAllTabs()) await getPlatform().windows.closeWindow();
 }
 
 /** 保存先を尋ねる文書が分かるように、1 枚ずつ表示してから保存する。1 枚でも未保存のまま残れば `false` を返す。 */
@@ -40,7 +40,7 @@ async function saveAllTabs(): Promise<boolean> {
   }
 
   // NOTE: `watchUnsaved` の通知は遅れて届くため、待たずに閉じると確認が再び表示される。
-  await getPlatform().setDirty(false);
+  await getPlatform().lifecycle.setDirty(false);
   return true;
 }
 

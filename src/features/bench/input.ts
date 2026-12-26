@@ -209,5 +209,5 @@ export async function runInputBench(): Promise<void> {
     samples: { keys, previews },
   };
 
-  await platform.benchInputDone(JSON.stringify(report));
+  await platform.lifecycle.benchInputDone(JSON.stringify(report));
 }

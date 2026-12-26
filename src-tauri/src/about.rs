@@ -4,6 +4,7 @@ use tauri::Manager;
 use crate::error::{CoreError, CoreResult};
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct AppInfo {
     pub version: String,
@@ -13,6 +14,7 @@ pub struct AppInfo {
 
 /// フロントからパスを受け取ると任意のファイルを開く経路になるため、列挙で渡す（ADR-0006）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum BundledFile {
     License,

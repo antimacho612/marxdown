@@ -168,7 +168,7 @@ const COMMANDS = {
   },
   'tab.reopen': { keys: ['Ctrl+Shift+T'], run: () => void workspace.reopenClosed() },
 
-  'app.quit': { keys: ['Ctrl+Q'], run: () => void getPlatform().quitApp() },
+  'app.quit': { keys: ['Ctrl+Q'], run: () => void getPlatform().lifecycle.quitApp() },
   'app.checkUpdate': { run: () => void checkForUpdatesLazily() },
 
   'help.reportIssue': { run: () => void runHelpLazily('reportIssue') },

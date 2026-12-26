@@ -2,19 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { documentStore } from '@/features/document';
 import { tUpdate } from '@/i18n/update';
-import { getPlatform, setPlatform, type InstallRefusal, type Platform, type UpdateInfo } from '@/platform';
+import { getPlatform, type InstallRefusal, type UpdateInfo } from '@/platform';
 
+import { stubPlatform } from '../../../../tests/platform';
 import { checkForUpdates, notifyAvailable } from './notice';
 
-const original = getPlatform();
 const INFO: UpdateInfo = { version: '0.2.0', notesUrl: 'https://example.com/v0.2.0' };
 
-function usePlatform(patch: Partial<Platform>): void {
-  setPlatform({ ...original, ...patch });
-}
-
 afterEach(() => {
-  setPlatform(original);
   documentStore.notice = null;
   documentStore.statusMessage = null;
 });
@@ -39,7 +34,7 @@ describe('自動の確認', () => {
 
 describe('手動の確認', () => {
   it('新しい版が無ければステータスバーで伝える', async () => {
-    usePlatform({ checkUpdate: () => Promise.resolve(null) });
+    stubPlatform({ shell: { checkUpdate: () => Promise.resolve(null) } });
 
     await checkForUpdates();
 
@@ -48,7 +43,7 @@ describe('手動の確認', () => {
   });
 
   it('失敗は通知バーに出す', async () => {
-    usePlatform({ checkUpdate: () => Promise.reject(new Error('offline')) });
+    stubPlatform({ shell: { checkUpdate: () => Promise.reject(new Error('offline')) } });
 
     await checkForUpdates();
 
@@ -58,13 +53,12 @@ describe('手動の確認', () => {
 
 describe('プレビューの OS（ADR-0028 §3.8）', () => {
   it('確認せず、Releases の一覧へ誘導する', async () => {
-    const bootstrap = original.getBootstrap();
+    const bootstrap = getPlatform().lifecycle.getBootstrap();
     const checkUpdate = vi.fn(() => Promise.resolve(INFO));
     const openExternal = vi.fn(() => Promise.resolve());
-    usePlatform({
-      getBootstrap: () => (bootstrap ? { ...bootstrap, platform: 'macos' } : null),
-      checkUpdate,
-      openExternal,
+    stubPlatform({
+      lifecycle: { getBootstrap: () => (bootstrap ? { ...bootstrap, platform: 'macos' } : null) },
+      shell: { checkUpdate, openExternal },
     });
 
     await checkForUpdates();
@@ -79,7 +73,7 @@ describe('プレビューの OS（ADR-0028 §3.8）', () => {
 describe('適用', () => {
   async function pressInstall(refusal: () => Promise<InstallRefusal>): Promise<void> {
     const installUpdate = vi.fn(refusal);
-    usePlatform({ checkUpdate: () => Promise.resolve(INFO), installUpdate });
+    stubPlatform({ shell: { checkUpdate: () => Promise.resolve(INFO), installUpdate } });
     await checkForUpdates();
     documentStore.notice?.actions?.[0]?.run();
     await vi.waitFor(() => expect(installUpdate).toHaveBeenCalled());

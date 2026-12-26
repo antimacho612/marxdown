@@ -1,19 +1,18 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { previewSurface } from '@/features/preview';
 import { recentHooks, recentStore, workspace } from '@/features/workspace';
 import { t } from '@/i18n';
 import type { MarkdownParser } from '@/markdown/parser';
 import type { ParseResult } from '@/markdown/protocol';
-import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
+import type { DocumentPayload, Platform, RecentEntry } from '@/platform';
 
+import { stubPlatform, type PlatformStub } from '../../../tests/platform';
 import { setDirty } from './dirty';
 import { reloadCurrent } from './open';
 import { configureOpener } from './opener';
 import { documentStore } from './store.svelte';
-
-const original = getPlatform();
 
 function payload(path: string, content = '# hello\n\ntext\n'): DocumentPayload {
   return {
@@ -44,20 +43,21 @@ function fakeParser(): MarkdownParser {
 }
 
 interface Spies {
-  readDocument: ReturnType<typeof vi.fn>;
-  pushRecent: ReturnType<typeof vi.fn>;
-  removeRecent: ReturnType<typeof vi.fn>;
-  pickFile: ReturnType<typeof vi.fn>;
+  readDocument: Mock<Platform['files']['readDocument']>;
+  pushRecent: Mock<Platform['files']['pushRecent']>;
+  removeRecent: Mock<Platform['files']['removeRecent']>;
+  pickFile: Mock<Platform['files']['pickFile']>;
 }
 
-function install(overrides: Partial<Platform> = {}): Spies {
+function install(overrides: PlatformStub = {}): Spies {
   const spies: Spies = {
     readDocument: vi.fn((path: string) => Promise.resolve(payload(path))),
     pushRecent: vi.fn((path: string) => Promise.resolve([{ path, openedAtMs: 1 }] as RecentEntry[])),
     removeRecent: vi.fn(() => Promise.resolve([] as RecentEntry[])),
     pickFile: vi.fn(() => Promise.resolve(null)),
   };
-  setPlatform({ ...original, ...spies, ...overrides } as Platform);
+  stubPlatform({ files: spies });
+  stubPlatform(overrides);
   return spies;
 }
 
@@ -83,7 +83,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setPlatform(original);
   vi.unstubAllGlobals();
 });
 
@@ -102,7 +101,7 @@ describe('openHere', () => {
 
   it('長い文書は、先頭を描画してから全体をパースする', async () => {
     const content = '## 見出し\n\n本文\n\n'.repeat(12_000);
-    install({ readDocument: vi.fn((path: string) => Promise.resolve({ ...payload(path), content })) });
+    install({ files: { readDocument: vi.fn((path: string) => Promise.resolve({ ...payload(path), content })) } });
     const parse = vi.fn(fakeParser().parse);
     const painted: string[] = [];
     configureOpener({
@@ -164,9 +163,7 @@ describe('openHere', () => {
   });
 
   it('開けなかったら通知を出し、本文は差し替えない', async () => {
-    install({
-      readDocument: vi.fn(() => Promise.reject({ kind: 'permission-denied', message: 'x' })),
-    });
+    install({ files: { readDocument: vi.fn(() => Promise.reject({ kind: 'permission-denied', message: 'x' })) } });
 
     const outcome = await workspace.openHere('C:/work/secret.md');
 
@@ -178,7 +175,7 @@ describe('openHere', () => {
 
   it('消えたファイルは履歴から外す（次の起動で同じ失敗を踏まないため）', async () => {
     const spies = install({
-      readDocument: vi.fn(() => Promise.reject({ kind: 'not-found', message: 'x' })),
+      files: { readDocument: vi.fn(() => Promise.reject({ kind: 'not-found', message: 'x' })) },
     });
 
     await workspace.openHere('C:/work/gone.md');
@@ -189,8 +186,8 @@ describe('openHere', () => {
   it('バイナリは既定のアプリで開く逃げ道を出す（ツリーは Markdown 以外も並べる）', async () => {
     const openLocalFile = vi.fn(() => Promise.resolve());
     install({
-      readDocument: vi.fn(() => Promise.reject({ kind: 'binary', message: 'x' })),
-      openLocalFile,
+      files: { readDocument: vi.fn(() => Promise.reject({ kind: 'binary', message: 'x' })) },
+      shell: { openLocalFile },
     });
 
     await workspace.openHere('C:/work/photo.png');
@@ -206,7 +203,7 @@ describe('openHere', () => {
 
   it('読めなかっただけのファイルは履歴に残す', async () => {
     const spies = install({
-      readDocument: vi.fn(() => Promise.reject({ kind: 'permission-denied', message: 'x' })),
+      files: { readDocument: vi.fn(() => Promise.reject({ kind: 'permission-denied', message: 'x' })) },
     });
 
     await workspace.openHere('C:/work/locked.md');
@@ -260,7 +257,7 @@ describe('configureOpener', () => {
 
 describe('openViaDialog', () => {
   it('選ばれたファイルを開く', async () => {
-    const spies = install({ pickFile: vi.fn(() => Promise.resolve('C:/work/picked.md')) });
+    const spies = install({ files: { pickFile: vi.fn(() => Promise.resolve('C:/work/picked.md')) } });
 
     await workspace.openViaDialog();
 
@@ -354,9 +351,7 @@ describe('reloadCurrent', () => {
   it('読み直せなくなっていたら通知を出し、本文はそのまま残す', async () => {
     install();
     await workspace.openHere('C:/work/b.md');
-    install({
-      readDocument: vi.fn(() => Promise.reject({ kind: 'not-found', message: 'no such file' })),
-    });
+    install({ files: { readDocument: vi.fn(() => Promise.reject({ kind: 'not-found', message: 'no such file' })) } });
 
     const outcome = await reloadCurrent();
 
@@ -368,7 +363,7 @@ describe('reloadCurrent', () => {
 
 describe('未保存の変更があるとき', () => {
   it('キャンセルされたら、読み込みにも行かない', async () => {
-    const spies = install({ confirmDiscard: () => Promise.resolve('cancel' as const) });
+    const spies = install({ lifecycle: { confirmDiscard: () => Promise.resolve('cancel' as const) } });
     await workspace.openPayload(payload('C:/notes/b.md'));
     setDirty(true);
 
@@ -377,7 +372,7 @@ describe('未保存の変更があるとき', () => {
   });
 
   it('「保存しない」なら、そのまま開く', async () => {
-    const spies = install({ confirmDiscard: () => Promise.resolve('discard' as const) });
+    const spies = install({ lifecycle: { confirmDiscard: () => Promise.resolve('discard' as const) } });
     await workspace.openPayload(payload('C:/notes/b.md'));
     setDirty(true);
 
@@ -388,7 +383,7 @@ describe('未保存の変更があるとき', () => {
 
   it('ダーティでなければ尋ねない', async () => {
     const confirmDiscard = vi.fn(() => Promise.resolve('cancel' as const));
-    install({ confirmDiscard });
+    install({ lifecycle: { confirmDiscard } });
     await workspace.openPayload(payload('C:/notes/b.md'));
 
     await workspace.openHere('C:/notes/a.md');
@@ -397,11 +392,11 @@ describe('未保存の変更があるとき', () => {
   });
 
   it('再読み込み（F5）でも確認する', async () => {
-    install({ confirmDiscard: () => Promise.resolve('cancel' as const) });
+    install({ lifecycle: { confirmDiscard: () => Promise.resolve('cancel' as const) } });
     await workspace.openHere('C:/notes/a.md');
     setDirty(true);
 
-    const spies = install({ confirmDiscard: () => Promise.resolve('cancel' as const) });
+    const spies = install({ lifecycle: { confirmDiscard: () => Promise.resolve('cancel' as const) } });
     await reloadCurrent();
 
     expect(spies.readDocument).not.toHaveBeenCalled();

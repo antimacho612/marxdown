@@ -47,7 +47,7 @@
 
   async function reload(): Promise<void> {
     try {
-      const loaded = await getPlatform().readSettings();
+      const loaded = await getPlatform().settings.readSettings();
       broken = loaded.broken;
     } catch {
       // 読み直せなければ、直前の内容のまま開いておく。
@@ -58,7 +58,7 @@
     dialog.showModal();
     void reload();
     focusFirstControl();
-    const unwatch = getPlatform().onSettingsChanged(() => void reload());
+    const unwatch = getPlatform().settings.onSettingsChanged(() => void reload());
 
     return () => {
       unwatch();

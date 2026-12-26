@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setPlatform, type DocumentMeta, type Platform, type SaveResult, type WriteRequest } from '@/platform';
+import type { DocumentMeta, SaveResult, WriteRequest } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { documentStore } from './store.svelte';
 import { resetDocumentText, setDocumentText } from './text';
 
@@ -30,16 +31,17 @@ let writes: WriteRequest[] = [];
 let result: SaveResult;
 let picked: string | null = null;
 
-function stubPlatform(): void {
-  setPlatform({
-    kind: 'web',
-    writeDocument: (req: WriteRequest) => {
-      writes.push(req);
-      return Promise.resolve(result);
+function stubDisk(): void {
+  stubPlatform({
+    files: {
+      writeDocument: (req: WriteRequest) => {
+        writes.push(req);
+        return Promise.resolve(result);
+      },
+      pickSavePath: () => Promise.resolve(picked),
+      watchPath: () => Promise.resolve(),
     },
-    pickSavePath: () => Promise.resolve(picked),
-    watchPath: () => Promise.resolve(),
-  } as unknown as Platform);
+  });
 }
 
 beforeEach(() => {
@@ -53,7 +55,7 @@ beforeEach(() => {
   documentStore.eolOverride = null;
   documentStore.notice = null;
   documentStore.statusMessage = null;
-  stubPlatform();
+  stubDisk();
 });
 
 describe('WriteRequest の組み立て (F-EDIT-14)', () => {

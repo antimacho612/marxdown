@@ -1,9 +1,10 @@
-/** `src-tauri/src/settings/schema.rs` と 1 対 1 で対応する。 */
+/** 既定値と範囲は `src-tauri/src/settings/schema.rs` と一致させる。 */
+import type { Ruler, Settings } from './bindings';
 
-interface EnumEntry {
+interface EnumEntry<V extends string> {
   kind: 'enum';
-  values: readonly string[];
-  default: string;
+  values: readonly V[];
+  default: V;
 }
 
 interface NumberEntry {
@@ -23,13 +24,6 @@ interface StringEntry {
   default: string;
 }
 
-export interface StyledRuler {
-  column: number;
-  color?: string;
-}
-
-export type Ruler = number | StyledRuler;
-
 interface RulerListEntry {
   kind: 'ruler[]';
   default: readonly Ruler[];
@@ -45,23 +39,22 @@ interface StringListEntry {
   maxItemLength: number;
 }
 
-export type SettingSchemaEntry =
-  EnumEntry | NumberEntry | BooleanEntry | StringEntry | RulerListEntry | StringListEntry;
+/** NOTE: 選択肢ごとに分配されないよう、`V` を組にして比べる。 */
+type EntryOf<V> = [V] extends [boolean]
+  ? BooleanEntry
+  : [V] extends [number]
+    ? NumberEntry
+    : [V] extends [string]
+      ? string extends V
+        ? StringEntry
+        : EnumEntry<V>
+      : [V] extends [string[]]
+        ? StringListEntry
+        : RulerListEntry;
 
-/** NOTE: `never` ではなく選択肢を返すと、型エラーが該当するキーの位置に出る。 */
-type ValidateEntry<E> = E extends { kind: 'enum'; values: readonly string[]; default: infer D }
-  ? D extends E['values'][number]
-    ? E
-    : { default: E['values'][number] }
-  : E;
+type Schema = { readonly [K in keyof Settings]: EntryOf<Settings[K]> };
 
-type ValidateSchema<T> = { [K in keyof T]: ValidateEntry<T[K]> };
-
-function defineSettingsSchema<const T extends Record<string, SettingSchemaEntry>>(schema: T & ValidateSchema<T>): T {
-  return schema;
-}
-
-export const SETTINGS_SCHEMA = defineSettingsSchema({
+export const SETTINGS_SCHEMA: Schema = {
   theme: { kind: 'enum', values: ['system', 'light', 'dark'], default: 'system' },
 
   'editor.bracketPairColorization.enabled': { kind: 'boolean', default: false },
@@ -151,25 +144,7 @@ export const SETTINGS_SCHEMA = defineSettingsSchema({
   'window.closeToTray': { kind: 'boolean', default: true },
 
   'window.launchAtLogin': { kind: 'boolean', default: false },
-});
-
-type Schema = typeof SETTINGS_SCHEMA;
-
-type ValueOf<E> = E extends { kind: 'enum'; values: readonly (infer V)[] }
-  ? V
-  : E extends { kind: 'number' }
-    ? number
-    : E extends { kind: 'boolean' }
-      ? boolean
-      : E extends { kind: 'string' }
-        ? string
-        : E extends { kind: 'ruler[]' }
-          ? Ruler[]
-          : E extends { kind: 'string[]' }
-            ? string[]
-            : never;
-
-export type Settings = { -readonly [K in keyof Schema]: ValueOf<Schema[K]> };
+};
 
 export type SettingKey = keyof Settings;
 
@@ -183,16 +158,6 @@ export type NumericKey = { [K in keyof Schema]: Schema[K] extends { kind: 'numbe
 export type EnumKey = { [K in keyof Schema]: Schema[K] extends { kind: 'enum' } ? K : never }[keyof Schema];
 
 export type BooleanKey = { [K in keyof Schema]: Schema[K] extends { kind: 'boolean' } ? K : never }[keyof Schema];
-
-export type Theme = Settings['theme'];
-export type TableStyle = Settings['preview.tableStyle'];
-export type FrontMatterStyle = Settings['preview.frontMatter'];
-export type WordWrap = Settings['editor.wordWrap'];
-export type LineNumbers = Settings['editor.lineNumbers'];
-export type RenderWhitespace = Settings['editor.renderWhitespace'];
-export type RenderLineHighlight = Settings['editor.renderLineHighlight'];
-export type CursorStyle = Settings['editor.cursorStyle'];
-export type CursorBlinking = Settings['editor.cursorBlinking'];
 
 export const DEFAULT_SETTINGS: Settings = Object.fromEntries(
   Object.entries(SETTINGS_SCHEMA).map(([key, entry]) => [
@@ -213,6 +178,6 @@ export function clampSetting(key: NumericKey, value: number): number {
 }
 
 export function settingChoices<K extends SettingKey>(key: K): readonly (Settings[K] & string)[] {
-  const entry: SettingSchemaEntry = SETTINGS_SCHEMA[key];
+  const entry = SETTINGS_SCHEMA[key];
   return (entry.kind === 'enum' ? entry.values : []) as readonly (Settings[K] & string)[];
 }

@@ -10,7 +10,7 @@ let reloading = false;
 let missedChange = false;
 
 export function installFileWatch(): void {
-  getPlatform().onFileChanged((change) => {
+  getPlatform().files.onFileChanged((change) => {
     // 開き直した直後に、前のファイルのイベントが遅れて届くことがある。
     if (change.path !== documentStore.meta?.path) return;
 

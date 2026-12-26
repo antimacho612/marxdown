@@ -88,6 +88,10 @@ version = "2"
 version = "2.7"
 default-features = false
 
+# 型の出力はテストでだけ行い、配布物には含めない。
+[dev-dependencies]
+ts-rs = "12"
+
 [profile.release]
 codegen-units = 1
 lto = true

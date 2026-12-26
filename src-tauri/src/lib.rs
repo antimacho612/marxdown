@@ -1,6 +1,8 @@
 mod about;
 pub mod asset;
 mod autostart;
+#[cfg(test)]
+mod bindings;
 mod bootstrap;
 pub mod cli;
 pub mod close;
@@ -39,6 +41,7 @@ use std::time::Instant;
 use tauri::{Emitter, Manager};
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct OpenRequest {
     pub request_id: u64,
@@ -143,6 +146,7 @@ pub fn open_satellite(
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TabArrival {
     pub paths: Vec<String>,
@@ -433,7 +437,7 @@ pub fn run() {
                     Err(e) => {
                         payload.document_error = Some(bootstrap::BootstrapError {
                             path: "-".to_owned(),
-                            kind: e.kind().to_string(),
+                            kind: e.kind(),
                             message: e.to_string(),
                         });
                     }

@@ -1,19 +1,18 @@
 // @vitest-environment jsdom
 import { flushSync } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { configureOpener, documentStore, setDirty } from '@/features/document';
 import type { MarkdownParser } from '@/markdown/parser';
-import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
+import type { DocumentPayload, Platform, RecentEntry } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { recentHooks } from './opened';
 import { resetSessionWatch, restoreSession, watchSession } from './session.svelte';
 import { workspace } from './workspace.svelte';
 
-const original = getPlatform();
-
-let setSession: ReturnType<typeof vi.fn>;
-let pushRecent: ReturnType<typeof vi.fn>;
+let setSession: Mock<Platform['lifecycle']['setSession']>;
+let pushRecent: Mock<Platform['files']['pushRecent']>;
 let stopWatch: (() => void) | null = null;
 
 function payload(path: string): DocumentPayload {
@@ -51,16 +50,16 @@ beforeEach(() => {
   setSession = vi.fn(() => Promise.resolve());
   pushRecent = vi.fn((path: string) => Promise.resolve([{ path, openedAtMs: 1 }] as RecentEntry[]));
 
-  setPlatform({
-    ...original,
-    readDocument: (path: string) => Promise.resolve(payload(path)),
-    pushRecent,
-    removeRecent: () => Promise.resolve([] as RecentEntry[]),
-    watchPath: () => Promise.resolve(),
-    unwatchPath: () => Promise.resolve(),
-    setDirty: () => Promise.resolve(),
-    setSession,
-  } as Platform);
+  stubPlatform({
+    files: {
+      readDocument: (path: string) => Promise.resolve(payload(path)),
+      pushRecent,
+      removeRecent: () => Promise.resolve([] as RecentEntry[]),
+      watchPath: () => Promise.resolve(),
+      unwatchPath: () => Promise.resolve(),
+    },
+    lifecycle: { setDirty: () => Promise.resolve(), setSession },
+  });
 
   documentStore.meta = null;
   setDirty(false);
@@ -72,7 +71,6 @@ beforeEach(() => {
 afterEach(() => {
   stopWatch?.();
   stopWatch = null;
-  setPlatform(original);
   vi.unstubAllGlobals();
 });
 
@@ -88,7 +86,7 @@ describe('復元', () => {
 
   it('表示していたタブ以外は、表示するまで読み込まない', async () => {
     const readDocument = vi.fn((path: string) => Promise.resolve(payload(path)));
-    setPlatform({ ...getPlatform(), readDocument } as Platform);
+    stubPlatform({ files: { readDocument } });
     await workspace.openHere('C:/work/b.md');
     readDocument.mockClear();
 

@@ -58,7 +58,7 @@ export async function commitCreate(parent: string, dir: boolean, typed: string):
   selection.editing = null;
   const name = dir ? typed : withDefaultExtension(typed);
   try {
-    const created = await getPlatform().createEntry(parent, name, dir);
+    const created = await getPlatform().explorer.createEntry(parent, name, dir);
     await refreshDirs([parent]);
     if (name.startsWith('.')) {
       notifyStatus(tExplorer.hiddenCreated(name));
@@ -80,7 +80,7 @@ export async function commitRename(path: string, name: string): Promise<void> {
   selection.editing = null;
   if (name === splitPath(path).name) return;
   try {
-    const moved = await getPlatform().renameEntry(path, name);
+    const moved = await getPlatform().explorer.renameEntry(path, name);
     await refreshDirs([dirOf(path)]);
     focusLater(moved.to);
   } catch (e) {
@@ -109,7 +109,10 @@ export async function trashTargets(paths: readonly string[]): Promise<void> {
   const platform = getPlatform();
   const names = targets.map((path) => splitPath(path).name);
   if (
-    !(await platform.confirmAction(tExplorer.confirmTrash(names, hasDirtyTab(targets)), tExplorer.confirmTrashButton))
+    !(await platform.shell.confirmAction(
+      tExplorer.confirmTrash(names, hasDirtyTab(targets)),
+      tExplorer.confirmTrashButton,
+    ))
   ) {
     return;
   }
@@ -121,7 +124,7 @@ export async function trashTargets(paths: readonly string[]): Promise<void> {
     .find((path) => targets.every((target) => relocatePath(path, target, target) === null));
 
   try {
-    const removed = await platform.trashEntries([...targets]);
+    const removed = await platform.explorer.trashEntries([...targets]);
     forgetPaths(removed);
     if (removed.length > 0) notifyStatus(tExplorer.trashed(removed.length));
     if (next !== undefined) focusLater(next);
@@ -153,7 +156,7 @@ export async function paste(base: string | null): Promise<void> {
 
 export async function copyTo(paths: readonly string[], dest: string): Promise<void> {
   try {
-    const created = await getPlatform().copyEntries([...paths], dest);
+    const created = await getPlatform().explorer.copyEntries([...paths], dest);
     await refreshDirs([dest]);
     notifyStatus(tExplorer.copied(created.length));
     const first = created[0];
@@ -166,7 +169,7 @@ export async function copyTo(paths: readonly string[], dest: string): Promise<vo
 
 export async function moveTo(paths: readonly string[], dest: string): Promise<void> {
   try {
-    const moved = await getPlatform().moveEntries([...paths], dest);
+    const moved = await getPlatform().explorer.moveEntries([...paths], dest);
     if (moved.length > 0) notifyStatus(tExplorer.moved(moved.length));
     const first = moved[0];
     if (first !== undefined) focusLater(first.to);
@@ -185,13 +188,14 @@ export async function dropEntries(paths: readonly string[], dest: string, copy: 
   }
   const names = paths.map((path) => splitPath(path).name);
   const destName = splitPath(dest).name || dest;
-  if (!(await getPlatform().confirmAction(tExplorer.confirmMove(names, destName), tExplorer.confirmMoveButton))) return;
+  if (!(await getPlatform().shell.confirmAction(tExplorer.confirmMove(names, destName), tExplorer.confirmMoveButton)))
+    return;
   await moveTo(paths, dest);
 }
 
 export async function importDropped(paths: readonly string[], dest: string): Promise<void> {
   try {
-    const created = await getPlatform().importDropped([...paths], dest);
+    const created = await getPlatform().explorer.importDropped([...paths], dest);
     if (dest !== treeStore.root) await expandDir(dest);
     await refreshDirs([dest]);
     notifyStatus(tExplorer.copied(created.length));
@@ -232,7 +236,7 @@ export async function copyTree(path: string): Promise<void> {
   let text: string;
   let truncated: boolean;
   try {
-    const tree = await getPlatform().listTree(path, root);
+    const tree = await getPlatform().explorer.listTree(path, root);
     text = toAsciiTree({ ...tree, nodes: visibleTree(tree.nodes) });
     truncated = tree.truncated;
   } catch (e) {
@@ -244,7 +248,7 @@ export async function copyTree(path: string): Promise<void> {
 
 export async function revealEntry(path: string): Promise<void> {
   try {
-    await getPlatform().revealInFileManager(path);
+    await getPlatform().shell.revealInFileManager(path);
   } catch (e) {
     fail(e, path);
   }

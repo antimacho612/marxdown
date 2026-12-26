@@ -106,7 +106,7 @@ async function loadDir(path: string, again = false): Promise<void> {
   treeStore.loading = [...treeStore.loading, path];
 
   try {
-    const entries = await getPlatform().listDir(path, treeStore.root ?? path);
+    const entries = await getPlatform().explorer.listDir(path, treeStore.root ?? path);
     treeStore.entries = { ...treeStore.entries, [path]: entries };
   } catch {
     treeStore.entries = { ...treeStore.entries, [path]: [] };

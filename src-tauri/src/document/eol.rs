@@ -7,6 +7,7 @@ use similar::{capture_diff_slices_deadline, Algorithm, DiffOp};
 const DIFF_TIMEOUT: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Eol {
     Lf,

@@ -1,7 +1,7 @@
 import { getPlatform } from '@/platform';
 
 export function installUpdateNotice(): void {
-  getPlatform().onUpdateAvailable(async (info) => {
+  getPlatform().shell.onUpdateAvailable(async (info) => {
     const { notifyAvailable } = await import('./lazy/notice');
     await notifyAvailable(info);
   });

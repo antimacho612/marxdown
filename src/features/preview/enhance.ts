@@ -150,7 +150,7 @@ async function enhanceImages(container: HTMLElement, baseDir: string): Promise<v
 
 async function resolveImage(img: HTMLImageElement, href: string, baseDir: string): Promise<void> {
   try {
-    img.src = await getPlatform().resolveAsset(href, baseDir);
+    img.src = await getPlatform().files.resolveAsset(href, baseDir);
   } catch (e) {
     img.replaceWith(blockedPlaceholder(img, href, baseDir, coreError(e)));
   }
@@ -164,7 +164,7 @@ async function resolveSource(source: HTMLSourceElement, baseDir: string): Promis
     candidates.map(async (candidate) => {
       if (READY.test(candidate.url)) return candidate;
       try {
-        return { ...candidate, url: await platform.resolveAsset(candidate.url, baseDir) };
+        return { ...candidate, url: await platform.files.resolveAsset(candidate.url, baseDir) };
       } catch {
         return null;
       }
@@ -227,7 +227,7 @@ function allowButton(
   button.addEventListener('click', () => {
     void (async () => {
       try {
-        restoreImage(box, await getPlatform().allowImageDir(href, baseDir));
+        restoreImage(box, await getPlatform().files.allowImageDir(href, baseDir));
         void retryBlocked();
       } catch {
         label.textContent = t.preview.imageAllowFailed;
@@ -254,7 +254,7 @@ async function retryBlocked(): Promise<void> {
     if (href === undefined || baseDir === undefined) return;
 
     void getPlatform()
-      .resolveAsset(href, baseDir)
+      .files.resolveAsset(href, baseDir)
       .then((src) => restoreImage(box, src))
       .catch(() => {});
   });

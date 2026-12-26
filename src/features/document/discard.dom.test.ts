@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setPlatform, type DiscardChoice, type Platform } from '@/platform';
+import type { DiscardChoice } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { setDirty } from './dirty';
 import { confirmDiscard, registerSaver, resetDiscardGuard } from './discard';
 
@@ -13,7 +14,7 @@ beforeEach(() => {
   confirm.mockClear();
   resetDiscardGuard();
   setDirty(false);
-  setPlatform({ kind: 'web', confirmDiscard: confirm } as unknown as Platform);
+  stubPlatform({ lifecycle: { confirmDiscard: confirm } });
 });
 
 describe('confirmDiscard', () => {

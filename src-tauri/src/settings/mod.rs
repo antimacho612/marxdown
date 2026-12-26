@@ -16,14 +16,16 @@ const FILE_NAME: &str = "settings.json";
 
 /// NOTE: `broken` がある間は書き戻してはいけない。
 #[derive(Debug, Clone, Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsLoad {
     pub values: Settings,
     pub broken: Option<SettingsProblem>,
 }
 
-/// NOTE: `PathBuf` の Serialize は非 UTF-8 で失敗し、初期ペイロードごと失われるため、文字列で持つ。
+// NOTE: `PathBuf` の Serialize は非 UTF-8 で失敗し、初期ペイロードごと失われるため、文字列で持つ。
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsProblem {
     pub path: String,

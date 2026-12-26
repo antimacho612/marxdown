@@ -6,12 +6,13 @@ use serde::Serialize;
 
 use crate::cli::{CliArgs, ViewMode};
 use crate::document::{self, DocumentMeta, INLINE_CONTENT_LIMIT};
-use crate::error::CoreResult;
+use crate::error::{CoreResult, ErrorKind};
 use crate::settings::{Settings, SettingsLoad, SettingsProblem};
 use crate::store::{Panes, RecentEntry, StoreData};
 use crate::themes::UserTheme;
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Bootstrap {
     pub version: u32,
@@ -40,6 +41,7 @@ pub struct Bootstrap {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OsPlatform"))]
 #[serde(rename_all = "camelCase")]
 pub enum Platform {
     Windows,
@@ -58,6 +60,7 @@ impl Platform {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum WindowRole {
     Main,
@@ -65,22 +68,26 @@ pub enum WindowRole {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct BootstrapDocument {
     #[serde(flatten)]
     pub meta: DocumentMeta,
+    /// 256KB を超えるファイルには無い。
     pub content: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct BootstrapError {
     pub path: String,
-    pub kind: String,
+    pub kind: ErrorKind,
     pub message: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TraceConfig {
     pub enabled: bool,
@@ -110,7 +117,7 @@ pub fn build(
             Err(e) => {
                 document_error = Some(BootstrapError {
                     path: first.display().to_string(),
-                    kind: e.kind().to_string(),
+                    kind: e.kind(),
                     message: e.to_string(),
                 });
             }
@@ -255,10 +262,7 @@ mod tests {
             None,
         );
         assert!(b.document.is_none());
-        assert_eq!(
-            b.document_error.map(|e| e.kind),
-            Some("not-found".to_string())
-        );
+        assert_eq!(b.document_error.map(|e| e.kind), Some(ErrorKind::NotFound));
         std::fs::remove_dir_all(&dir).ok();
     }
 

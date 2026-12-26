@@ -10,6 +10,7 @@ pub const MAX_THEME_BYTES: u64 = 256 * 1024;
 pub const MAX_THEMES: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MarpTheme {
     pub path: String,
@@ -17,6 +18,7 @@ pub struct MarpTheme {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MarpThemeProblemKind"))]
 #[serde(rename_all = "kebab-case")]
 pub enum ProblemKind {
     NotAbsolute,
@@ -28,6 +30,7 @@ pub enum ProblemKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MarpThemeProblem {
     pub path: String,
@@ -35,6 +38,7 @@ pub struct MarpThemeProblem {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MarpThemes {
     pub themes: Vec<MarpTheme>,

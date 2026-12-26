@@ -8,6 +8,7 @@ use crate::error::{CoreError, CoreResult};
 use crate::scope;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Moved {
     pub from: String,

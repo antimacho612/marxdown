@@ -57,7 +57,7 @@ function handle(href: string, container: HTMLElement, newWindow = false): void {
   const scheme = SCHEME.exec(href)?.[1]?.toLowerCase();
 
   if (scheme !== undefined && EXTERNAL.test(href)) {
-    void getPlatform().openExternal(href);
+    void getPlatform().shell.openExternal(href);
     return;
   }
 
@@ -92,7 +92,7 @@ function confirmOpenExternally(path: string): void {
         label: t.link.open,
         run: () => {
           void getPlatform()
-            .openLocalFile(path)
+            .shell.openLocalFile(path)
             .catch(() => {
               targets?.notify({ level: 'error', message: t.link.outOfScope(path) });
             });
@@ -101,7 +101,7 @@ function confirmOpenExternally(path: string): void {
       {
         label: t.link.reveal,
         run: () => {
-          void getPlatform().revealInFileManager(path);
+          void getPlatform().shell.revealInFileManager(path);
         },
       },
     ],

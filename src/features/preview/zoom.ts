@@ -52,6 +52,6 @@ function schedulePersist(zoom: number): void {
   if (persistTimer !== null) clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
     persistTimer = null;
-    void getPlatform().setZoom(zoom);
+    void getPlatform().settings.setZoom(zoom);
   }, PERSIST_DEBOUNCE_MS);
 }

@@ -32,7 +32,7 @@ export function watchSession(): () => void {
       if (next === written) return;
       written = next;
 
-      void getPlatform().setSession(paths, active).catch(noop);
+      void getPlatform().lifecycle.setSession(paths, active).catch(noop);
     });
   });
 }

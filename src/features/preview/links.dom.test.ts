@@ -1,21 +1,20 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { documentStore } from '@/features/document';
-import { getPlatform, setPlatform, type Platform } from '@/platform';
+import type { Platform } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { installLinkHandler } from './links';
-
-const original = getPlatform();
 
 const openPathSpy = vi.fn((_path: string, _options: { anchor?: string }) => Promise.resolve(null));
 
 const openInNewWindowSpy = vi.fn((_path: string) => {});
 
 interface Spies {
-  openExternal: ReturnType<typeof vi.fn>;
-  openLocalFile: ReturnType<typeof vi.fn>;
-  revealInFileManager: ReturnType<typeof vi.fn>;
+  openExternal: Mock<Platform['shell']['openExternal']>;
+  openLocalFile: Mock<Platform['shell']['openLocalFile']>;
+  revealInFileManager: Mock<Platform['shell']['revealInFileManager']>;
 }
 
 let spies: Spies;
@@ -33,7 +32,7 @@ beforeEach(() => {
     openLocalFile: vi.fn(() => Promise.resolve()),
     revealInFileManager: vi.fn(() => Promise.resolve()),
   };
-  setPlatform({ ...original, ...spies } as Platform);
+  stubPlatform({ shell: spies });
 
   openPathSpy.mockClear();
   openInNewWindowSpy.mockClear();
@@ -62,7 +61,6 @@ beforeEach(() => {
 
 afterEach(() => {
   dispose();
-  setPlatform(original);
 });
 
 describe('リンククリックの分岐', () => {

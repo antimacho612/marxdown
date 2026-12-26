@@ -7,4 +7,5 @@ bench/fixtures
 pnpm-lock.yaml
 .claude
 *.md
+src/platform/bindings.ts
 design

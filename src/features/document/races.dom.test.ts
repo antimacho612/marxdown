@@ -9,15 +9,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountEditor } from '@/features/editor/lazy/editor';
 import { recentHooks, saveThenQuit, workspace, type Tab } from '@/features/workspace';
 import type { MarkdownParser } from '@/markdown/parser';
-import {
-  setPlatform,
-  type DocumentPayload,
-  type FileChange,
-  type Platform,
-  type SaveResult,
-  type WriteRequest,
-} from '@/platform';
+import type { DocumentPayload, FileChange, Platform, SaveResult, WriteRequest } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { setDirty } from './dirty';
 import { renderNow } from './live';
 import { reloadCurrent } from './open';
@@ -51,7 +45,7 @@ const parses = new Map<string, Gate>();
 let write: Gate | null = null;
 let picked: string | null = null;
 let emitChange: (change: FileChange) => void = () => {};
-const confirmDiscard = vi.fn<Platform['confirmDiscard']>();
+const confirmDiscard = vi.fn<Platform['lifecycle']['confirmDiscard']>();
 const quitApp = vi.fn(() => Promise.resolve());
 
 async function readDocument(path: string): Promise<DocumentPayload> {
@@ -155,22 +149,22 @@ beforeEach(async () => {
     callback(0);
     return 0;
   });
-  setPlatform({
-    kind: 'web',
-    readDocument,
-    writeDocument,
-    confirmDiscard,
-    quitApp,
-    pickSavePath: () => Promise.resolve(picked),
-    pushRecent: () => Promise.resolve([]),
-    removeRecent: () => Promise.resolve([]),
-    watchPath: () => Promise.resolve(),
-    unwatchPath: () => Promise.resolve(),
-    setDirty: () => Promise.resolve(),
-    onFileChanged: (handler: (change: FileChange) => void) => {
-      emitChange = handler;
+  stubPlatform({
+    files: {
+      readDocument,
+      writeDocument,
+      pickSavePath: () => Promise.resolve(picked),
+      pushRecent: () => Promise.resolve([]),
+      removeRecent: () => Promise.resolve([]),
+      watchPath: () => Promise.resolve(),
+      unwatchPath: () => Promise.resolve(),
+      onFileChanged: (handler) => {
+        emitChange = handler;
+        return () => {};
+      },
     },
-  } as unknown as Platform);
+    lifecycle: { confirmDiscard, quitApp, setDirty: () => Promise.resolve() },
+  });
 
   // eslint-disable-next-line no-await-in-loop -- 閉じると隣のタブの読み込みが始まるため、直列に閉じる
   for (const { id } of workspace.tabs) await workspace.close(id, { confirm: false });

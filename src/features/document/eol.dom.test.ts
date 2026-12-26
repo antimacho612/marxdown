@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { setPlatform, type DocumentMeta, type Platform } from '@/platform';
+import type { DocumentMeta } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { markClean, setDirty } from './dirty';
 import { effectiveEol, isEolChanged, nextEol, toggleEol } from './eol';
 import { documentStore } from './store.svelte';
@@ -18,7 +19,7 @@ const META: DocumentMeta = {
 };
 
 beforeEach(() => {
-  setPlatform({ kind: 'web', setDirty: () => Promise.resolve() } as unknown as Platform);
+  stubPlatform({ lifecycle: { setDirty: () => Promise.resolve() } });
   documentStore.meta = { ...META };
   documentStore.eolOverride = null;
   setDirty(false);

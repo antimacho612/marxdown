@@ -2,16 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { documentStore } from '@/features/document';
-import { DEFAULT_SETTINGS, getPlatform, setPlatform, type Platform, type Settings } from '@/platform';
+import { DEFAULT_SETTINGS, type Settings } from '@/platform';
 
+import { stubPlatform } from '../../../../tests/platform';
 import { settingsStore } from '../store.svelte';
 import { changeSetting, flushSettingWrites } from './change';
 
-const original = getPlatform();
-
 function stubWrite(impl: (patch: Record<string, unknown>) => Promise<Settings>) {
   const writeSettings = vi.fn(impl);
-  setPlatform({ ...original, writeSettings } as Platform);
+  stubPlatform({ settings: { writeSettings } });
   return writeSettings;
 }
 
@@ -24,7 +23,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   await flushSettingWrites();
-  setPlatform(original);
 });
 
 describe('設定の変更 (F-CONF-05)', () => {

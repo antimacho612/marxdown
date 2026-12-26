@@ -115,6 +115,9 @@ Chrome が既定の場所に無いときは、環境変数 `CHROME_PATH` に実�
 
 Rust 側は `src-tauri/` で `cargo fmt` / `cargo clippy --all-targets -- -D warnings` / `cargo test`。
 
+フロントエンドと受け渡す型は Rust 側が正で、`cargo test` が `src/platform/bindings.ts` に書き出す。
+Rust の型を変えると、生成し直したうえでテストが 1 度失敗する。もう一度実行して通ることを確かめ、差分をコミットする。
+
 ## 計測
 
 バンドルの予算は [`.size-limit.json`](.size-limit.json) にあり、CI の `size-limit` が超過を検出する。
@@ -306,7 +309,7 @@ src/
   features/       document / preview / editor / …
   i18n/           UI の文言（ja/ と en/）
   markdown/       markdown-it パイプライン・サニタイズ
-  platform/       Tauri API の唯一の呼び出し口（テスト時は差し替え）
+  platform/       Tauri API の唯一の呼び出し口（テスト時は `tests/platform.ts` で差し替え）
   styles/         デザイントークンとプレビューのタイポグラフィ
                   （コンポーネント固有の CSS は各 .svelte の <style> に同居）
 site/             紹介サイト（GitHub Pages）。アプリには含まれない

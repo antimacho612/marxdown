@@ -56,13 +56,13 @@ export async function printToPdf(
     // 読み込み途中の画像は空白で印刷される。
     await Promise.all([...host.querySelectorAll('img')].map((img) => settle(img)));
     try {
-      return await getPlatform().exportPdf(suggested);
+      return await getPlatform().files.exportPdf(suggested);
     } catch (e) {
       if (!isUnsupported(e)) throw e;
       // NOTE: macOS の印刷ダイアログは閉じるのを待たずに戻るため、次の書き出しまで残す。
       printing = true;
       pendingCleanup = cleanup;
-      await getPlatform().printDialog();
+      await getPlatform().files.printDialog();
       return null;
     }
   } finally {

@@ -79,7 +79,7 @@
 </Field>
 
 <div class="mx-settings__theme-actions">
-  <button type="button" class="mx-settings__file" onclick={() => void getPlatform().openThemesDir()}>
+  <button type="button" class="mx-settings__file" onclick={() => void getPlatform().settings.openThemesDir()}>
     {tSettings.openThemes}
   </button>
 </div>

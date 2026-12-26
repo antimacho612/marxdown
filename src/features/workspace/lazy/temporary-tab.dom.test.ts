@@ -1,18 +1,17 @@
 // @vitest-environment jsdom
 import { flushSync } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { configureOpener, documentStore, setDirty } from '@/features/document';
 import type { MarkdownParser } from '@/markdown/parser';
-import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
+import type { DocumentPayload, Platform, RecentEntry } from '@/platform';
 
+import { stubPlatform } from '../../../../tests/platform';
 import { recentHooks } from '../opened';
 import { workspace } from '../workspace.svelte';
 import { keepTab, keepTabOf, openPathInTemporaryTab } from './temporary-tab.svelte';
 
-const original = getPlatform();
-
-let confirmDiscard: ReturnType<typeof vi.fn>;
+let confirmDiscard: Mock<Platform['lifecycle']['confirmDiscard']>;
 
 const disk = new Map<string, string>();
 
@@ -51,17 +50,17 @@ beforeEach(() => {
   disk.set('C:/work/b.md', '# b\n');
   disk.set('C:/work/c.md', '# c\n');
 
-  setPlatform({
-    ...original,
-    readDocument: (path: string) =>
-      disk.has(path) ? Promise.resolve(payload(path)) : Promise.reject({ kind: 'not-found', message: path }),
-    pushRecent: (path: string) => Promise.resolve([{ path, openedAtMs: 1 }] as RecentEntry[]),
-    removeRecent: () => Promise.resolve([] as RecentEntry[]),
-    watchPath: () => Promise.resolve(),
-    unwatchPath: () => Promise.resolve(),
-    setDirty: () => Promise.resolve(),
-    confirmDiscard: confirmDiscard,
-  } as Platform);
+  stubPlatform({
+    files: {
+      readDocument: (path: string) =>
+        disk.has(path) ? Promise.resolve(payload(path)) : Promise.reject({ kind: 'not-found', message: path }),
+      pushRecent: (path: string) => Promise.resolve([{ path, openedAtMs: 1 }] as RecentEntry[]),
+      removeRecent: () => Promise.resolve([] as RecentEntry[]),
+      watchPath: () => Promise.resolve(),
+      unwatchPath: () => Promise.resolve(),
+    },
+    lifecycle: { setDirty: () => Promise.resolve(), confirmDiscard: confirmDiscard },
+  });
 
   documentStore.meta = null;
   documentStore.eolOverride = null;
@@ -71,7 +70,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setPlatform(original);
   vi.unstubAllGlobals();
 });
 

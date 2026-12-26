@@ -3,11 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { tMarp } from '@/i18n/marp';
 import type { MarpRender } from '@/markdown/protocol';
-import { getPlatform, setPlatform, type Platform } from '@/platform';
 
+import { stubPlatform } from '../../../../tests/platform';
 import { disposeMarp, mountMarp } from './marp';
-
-const original = getPlatform();
 
 let container: HTMLElement;
 
@@ -20,7 +18,6 @@ beforeEach(() => {
 
 afterEach(() => {
   disposeMarp();
-  setPlatform(original);
 });
 
 function render(slides: string[], css = ''): MarpRender {
@@ -125,7 +122,7 @@ describe('style の url()', () => {
     const resolveAsset = vi.fn((href: string) =>
       href === 'img/a.png' ? Promise.resolve('asset://localhost/C:/notes/img/a.png') : Promise.reject(new Error('x')),
     );
-    setPlatform({ ...original, resolveAsset } as Platform);
+    stubPlatform({ files: { resolveAsset } });
 
     mountMarp(
       container,
@@ -147,7 +144,7 @@ describe('style の url()', () => {
 
   it('無題の文書では相対パスを解決しない', async () => {
     const resolveAsset = vi.fn(() => Promise.resolve('asset://x'));
-    setPlatform({ ...original, resolveAsset } as Platform);
+    stubPlatform({ files: { resolveAsset } });
 
     mountMarp(
       container,

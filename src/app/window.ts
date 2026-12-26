@@ -3,26 +3,26 @@ import { viewStore } from '@/features/view';
 import { getPlatform } from '@/platform';
 
 export function minimizeWindow(): void {
-  void getPlatform().minimizeWindow();
+  void getPlatform().windows.minimizeWindow();
 }
 
 export function toggleMaximizeWindow(): void {
-  void getPlatform().toggleMaximizeWindow();
+  void getPlatform().windows.toggleMaximizeWindow();
 }
 
 export function closeWindow(): void {
-  void getPlatform().closeWindow();
+  void getPlatform().windows.closeWindow();
 }
 
 export function installWindowState(): void {
   const platform = getPlatform();
-  platform.onWindowMaximizedChanged((maximized) => {
+  platform.windows.onWindowMaximizedChanged((maximized) => {
     viewStore.maximized = maximized;
   });
-  platform.onMaximizeHoverChanged((hovered) => {
+  platform.windows.onMaximizeHoverChanged((hovered) => {
     viewStore.maximizeHovered = hovered;
   });
-  void platform.isWindowMaximized().then((maximized) => {
+  void platform.windows.isWindowMaximized().then((maximized) => {
     viewStore.maximized = maximized;
     return maximized;
   });
@@ -64,7 +64,7 @@ export function reportSnapLayoutsTarget(): void {
 
 function report(element: HTMLElement): void {
   const box = element.getBoundingClientRect();
-  void getPlatform().setSnapLayoutsTarget({
+  void getPlatform().windows.setSnapLayoutsTarget({
     x: box.x,
     y: box.y,
     width: box.width,

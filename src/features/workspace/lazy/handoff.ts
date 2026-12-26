@@ -1,6 +1,6 @@
 import { documentStore } from '@/features/document';
 import { t } from '@/i18n';
-import { getPlatform, type Rgb, type TabArrival, type TabDragGhost } from '@/platform';
+import { getPlatform, type GhostColors, type TabArrival, type TabDragGhost } from '@/platform';
 
 import { handOff, takeTabTransfer, type TabTransfer } from '../new-window';
 import { workspace } from '../workspace.svelte';
@@ -8,7 +8,7 @@ import { workspace } from '../workspace.svelte';
 export async function moveTabToWindow(id: number, target: string): Promise<boolean> {
   return handOff(id, async (handoff) => {
     try {
-      await getPlatform().sendTabToWindow(target, handoff);
+      await getPlatform().windows.sendTabToWindow(target, handoff);
       return true;
     } catch {
       documentStore.notice = { level: 'error', message: t.window.moveFailed };
@@ -80,21 +80,21 @@ export function trackOutside(tab: { name: string; dirty: boolean }): void {
     label: tab.dirty ? `${tab.name} ●` : tab.name,
     colors: ghostColors(),
   };
-  void enqueue(() => getPlatform().beginTabDrag(ghost)).catch(() => undefined);
+  void enqueue(() => getPlatform().windows.beginTabDrag(ghost)).catch(() => undefined);
 }
 
 export function returnToWindow(): void {
   if (!away) return;
   away = false;
   behind = false;
-  void enqueue(() => getPlatform().endTabDrag()).catch(() => null);
+  void enqueue(() => getPlatform().windows.endTabDrag()).catch(() => null);
 }
 
 export async function dropOutside(): Promise<string | null> {
   away = false;
   behind = false;
   try {
-    return await enqueue(() => getPlatform().endTabDrag());
+    return await enqueue(() => getPlatform().windows.endTabDrag());
   } catch {
     return null;
   }
@@ -107,7 +107,7 @@ async function follow(): Promise<void> {
   }
   inFlight = true;
   try {
-    await enqueue(() => getPlatform().moveTabDrag());
+    await enqueue(() => getPlatform().windows.moveTabDrag());
   } catch {
     // 次に動いたときに追いつく。
   } finally {
@@ -131,7 +131,7 @@ function ghostColors(): TabDragGhost['colors'] {
 let probe: CanvasRenderingContext2D | null = null;
 
 /** NOTE: 配色はどの色表記でも書けるため、文字列を解釈せず、1 画素描画して読み戻す。 */
-function toRgb(css: string, fallback: Rgb): Rgb {
+function toRgb(css: string, fallback: GhostColors['background']): GhostColors['background'] {
   probe ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   if (probe === null) return fallback;
 

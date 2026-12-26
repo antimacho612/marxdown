@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
-  import { DEFAULT_SETTINGS, getPlatform, setPlatform, type Platform, type Settings } from '@/platform';
+  import { DEFAULT_SETTINGS, getPlatform, setPlatform, type Settings } from '@/platform';
 
   import { settingsStore } from '../store.svelte';
   import SettingsDialog from './SettingsDialog.svelte';
@@ -21,22 +21,26 @@
   function seed(values: Partial<Settings>, broken: typeof BROKEN | null = null) {
     return () => {
       settingsStore.values = { ...DEFAULT_SETTINGS, ...values };
+      const platform = getPlatform();
       setPlatform({
-        ...getPlatform(),
-        readSettings: () => Promise.resolve({ values: settingsStore.values, broken }),
-        // Rust 側と同じく、`null` は既定値に直す。
-        writeSettings: (patch) => {
-          const merged = { ...settingsStore.values };
-          for (const [key, value] of Object.entries(patch)) {
-            Object.assign(merged, { [key]: value ?? DEFAULT_SETTINGS[key as keyof Settings] });
-          }
-          settingsStore.values = merged;
-          return Promise.resolve(settingsStore.values);
+        ...platform,
+        settings: {
+          ...platform.settings,
+          readSettings: () => Promise.resolve({ values: settingsStore.values, broken }),
+          // Rust 側と同じく、`null` は既定値に直す。
+          writeSettings: (patch) => {
+            const merged = { ...settingsStore.values };
+            for (const [key, value] of Object.entries(patch)) {
+              Object.assign(merged, { [key]: value ?? DEFAULT_SETTINGS[key as keyof Settings] });
+            }
+            settingsStore.values = merged;
+            return Promise.resolve(settingsStore.values);
+          },
+          openSettingsFile: () => Promise.resolve(),
+          openThemesDir: () => Promise.resolve(),
+          listUserThemes: () => Promise.resolve([]),
         },
-        openSettingsFile: () => Promise.resolve(),
-        openThemesDir: () => Promise.resolve(),
-        listUserThemes: () => Promise.resolve([]),
-      } as Platform);
+      });
     };
   }
 </script>

@@ -24,7 +24,7 @@
     let alive = true;
     void (async () => {
       try {
-        const list = await getPlatform().listFiles(root);
+        const list = await getPlatform().explorer.listFiles(root);
         if (!alive) return;
         candidates = buildCandidates(root, list.files, recentStore.entries, t.quickOpen.recent);
         if (list.truncated) note = t.quickOpen.truncated(list.files.length);

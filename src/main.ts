@@ -20,7 +20,7 @@ function renderShell(): void {
   mount(App, { target: root });
 }
 
-const bootstrap = getPlatform().getBootstrap();
+const bootstrap = getPlatform().lifecycle.getBootstrap();
 
 // NOTE: 本文の面は `index.html` で `lang="ja"` に固定している。
 // 表示言語に合わせると、漢字の字形が変わる。

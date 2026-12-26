@@ -19,14 +19,14 @@ function relocateBy(moves: readonly Moved[]): (path: string) => string | null {
 export function installEntryWatch(): void {
   const platform = getPlatform();
 
-  platform.onEntriesMoved(({ moves, recent }) => {
+  platform.explorer.onEntriesMoved(({ moves, recent }) => {
     recentStore.entries = recent;
     const relocate = relocateBy(moves);
     workspace.relocate(relocate);
     void relocateTree(relocate);
   });
 
-  platform.onEntriesRemoved(({ recent }) => {
+  platform.explorer.onEntriesRemoved(({ recent }) => {
     recentStore.entries = recent;
   });
 }
