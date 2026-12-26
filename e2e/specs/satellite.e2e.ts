@@ -1,12 +1,6 @@
 /**
- * タブをサテライトへ移す（F-OPEN-06 / ADR-0016）。
- *
- * ここでしか確かめられないのは、ウィンドウの生成が呼び出し元の IPC を止めないことである。
- * Windows では同期コマンドの中でウィンドウを生成すると WebView2 がデッドロックし、呼び出し元のウィンドウの IPC と遅延チャンクの読み込みが止まる（`commands::open_satellite`）。
- * 画面の描画は続くため、モックした単体テストでは検出できない。
- *
- * タブを窓の外へドラッグする経路は再現できない。WebDriver はポインタをビューポートの外へ動かせない。
- * 同じ `moveTabToSatellite` を通る、コマンドパレットの「別ウィンドウで開く」から呼ぶ。
+ * Windows では、同期コマンドの中でウィンドウを生成すると WebView2 がデッドロックする。
+ * モックした単体テストでは検出できないため、ここで検証する（ADR-0016）。
  */
 import { Key } from 'webdriverio';
 
@@ -61,8 +55,6 @@ describe('タブをサテライトへ移す', () => {
   });
 
   it('元のウィンドウで遅延チャンクを読み込める', async () => {
-    // メニューの中身は遅延チャンクにある（`app/MenuButton.svelte`）。
-    // チャンクの取得も IPC と同じく WebView2 のイベントを通るため、デッドロックしていればここで止まる。
     await $('.mx-menubutton__button').click();
 
     await browser.waitUntil(async () => browser.execute(() => document.querySelector('.mx-menu') !== null), {

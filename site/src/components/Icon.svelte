@@ -1,7 +1,3 @@
-<!--
-  線で描くアイコン。24px の格子で、線幅と端の形を揃えてある。
-  GitHub のマークだけは塗りで、形は Octicons（MIT）の mark-github。
--->
 <script lang="ts" module>
   const PATHS = {
     download: 'M12 4v11M7 10.5l5 5 5-5M5 20h14',

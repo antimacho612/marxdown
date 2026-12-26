@@ -14,10 +14,8 @@ const original = getPlatform();
 
 const disk = new Map<string, string>();
 
-/** 受け渡し箱。`stashTransfer` が入れ、`takeTransfer` が 1 回だけ取り出す。 */
 const box = new Map<number, string>();
 
-/** Platform へ送った指示の順序。 */
 let calls: string[];
 
 let sendTabToWindow: ReturnType<typeof vi.fn>;
@@ -64,7 +62,6 @@ beforeEach(() => {
     return 0;
   });
   vi.stubGlobal('requestIdleCallback', undefined);
-  // jsdom は canvas を持たない。配色の解決は既定の色へ倒れる。
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   document.body.innerHTML = '<div id="mx-preview"></div>';
 
@@ -119,7 +116,6 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  // 次のテストへ窓の外の状態を持ち越さない。
   await dropOutside();
   setPlatform(original);
   vi.restoreAllMocks();

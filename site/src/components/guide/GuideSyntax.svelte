@@ -1,7 +1,3 @@
-<!--
-  書き方と表示を並べる。表示はアプリの Markdown パイプラインでビルド時に作ったもので、アプリのプレビューと同じ CSS で表示する。
-  Mermaid の図だけは、画面に入ったときにブラウザで描く（`client/mermaid.ts`）。
--->
 <script lang="ts">
   import type { PageContext } from '../../context';
   import type { RenderedSection } from '../../server/guide';

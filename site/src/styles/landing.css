@@ -1,10 +1,3 @@
-/*
- * 紹介ページのセクション。
- *
- * 動きは `prefers-reduced-motion: no-preference` のときだけ付ける。
- * 付けないときも、アニメーションの終わりの状態がそのまま表示されるように書く。
- */
-
 .landing > section {
   position: relative;
 }
@@ -109,8 +102,6 @@
   }
 }
 
-/* ---------- ロゴの動き ---------- */
-
 .amark {
   width: auto;
   overflow: visible;
@@ -192,8 +183,6 @@
     rotate: -3deg;
   }
 }
-
-/* ---------- ヒーロー ---------- */
 
 .hero {
   padding-top: clamp(40px, 7vw, 88px);
@@ -492,7 +481,6 @@
   }
 }
 
-/* 描画した HTML は打ち終えた状態である。スクリプトが最初の状態に戻すまで、ちらつかないよう隠しておく。 */
 @media (prefers-reduced-motion: no-preference) {
   .js .hero__stage:not([data-ready]) {
     & .hero__window-slot {
@@ -519,7 +507,6 @@
   }
 }
 
-/* ウィンドウ自体はアプリと同じく即座に出す。縁の光だけで「いま開いた」ことを示す。 */
 @keyframes launch {
   0% {
     box-shadow:
@@ -593,8 +580,6 @@
   }
 }
 
-/* ---------- 文が明るくなる段落 ---------- */
-
 .statement {
   padding-block: var(--section-space);
 }
@@ -658,8 +643,6 @@
   color: var(--fg-muted);
   font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.3rem);
 }
-
-/* ---------- 速さ ---------- */
 
 .speed {
   padding-block: var(--section-space);
@@ -907,8 +890,6 @@
   }
 }
 
-/* ---------- 読む・書く・探す ---------- */
-
 .tour {
   padding-top: var(--section-space);
 }
@@ -1032,8 +1013,6 @@
     padding-block: 6vh;
   }
 }
-
-/* ---------- 配色 ---------- */
 
 .themes {
   padding-top: var(--section-space);
@@ -1256,16 +1235,11 @@
   }
 }
 
-/* ---------- 文字の設定 ---------- */
-
 .typo {
   padding-block: var(--section-space);
   border-top: 1px solid var(--line);
 }
 
-/*
- * 狭い画面では見本を操作の上に置き、画面に留める。値を動かしている間も結果が見えるようにするためである。
- */
 .typo__inner {
   display: grid;
   grid-template-areas:
@@ -1436,8 +1410,6 @@ input[type='range'] {
     color: var(--gold-400);
   }
 }
-
-/* ---------- バイト列 ---------- */
 
 .bytes {
   padding-block: var(--section-space);
@@ -1668,8 +1640,6 @@ input[type='range'] {
     font-variant-numeric: tabular-nums;
   }
 }
-
-/* ---------- 安全性（常に暗い面に置く） ---------- */
 
 .force-dark {
   color-scheme: dark;
@@ -1938,8 +1908,6 @@ input[type='range'] {
   }
 }
 
-/* ---------- 機能の一覧 ---------- */
-
 .features {
   padding-block: var(--section-space);
 }
@@ -2029,8 +1997,6 @@ input[type='range'] {
   line-height: 1.75;
 }
 
-/* ---------- コマンドライン ---------- */
-
 .cli {
   padding-block: var(--section-space);
   border-top: 1px solid var(--line);
@@ -2111,8 +2077,6 @@ input[type='range'] {
 .cli__row:hover .cli__copy-button {
   opacity: 1;
 }
-
-/* ---------- インストール ---------- */
 
 .install {
   padding-block: var(--section-space) 0;
@@ -2238,8 +2202,6 @@ input[type='range'] {
   margin-top: 36px;
 }
 
-/* ---------- VS Code との関係 ---------- */
-
 .different {
   padding-block: var(--section-space);
 }
@@ -2303,8 +2265,6 @@ input[type='range'] {
   color: var(--accent);
 }
 
-/* ---------- AI が書いた Markdown ---------- */
-
 .ai {
   padding-block: var(--section-space);
   border-top: 1px solid var(--line);
@@ -2367,8 +2327,6 @@ input[type='range'] {
   color: #7f858d;
 }
 
-/* ---------- 速さの注記・コマンドの大きな表示 ---------- */
-
 .speed__note {
   margin: 20px 0 0;
   color: var(--fg-subtle);
@@ -2394,8 +2352,6 @@ input[type='range'] {
     color: transparent;
   }
 }
-
-/* ---------- よくある質問 ---------- */
 
 .faq {
   padding-block: var(--section-space) 0;

@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
-/**
- * スクロール同期のインタフェースの、Monaco 側の実装（F-MODE-05 / `scroll-port.ts`）。
- *
- * 配線ではなく換算を検証する。
- * 「どちらが主導するか」「ダブルクリックがどの行になるか」は `features/view/scroll-sync.dom.test.ts` が偽のポートで検証している。
- * ここで検証するのは行番号とスクロール量の換算である。
- *
- * Monaco の `getTopForLineNumber` はレイアウトではなく設定の `lineHeight` から積み上げて計算するため（`viewLayout`）、描画されない jsdom でも正しい値になる。
- * 折り返しが起きないぶん「1 行 = `lineHeight`」で読めるので、期待値も書ける。
- */
+/** NOTE: Monaco の `getTopForLineNumber` は `lineHeight` から計算するため、レイアウトの無い jsdom でも正しい値になる。 */
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { monaco } from './monaco';
@@ -56,8 +47,6 @@ describe('スクロール量 → 行番号', () => {
   });
 
   it('行の途中は端数で返る', () => {
-    // 整数に丸めない。
-    // 丸めると、行あたりの高さが違う相手（プレビュー）で 1 行ぶんのずれになる。
     const target = harness();
     target.setScrollTop(10 * LINE_HEIGHT + LINE_HEIGHT / 2);
     expect(createScrollPort(target).topLine()).toBeCloseTo(11.5, 5);
@@ -116,7 +105,6 @@ describe('スクロールの購読', () => {
     target.setScrollTop(200);
     expect(calls).toBe(1);
 
-    // 横スクロールでは行番号が変わらない。
     target.setScrollLeft(50);
     expect(calls).toBe(1);
 

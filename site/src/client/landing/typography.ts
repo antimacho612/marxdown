@@ -1,8 +1,3 @@
-/**
- * 文字の設定の見本。操作した値を、アプリのプレビューと同じ変数（`--mx-font-size-content` など）に入れる。
- * 右下の settings.json も同じ値で書き換え、既定から変わった行に色を付ける。
- */
-
 const SERIF = "'Yu Mincho', 'YuMincho', 'Hiragino Mincho ProN', 'Noto Serif JP', serif";
 
 interface Values {
@@ -73,7 +68,6 @@ export function initTypography(): void {
   };
 
   form.addEventListener('input', update);
-  // `reset` は値を戻す前に発生する。戻った後の値で描き直す。
   form.addEventListener('reset', () => setTimeout(update, 0));
   update();
 }

@@ -22,7 +22,6 @@ describe('bindKeys', () => {
     const event = press({ key: 'o', ctrlKey: true });
 
     expect(run).toHaveBeenCalledOnce();
-    // Ctrl+= / Ctrl+F は WebView 自身の機能に割り当たっている。止めないと二重にかかる。
     expect(event.defaultPrevented).toBe(true);
   });
 
@@ -66,14 +65,12 @@ describe('bindKeys', () => {
   });
 
   it('contenteditable の要素でも発火する', () => {
-    // ここが発火しないと、Edit モードで `Ctrl+S` も倍率も動作しなくなる。
-    // エディターと取り合うキーは `features/editor/lazy/keymap.ts` の側で外してある。
     const run = vi.fn();
     bindKeys([{ key: 'Ctrl+S', run }]);
 
     const editor = document.createElement('div');
     editor.contentEditable = 'true';
-    // jsdom は contentEditable から isContentEditable を導出しない
+    // NOTE: jsdom は `contentEditable` から `isContentEditable` を導出しない。
     Object.defineProperty(editor, 'isContentEditable', { value: true });
     document.body.append(editor);
     press({ key: 's', ctrlKey: true }, editor);

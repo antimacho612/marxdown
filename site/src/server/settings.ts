@@ -1,9 +1,3 @@
-/**
- * 設定の一覧。アプリの設定画面と同じ並び・同じ文言で作る。
- *
- * 並びは `features/settings/lazy/layout.ts`、既定値と範囲は `platform/settings-schema.ts` から取る。
- * どちらも設定画面が使うものそのままなので、キーを足せばこのページにも現れる。
- */
 import { buildLayout, type FieldEntry } from '@/features/settings/lazy/layout';
 import { enSettings } from '@/i18n/en/settings';
 import { jaSettings } from '@/i18n/ja/settings';
@@ -21,7 +15,6 @@ export interface SettingItem {
   key: SettingKey;
   label: string;
   description: string;
-  /** 既定値の表示。空の値は `null`。 */
   defaultValue: string | null;
   kind: 'enum' | 'number' | 'boolean' | 'string' | 'list' | 'theme';
   options: SettingOption[];
@@ -29,7 +22,6 @@ export interface SettingItem {
 }
 
 export interface SettingGroup {
-  /** 節の見出し。カテゴリの先頭の項目は見出しを持たない。 */
   label: string | null;
   items: SettingItem[];
 }
@@ -98,11 +90,7 @@ function describe(entry: FieldEntry, locale: Locale): SettingItem {
   return { ...base, kind: 'string', defaultValue: String(schema.default) };
 }
 
-/**
- * カテゴリごとの設定項目。
- *
- * NOTE: `buildLayout` は文言を `tSettings` から読む。`tSettings` は 1 つの言語しか持てないため、呼ぶたびに中身を差し替える。
- */
+/** NOTE: `tSettings` は 1 つの言語しか持てないため、呼ぶたびに中身を差し替える。 */
 export function loadSettings(locale: Locale): SettingCategory[] {
   Object.assign(tSettings, MESSAGES[locale]);
 

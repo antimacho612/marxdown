@@ -25,7 +25,6 @@ function payload(path: string, content = '# hello\n\ntext\n'): DocumentPayload {
   };
 }
 
-/** パイプラインを読み込まずに `MarkdownParser` の形だけ満たす。 */
 function fakeParser(): MarkdownParser {
   return {
     parse: (text) =>
@@ -61,7 +60,6 @@ function install(overrides: Partial<Platform> = {}): Spies {
   return spies;
 }
 
-/** `openDocument` は次の rAF を待つ。jsdom には無いので即時に実行する。 */
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     cb(0);
@@ -206,7 +204,6 @@ describe('configureOpener', () => {
       betweenParseAndPaint: () => order.push('shell'),
     });
 
-    // ここまでで、パースは開始済みでシェルも描かれている
     expect(order).toEqual(['parse-posted', 'shell']);
 
     resolveParse({
@@ -246,10 +243,7 @@ describe('openViaDialog', () => {
   });
 });
 
-/**
- * jsdom はレイアウトを持たないので `scrollTop` の書き込みが観測できない。
- * 書き込みの履歴を残す形に差し替えて、「戻した / 戻さなかった」を見えるようにする。
- */
+/** NOTE: jsdom はレイアウトを持たず、`scrollTop` の書き込みを観測できない。 */
 function trackScrollTop(element: HTMLElement): number[] {
   const writes: number[] = [];
   Object.defineProperty(element, 'scrollTop', {
@@ -272,10 +266,8 @@ describe('reloadCurrent', () => {
     const outcome = await reloadCurrent();
 
     expect(outcome).not.toBeNull();
-    // 第 2 引数はエンコーディングの指定。通常の経路では渡さず、Rust 側の推定に任せる（ステータスバーの再解釈だけが渡す）。
     expect(spies.readDocument).toHaveBeenCalledWith('C:/work/b.md', undefined);
     expect(documentStore.meta?.path).toBe('C:/work/b.md');
-    // 既に一覧の先頭にあるファイル。順序は変わらないので加え直さない
     expect(spies.pushRecent).not.toHaveBeenCalled();
   });
 
@@ -313,12 +305,6 @@ describe('reloadCurrent', () => {
     expect(documentStore.notice).toBeNull();
   });
 
-  /**
-   * エンコーディングの再解釈（`document/encoding.ts`）。
-   *
-   * 読み直しの経路は増やさない。
-   * スクロールを保つことも履歴に加えないことも `F5` と同じでよく、違うのは指定を 1 つ渡すことだけである。
-   */
   it('エンコーディングを指定して読み直せる', async () => {
     const spies = install();
     await openPath('C:/work/b.md');
@@ -344,20 +330,12 @@ describe('reloadCurrent', () => {
   });
 });
 
-/**
- * 未保存のまま別の文書へ移るときの確認（F-EDIT-03 / N-REL-01 / `discard.ts`）。
- *
- * 入口は 5 つあるが、確認は 1 か所にしか無い。
- * `openPath` を通らない「開く」を作らない限り、どの入口からでも同じ確認が挟まる。
- */
 describe('未保存の変更があるとき', () => {
   it('キャンセルされたら、読み込みにも行かない', async () => {
     const spies = install({ confirmDiscard: () => Promise.resolve('cancel' as const) });
     documentStore.isDirty = true;
 
     expect(await openPath('C:/notes/a.md')).toBeNull();
-    // 尋ねるのは I/O より前。
-    // 開くと決まっていないのにファイルを読まない。
     expect(spies.readDocument).not.toHaveBeenCalled();
   });
 
@@ -367,7 +345,6 @@ describe('未保存の変更があるとき', () => {
 
     expect(await openPath('C:/notes/a.md')).not.toBeNull();
     expect(spies.readDocument).toHaveBeenCalledOnce();
-    // 開き直した以上、ディスクと一致した状態から始まる。
     expect(documentStore.isDirty).toBe(false);
   });
 
@@ -380,7 +357,6 @@ describe('未保存の変更があるとき', () => {
     expect(confirmDiscard).not.toHaveBeenCalled();
   });
 
-  /** `F5` も同じ入口を通る。 */
   it('再読み込み（F5）でも確認する', async () => {
     install({ confirmDiscard: () => Promise.resolve('cancel' as const) });
     await openPath('C:/notes/a.md');

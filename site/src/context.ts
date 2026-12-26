@@ -1,6 +1,3 @@
-/**
- * ページの描画に共通して渡す情報。コンポーネントには `ctx` として渡す。
- */
 import { REPOSITORY_URL } from '@/features/help/lazy/links';
 
 import { en } from './content/en';
@@ -11,15 +8,10 @@ export interface PageContext {
   route: Route;
   m: Messages;
   version: string;
-  /** サイト内のページへのリンク。言語を省くと表示中のページと同じ言語にする。 */
   href: (page: PageId, locale?: Locale) => string;
-  /**
-   * `public/` に置いたファイルを、HTML の `src` / `href` から参照するときのパス。
-   *
-   * `BASE` は付けない。Vite が HTML を処理するときに付ける（先に付けると、開発サーバでは二重になる）。
-   */
+  /** NOTE: `base` は Vite が HTML を処理するときに付くため、ここで付けると二重になる。 */
   asset: (path: string) => string;
-  /** `public/` や書き出したファイルの URL。Vite が処理しない属性（`data-*`・`<meta>`）に使う。 */
+  /** Vite が処理しない属性（`data-*`・`<meta>`）に使う。 */
   url: (path: string) => string;
 }
 

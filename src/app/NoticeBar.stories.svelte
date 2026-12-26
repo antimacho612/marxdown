@@ -1,8 +1,3 @@
-<!--
-  通知バー。
-
-  実アプリでこの 3 段階を並べて見るには、読み込み失敗・外部変更・CLI 引数の誤りをそれぞれ再現しないといけない。Storybook を入れた理由がいちばん分かりやすいのがここ。
--->
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
@@ -11,15 +6,10 @@
   const { Story } = defineMeta({
     title: 'シェル/通知バー',
     component: NoticeBar,
-    // grid の 2 行目に置かれる前提のコンポーネントなので、同じ形の箱に入れて見る。
     parameters: { layout: 'fullscreen' },
   });
 </script>
 
-<!--
-  情報（`level: 'info'`）。選択肢を伴うものだけがここに残る（`features/preview/links.ts`）。
-  自動で消える情報はステータスバーに出す。
--->
 <Story
   name="情報"
   args={{
@@ -38,9 +28,6 @@
 
 <Story name="エラー" args={{ notice: { level: 'error', message: 'ファイルを開けませんでした: C:\\work\\a.md' } }} />
 
-<!--
-  操作が必要な通知。UX 仕様が「自動で消えるものと見分けられるように」と求めているので、選択肢が枠付きで出ていることを目で確かめるのがこの story の目的。
--->
 <Story
   name="選択肢つき"
   args={{
@@ -55,7 +42,6 @@
   }}
 />
 
-<!-- 長い本文が 1 行に収まらないときに、閉じるボタンが押し出されないことの確認。 -->
 <Story
   name="長いメッセージ"
   args={{

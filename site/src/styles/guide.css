@@ -1,10 +1,3 @@
-/*
- * ガイドのページ。
- *
- * 本文のうち Markdown から作った部分は、アプリのプレビューと同じ `.mx-preview` の CSS で表示する。
- * ここではサイトの面に合わせて、余白と背景だけを上書きする。
- */
-
 .guide {
   display: grid;
   grid-template-columns: 208px minmax(0, 1fr) 200px;
@@ -163,8 +156,6 @@
   color-scheme: dark;
 }
 
-/* ---------- Markdown から作った本文 ---------- */
-
 .guide__prose {
   height: auto;
   overflow: visible;
@@ -185,8 +176,6 @@
     scroll-margin-top: calc(var(--header-height) + 24px);
   }
 }
-
-/* ---------- 絞り込み ---------- */
 
 .filter {
   position: sticky;
@@ -243,8 +232,6 @@
   display: none;
 }
 
-/* ---------- ショートカット ---------- */
-
 .kb-section .guide__h2 {
   margin-top: 48px;
 }
@@ -286,8 +273,6 @@
   font-size: 0.9rem;
   text-align: right;
 }
-
-/* ---------- 記法 ---------- */
 
 .syntax-section .guide__h2 {
   margin-bottom: 8px;
@@ -487,8 +472,6 @@
   font-size: 0.85rem;
 }
 
-/* ---------- 設定 ---------- */
-
 .settings-category .guide__h2 {
   margin-top: 56px;
 }
@@ -644,8 +627,6 @@
   }
 }
 
-/* ---------- このページの内容 ---------- */
-
 .guide__toc {
   position: sticky;
   top: calc(var(--header-height) + 32px);
@@ -690,8 +671,6 @@
 .guide__toc-item--3 a {
   padding-left: 26px;
 }
-
-/* ---------- 前後のページ ---------- */
 
 .guide__pager {
   display: grid;

@@ -1,32 +1,14 @@
-/**
- * `release.mjs` の純粋な部分。テスト（`tests/release.test.ts`）から読むために分けてある。
- */
 export const REPOSITORY = 'https://github.com/antimacho612/marxdown';
 
 export const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
-/**
- * pre-release の版か（`1.5.0-beta.1`）。
- *
- * macOS / Linux のプレビューは pre-release にだけ載せる（ADR-0028 §3.8）。
- * pre-release では CHANGELOG の Unreleased を確定させない。
- * 確定させると、その項目が次の安定版の本文から抜ける。
- */
 export function isPrerelease(version) {
   return version.includes('-');
 }
 const UNRELEASED = '## [Unreleased]';
-/** 節の見出し。`## [0.2.0] - 2026-10-01` と `## [Unreleased]` の両方に合う。 */
 const SECTION = /^## \[([^\]]+)\]/gm;
-/** 末尾のリンク定義。`[0.2.0]: https://...` */
 const LINK_DEFINITION = /^\[[^\]]+\]: .*$/gm;
 
-/**
- * CHANGELOG の Unreleased の節を `version` の節に確定させ、空の Unreleased を先頭に残す。
- *
- * Unreleased が空なら失敗する。
- * 利用者に見える変更の無い版は出さない。
- */
 export function finalizeChangelog(text, version, date) {
   if (!text.includes(UNRELEASED)) throw new Error('CHANGELOG.md に `## [Unreleased]` が無い。');
   if (sectionBody(text, version) !== null) throw new Error(`CHANGELOG.md には既に ${version} の節がある。`);
@@ -39,11 +21,6 @@ export function finalizeChangelog(text, version, date) {
   return rewriteLinks(released);
 }
 
-/**
- * 節の本文（見出しの次の行から、次の節の見出しの手前まで）。無ければ `null`。
- *
- * 末尾のリンク定義は本文に含めない。
- */
 export function sectionBody(text, version) {
   const headings = text.matchAll(SECTION).toArray();
   const index = headings.findIndex((m) => m[1] === version);
@@ -60,11 +37,6 @@ export function sectionBody(text, version) {
     .trim();
 }
 
-/**
- * 末尾のリンク定義を、節の並びから作り直す。
- *
- * 手で書くと、版を足すたびに比較の起点を 1 つずつずらす作業が要り、必ずどこかがずれる。
- */
 export function rewriteLinks(text) {
   const versions = text
     .matchAll(SECTION)
@@ -87,7 +59,6 @@ export function rewriteLinks(text) {
   return `${withoutLinks}\n\n${links.join('\n')}\n`;
 }
 
-/** `Cargo.toml` の `[package]` の `version` を書き換える。依存の `version` には触れない。 */
 export function setCargoTomlVersion(text, version) {
   const packageHeader = text.indexOf('[package]');
   const next = text.indexOf('\n[', packageHeader + 1);
@@ -96,22 +67,15 @@ export function setCargoTomlVersion(text, version) {
   return text.slice(0, packageHeader) + section + text.slice(end);
 }
 
-/** `Cargo.lock` の自分自身のエントリの `version` を書き換える。 */
 export function setCargoLockVersion(text, version) {
   return text.replace(/(\[\[package\]\]\r?\nname = "marxdown"\r?\nversion = )".*"/, `$1"${version}"`);
 }
 
-/** `package.json` の `version` を書き換える。整形を保つため、JSON として読み直さず文字列で置き換える。 */
+/** 整形を保つため、JSON として読み直さず文字列で置き換える。 */
 export function setPackageJsonVersion(text, version) {
   return text.replace(/^( {2}"version": )".*"/m, `$1"${version}"`);
 }
 
-/**
- * updater が読む `latest.json`（Tauri の静的 JSON の形）。
- *
- * `url` は版のタグを直接指す。
- * `releases/latest/download/` を指すと、次の版を公開した瞬間に古い `latest.json` の署名と中身が食い違う。
- */
 export function buildManifest({ version, notes, signature, fileName, pubDate }) {
   return {
     version,
@@ -126,7 +90,6 @@ export function buildManifest({ version, notes, signature, fileName, pubDate }) 
   };
 }
 
-/** CHANGELOG で最後に確定した版。無ければ `null`。pre-release の比較の起点になる。 */
 export function latestVersion(text) {
   return (
     text
@@ -136,7 +99,6 @@ export function latestVersion(text) {
   );
 }
 
-/** CHANGELOG で `version` の 1 つ前に確定した版。無ければ `null`。 */
 export function previousVersion(text, version) {
   const versions = text
     .matchAll(SECTION)
@@ -147,14 +109,8 @@ export function previousVersion(text, version) {
   return index === -1 ? null : (versions[index + 1] ?? null);
 }
 
-/** Release の本文の冒頭に置く製品の紹介。 */
 const TAGLINE = 'Marxdown is a fast, reading-first Markdown viewer for Windows. Edit when you need to.';
 
-/**
- * `release-notes/<版>.md` の雛形。`bump` が安定版のときに置く。
- *
- * 書かずにタグを打つと `check` が止める。
- */
 export function releaseNotesTemplate(version) {
   return `---
 title:
@@ -173,11 +129,6 @@ Why it matters は利用者から見た価値を 1〜3 文で書く。
 `;
 }
 
-/**
- * `release-notes/<版>.md` を読む。Front Matter の `title` と、HTML コメントを除いた本文を返す。
- *
- * `title` が空のときと、見出し以外に何も書かれていないとき（雛形のまま）は失敗する。
- */
 export function parseHighlights(text) {
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
   if (!match) throw new Error('Front Matter（`---` で囲んだ `title:`）が無い。');
@@ -196,19 +147,10 @@ export function parseHighlights(text) {
   return { title, body };
 }
 
-/** Release のタイトル。`release-notes/<版>.md` が無い版は版の番号だけになる。 */
 export function releaseTitle(version, highlights) {
   return highlights ? `Marxdown v${version} — ${highlights.title}` : `Marxdown v${version}`;
 }
 
-/**
- * GitHub の Release の本文。
- *
- * `highlights`（`release-notes/<版>.md`）があれば、英語の本文に続けて CHANGELOG の節を「変更内容（日本語）」に置き、公開できる形にする。
- * 無ければ CHANGELOG の節を「What's new」に置き、Why it matters は HTML コメントの雛形だけを置く。
- * `preview` には macOS / Linux のプレビューを配っている pre-release のタグを渡す。
- * 安定版には Windows の配布物しか載らないため（ADR-0028 §3.8）、そちらへ誘導する。
- */
 export function buildReleaseNotes({ version, body, previous, highlights = null, preview = null }) {
   const fileName = `Marxdown_${version}_x64-setup.exe`;
   const compare = previous
@@ -269,13 +211,6 @@ function previewLink(tag) {
 macOS / Linux 版はプレビューとして ${link} で配布しています（自動では更新されません）。`;
 }
 
-/**
- * pre-release の本文。
- * macOS / Linux のプレビュー（ADR-0028 §3.8）の配布物を並べる。
- *
- * 既知の制約は README の節へ誘導する。
- * 設計ドキュメントは公開していない。
- */
 function buildPreviewNotes({ version, body, compare }) {
   const asset = (name) => `[${name}](${REPOSITORY}/releases/download/v${version}/${name})`;
   return `<!--

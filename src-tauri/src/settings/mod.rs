@@ -1,18 +1,5 @@
-//! ユーザー設定の永続化（F-CONF-03）。
-//!
-//! `state.json`（`store.rs`）と分けているのは「誰が書くか」が違うためである。
-//! `state.json` はアプリが自動的に書き続けるキャッシュであり、読めなければ破棄して既定値に戻してよい。
-//! 一方 `settings.json` はユーザーが手で書いたものなので、同じ扱いをしてはいけない。
-//! パースに失敗したときは既定値で起動し（起動は止めない）、通知バーに知らせ（`broken` を bootstrap に載せてフロントが出す）、書き戻しを拒否する（`AppState::patch_settings`）。
-//! 書き戻しの拒否を忘れると、ユーザーが直そうとしている最中に設定 UI がファイルの内容を丸ごと消してしまう。
-//!
-//! このファイルにあるのは I/O とポリシーだけである。
-//! キーの名前・型・既定値・許容範囲は [`schema`] にあり、設定項目を足すときに触るのはあちらで、ここは項目数に関わらず同じ規模のままでいる。
-//!
-//! キーの形は VS Code と同じフラットなドット区切りである（F-CONF-06）。
-//! 素の JSON で、`version` は持たない。
-//! 破棄できないファイルに版管理は成立しないため、互換性はキー単位で保つ。
-//! 欠けているキーは既定値を使い、未知のキーは保持して書き戻す（古いバージョンで開いて保存したときに新しいキーが消えないようにする。手書きの実験的なキーも消さない）。
+//! `settings.json` は利用者が書くファイルのため、読めないときも上書きしない。
+//! 版は持たず、互換性はキー単位で保つ。
 
 mod schema;
 
@@ -27,22 +14,15 @@ pub use schema::*;
 
 const FILE_NAME: &str = "settings.json";
 
-/// 読み込みの結果。「壊れている」という事実を値と一緒に運ぶ。
-///
-/// 呼び出し側が `broken` を無視すると、壊れたファイルを既定値で上書きしてしまう。
-/// 単に `Settings` を返す形にしないのはそのため。
+/// NOTE: `broken` がある間は書き戻してはいけない。
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsLoad {
     pub values: Settings,
-    /// `Some` の間は書き戻しを拒否する。
     pub broken: Option<SettingsProblem>,
 }
 
-/// 通知バーに出す内容。
-///
-/// パスを `String` にしているのは、`PathBuf` の Serialize が非 UTF-8 で失敗するためである。
-/// bootstrap のシリアライズが失敗すると初期ペイロードごと失われるため、表示用の文字列で保持する。
+/// NOTE: `PathBuf` の Serialize は非 UTF-8 で失敗し、初期ペイロードごと失われるため、文字列で持つ。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsProblem {
@@ -50,15 +30,10 @@ pub struct SettingsProblem {
     pub message: String,
 }
 
-/// 設定ファイルの置き場所。`state.json` と同じディレクトリに置く。
 pub fn settings_path(identifier: &str) -> Option<PathBuf> {
     Some(crate::store::config_dir(identifier)?.join(FILE_NAME))
 }
 
-/// 設定を読む。壊れていても既定値を返し、起動は止めない。
-///
-/// ファイルが無い状態は壊れているとみなさない。
-/// 初回起動がこれにあたり、ここで書き戻しを拒否すると設定 UI が永久に保存できなくなる。
 pub fn load(path: Option<&Path>) -> SettingsLoad {
     let Some(path) = path else {
         return SettingsLoad::default();
@@ -67,8 +42,6 @@ pub fn load(path: Option<&Path>) -> SettingsLoad {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return SettingsLoad::default(),
-        // 読めない理由が「無い」以外なら、書けもしない可能性が高い。
-        // 既定値で動かしつつ、上書きは避ける。
         Err(e) => return broken(path, e.to_string()),
     };
 
@@ -92,15 +65,10 @@ fn broken(path: &Path, message: String) -> SettingsLoad {
     }
 }
 
-/// 設定を書く。`store::save` と違い、失敗を無視しない。
-///
-/// 保存できたかどうかは設定 UI がユーザーに提示する必要がある。
-/// 書けなかったのに書けたように見えるほうが害が大きい。
 pub fn save(path: &Path, settings: &Settings) -> CoreResult<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    // 手で開いて読む前提のファイルなので整形して書く（F-CONF-06）。
     let json = serde_json::to_string_pretty(&settings.to_map())
         .map_err(|e| crate::error::CoreError::Io(e.to_string()))?;
     atomic::write(path, format!("{json}\n").as_bytes())
@@ -135,7 +103,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 壊れたファイルは読まないだけで、触らない。
     #[test]
     fn a_corrupt_file_falls_back_to_defaults_without_touching_the_file() {
         let d = temp_dir("corrupt");
@@ -162,8 +129,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 未知のキーは保持して書き戻す。
-    /// 古いバージョンで開いて保存したときに、新しいキーが消えないようにする。
     #[test]
     fn unknown_keys_survive_a_write() {
         let d = temp_dir("unknown");

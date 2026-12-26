@@ -1,15 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Markdown 書式コマンドの回帰テスト（F-EDIT-08）。
- *
- * 書式コマンドは純粋なテキスト操作で、DOM も IPC も要らない。
- * 境界条件はすべてここで検証する。
- * E2E で 1 パターンずつ確かめるより速く、網羅できる数も多い。
- * E2E（`e2e/specs/edit.e2e.ts`）はキーがエディターに届くことだけを検証する。
- *
- * 入力と期待値の書き方は `tests/editor-harness.ts`。
- * `|` が 1 つならカーソル、2 つなら選択範囲で、カーソルがどこへ行ったかも期待値に含める。
- */
 import { describe, expect, it } from 'vitest';
 
 import { run, runAt } from '../../../../tests/editor-harness';
@@ -44,13 +33,9 @@ describe('囲みのトグル', () => {
   });
 
   it('中身だけ選んでいても外す', () => {
-    // これを検出できないと「押すたびに記号が増える」ことになる。
     expect(run(toggleBold, 'a **|word|** b')).toBe('a |word| b');
   });
 
-  /**
-   * `*` は太字と斜体で記号を共有している。連続数で見分けないと、太字に斜体を掛けたときに太字の記号を取り除いてしまう。
-   */
   it('太字に斜体を掛けても、太字を壊さない', () => {
     expect(run(toggleItalic, '|**word**|')).toBe('*|**word**|*');
     expect(run(toggleItalic, '|***word***|')).toBe('|**word**|');
@@ -59,7 +44,6 @@ describe('囲みのトグル', () => {
   });
 
   it('複数カーソルすべてに適用する', () => {
-    // `a b` の `a` と `b` をそれぞれ選ぶ
     expect(
       runAt(toggleBold, 'a b', [
         [0, 1],
@@ -85,14 +69,6 @@ describe('行頭の記法', () => {
     expect(run(toggleBulletList, '- a|bc')).toBe('a|bc');
   });
 
-  /**
-   * 選択したぶんだけ 1 から振る。
-   * 続きの行までは触らない（N-CMP-03 / `format.ts`）。
-   *
-   * 選択の先頭は動かず、入れた `1. ` を含む形になる。
-   * 行頭ちょうどに文字を挿入しても、Monaco は選択の先頭を移動しない（ADR-0009）。
-   * 選択は 3 行に触れたままなので、もう一度押せば外れる。
-   */
   it('番号付きリストは選択したぶんだけ 1 から振る', () => {
     expect(run(toggleOrderedList, '|a\nb\nc|')).toBe('|1. a\n2. b\n3. c|');
   });
@@ -111,10 +87,6 @@ describe('行頭の記法', () => {
     expect(run(toggleBlockquote, '> a|')).toBe('a|');
   });
 
-  /**
-   * 混在した選択では「付ける」側にする。
-   * 行ごとにトグルすると、押した結果が選択の中身に依存して読めなくなる（Principle 3）。
-   */
   it('1 行でも引用でなければ、全部に付ける', () => {
     expect(run(toggleBlockquote, '|> a\nb|')).toBe('|> a\n> b|');
   });
@@ -138,7 +110,6 @@ describe('タスクリストのチェック', () => {
     expect(run(toggleTaskCheck, '- [X] a|')).toBe('- [ ] a|');
   });
 
-  /** `- ` を勝手に `- [ ] ` へ変えない。求められているのはチェックの切替だけ。 */
   it('タスクリストでない行では何もしない', () => {
     expect(run(toggleTaskCheck, '- a|')).toBeNull();
     expect(run(toggleTaskCheck, 'a|')).toBeNull();

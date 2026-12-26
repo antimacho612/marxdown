@@ -1,7 +1,3 @@
-<!--
-@component 設定項目の「既定に戻す」ボタン。
- -->
-
 <script lang="ts">
   import { tSettings } from '@/i18n/settings';
 
@@ -31,7 +27,6 @@
 </button>
 
 <style>
-  /* 正方形にして、コントロール列の左端を揃える基準にする（`Field.svelte` の `__reset-slot` と同じ幅）。 */
   .mx-settings__reset {
     flex: none;
     inline-size: var(--mx-control-height);
@@ -55,13 +50,11 @@
       background: var(--mx-color-bg-inset);
     }
 
-    /* 親（`SettingsDialog`）のスコープはここまで届かないので、自分で持つ。 */
     &:focus-visible {
       outline: 2px solid var(--mx-color-accent);
       outline-offset: 1px;
     }
 
-    /* `settings.json` が壊れている間は、外側の `fieldset` ごと止まる。 */
     &:disabled {
       opacity: 0.5;
     }

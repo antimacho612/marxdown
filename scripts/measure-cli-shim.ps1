@@ -12,13 +12,10 @@
   Git Bash の経路は `C:\Program Files\Git\bin\bash.exe` があるときだけ測る。
 
 .EXAMPLE
-  # ビルド成果物のシム（target/release/bin）で測る
   pwsh scripts/measure-cli-shim.ps1
 
 .EXAMPLE
-  # インストール済みのものを測る
   pwsh scripts/measure-cli-shim.ps1 -Release "$env:LOCALAPPDATA\Marxdown" -Runs 10
-#>
 param(
   [string]$Release = (Join-Path $PSScriptRoot '..\src-tauri\target\release'),
   [int]$Runs = 8
@@ -61,7 +58,7 @@ foreach ($name in $routes.Keys) {
     $psi.CreateNoWindow = $true
     $psi.WorkingDirectory = $work
 
-    # Start-Process -Wait は子孫のプロセスまで待つため使わない。シムが切り離したアプリの終了まで待ってしまう。
+    # NOTE: `Start-Process -Wait` は子孫のプロセスまで待つため使わない。
     $t0 = [DateTime]::Now
     $launcher = [Diagnostics.Process]::Start($psi)
     $app = $null

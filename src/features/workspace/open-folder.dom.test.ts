@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * フォルダを開く（F-NAV-03）。
- *
- * 検証するのは「基点が決まるのはここを通ったときだけである」ことと、取り消したときに何も変わらないことである。
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { viewStore } from '@/features/view';
@@ -44,7 +39,6 @@ describe('フォルダを開く', () => {
     expect(treeStore.entries['C:/work']).toHaveLength(1);
   });
 
-  // 開いた結果が見えないと、操作を受け付けたかどうかが分からない。
   it('レフトペインを開く', async () => {
     await openFolderViaDialog();
 

@@ -1,8 +1,3 @@
-<!--
-  タブストリップ（F-NAV-01, 02）。
-
-  実アプリで枚数を揃えるにはファイルを開いて回るしかないので、ここでは `loaders` でストアへ直接入れる。
--->
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
@@ -25,7 +20,6 @@
     };
   }
 
-  /** ストアはモジュールの singleton なので、story ごとに入れ直す（`Welcome.stories.svelte` と同じ形）。 */
   function withTabs(tabs: Tab[], activeId: number) {
     return () => {
       tabsStore.tabs = tabs;
@@ -36,11 +30,7 @@
   const DIR = 'C:\\Users\\me\\repos\\marxdown';
 </script>
 
-<!--
-  1 枚。枚数で表示は変わらない。
-  閉じる `✕` も選択中の印もそのまま出る。
-  名前が数字で始まると Storybook の索引が作れない（識別子にならない）ため、`exportName` を明示する。
--->
+<!-- NOTE: 名前が数字で始まると Storybook の索引が作れない。 -->
 <Story name="1 枚" exportName="OneTab" loaders={[withTabs([tab(1, `${DIR}\\README.md`)], 1)]} />
 
 <Story
@@ -49,13 +39,11 @@
   loaders={[withTabs([tab(1, `${DIR}\\README.md`), tab(2, `${DIR}\\docs\\design.md`)], 1)]}
 />
 
-<!-- 未保存の印（`●`）は表示中のタブとそれ以外で判定元が違う（`isTabDirty`）。 -->
 <Story
   name="未保存あり"
   loaders={[withTabs([tab(1, `${DIR}\\README.md`), tab(2, `${DIR}\\notes.md`, true), tab(3, null)], 1)]}
 />
 
-<!-- 枚数が増えたら横へスクロールする。幅は等分しない。 -->
 <Story
   name="多い"
   loaders={[

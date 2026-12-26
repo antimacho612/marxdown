@@ -1,23 +1,8 @@
-/**
- * デザイントークン。
- * JS ベースの CSS-in-JS を使わないのは、ランタイムコストと配色による上書きのしやすさの両方の理由。
- */
-
 :root {
   color-scheme: light dark;
 
-  /* 日本語と英数字の混植を前提としたスタック。英数字を先に置き、日本語は後段のフォントで描く。 */
   --mx-font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Yu Gothic UI', 'Meiryo', sans-serif;
 
-  /*
-   * 本文のフォント。
-   *
-   * スタックを 1 段分けてある。preview.fontFamily で指定されたフォントは --mx-font-content の先頭に足され、後ろにこのスタックがそのまま残る。
-   * そのフォントが入っていない環境でも、混植スタックが残る。
-   *
-   * 分けているのは JS 側に既定スタックの文字列を持たせないためでもある。
-   * 書き写すと二重管理になり、必ずずれる（Storybook が tokens.css をそのまま読んでいるのと同じ理由）。
-   */
   --mx-font-content-stack:
     'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Yu Gothic', 'Yu Mincho', 'Meiryo', sans-serif;
   --mx-font-content: var(--mx-font-content-stack);
@@ -25,12 +10,6 @@
   --mx-font-code-stack: 'Cascadia Code', 'Consolas', 'BIZ UDGothic', 'Meiryo', monospace;
   --mx-font-code: var(--mx-font-code-stack);
 
-  /*
-   * クロームの型スケール。
-   *
-   * 13px が基準で、補足（件数・パス・説明文）が 11px、装飾に近い印（ダーティ印・ツリーの三角）が 10px。
-   * 値を直接書くと、実際に使っている 4 段目まで配色から変更できなくなる。
-   */
   --mx-font-size-ui: 13px;
   --mx-font-size-ui-sm: 11px;
   --mx-font-size-ui-xs: 10px;
@@ -43,30 +22,10 @@
   --mx-line-height: 1.75;
   --mx-line-height-tight: 1.35;
 
-  /*
-   * 本文幅を制限する。
-   *
-   * 既定は 72ch。1 行あたり欧文 78 字・全角 39 字にあたる（Segoe UI Variable Text 16px で 1ch = 8.63px）。
-   * 長文の推奨測度は 60〜75 字で、100ch では欧文 108 字に達し、次の行頭を追いにくくなる。
-   * 値は `preview.maxWidth` で変えられる（`features/settings/appearance.ts`）。
-   */
   --mx-content-width: 72ch;
 
-  /*
-   * 表示倍率。
-   *
-   * 本文だけに掛かり、クロームには掛からない。
-   * .mx-preview の font-size に掛けてあり、配下は em / ch で組んであるので、この 1 変数を動かすと本文幅・余白・コードブロックまで一緒に拡縮する。
-   */
   --mx-zoom: 1;
 
-  /*
-   * 余白。
-   *
-   * 数字は 4px 単位の刻み（`--mx-space-6` = 24px）。
-   * 本文の段落間（24px）と節の入れ替わり（48px）に 2 倍の差が要るため、8 の上に 10 と 12 を持つ。
-   * `calc(var(--mx-space-8) * 1.25)` のような倍率で作った値は刻みの外にあり、次に足すときの基準にならない。
-   */
   --mx-space-1: 4px;
   --mx-space-2: 8px;
   --mx-space-3: 12px;
@@ -80,79 +39,38 @@
   --mx-radius: 6px;
   --mx-radius-sm: 4px;
 
-  /*
-   * フォーム部品の高さと、設定ダイアログのコントロール列の幅。
-   *
-   * トークン層に置いてあるのは、`Field.svelte` と `RadioGroup.svelte` が同じ値を必要とするためである。
-   * どちらも scoped `<style>` を持つコンポーネントであり、CSS を直接共有できない。
-   */
   --mx-control-height: 28px;
   --mx-control-column: 15rem;
 
-  /*
-   * 一覧の「現在の項目」の印。
-   */
   --mx-current-marker: inset 2px 0 0 var(--mx-color-accent);
   --mx-current-marker-block: inset 0 -2px 0 0 var(--mx-color-accent);
 
-  /* 色（ライト） */
   --mx-color-bg: #ffffff;
   --mx-color-bg-subtle: #f6f7f9;
   --mx-color-bg-inset: #eef0f3;
-  /* ホバー面。UI 要素の反応にだけ使い、本文には持ち込まない */
   --mx-color-bg-hover: #e3e6ea;
-  /*
-   * 文字色は 3 段。
-   *
-   * どの段も、載る面（bg / bg-subtle / bg-inset）に対して 4.5:1 以上になるよう選んである（アクセシビリティの仕様）。
-   * 検証は `tokens.contrast.test.ts` が機械的に行う。目視で決めると必ずずれる。
-   *
-   * bg-hover の上だけは subtle が 4.5 に届かない。
-   * そこは色を暗くするのではなく、ホバー時に 1 段上げる（各コンポーネントの `:hover { color: ... }`）。
-   * 3 段の間隔を縮めずに済み、ホバーで読みやすくなる方向とも一致する。
-   */
   --mx-color-fg: #1c2024;
   --mx-color-fg-muted: #53575f;
   --mx-color-fg-subtle: #6a6d76;
   --mx-color-border: #d9dbe0;
   --mx-color-border-subtle: #e8eaee;
   --mx-color-accent: #3b5bdb;
-  /* アクセント面の押し込み。`opacity` で薄くすると下地が透け、上に置いた文字のコントラストが下がる。 */
   --mx-color-accent-hover: #3550c4;
   --mx-color-accent-active: #2f47ad;
   --mx-color-accent-fg: #ffffff;
   --mx-color-danger: #bc2020;
   --mx-color-warning: #8a5a00;
-  /*
-   * エディターの選択中は現在行のハイライトが消える（Monaco の仕様）ため、選択の可視性はこの色だけで担う必要がある。
-   * 18% 程度では背景に埋もれて見づらい。
-   */
+  /* NOTE: Monaco は選択中に現在行のハイライトを消すため、この色だけで選択を示す。 */
   --mx-color-selection: rgb(59 91 219 / 32%);
 
-  /*
-   * ウィンドウ操作ボタンの「閉じる」。
-   *
-   * ここだけテーマに追従しない。
-   * Windows の閉じるボタンはライトでもダークでもこの赤で、押し間違えてはいけない場所の色として学習されている。
-   * トークン層に置いてあるのは、配色から変更できるようにするため。
-   */
+  /* Windows の閉じるボタンの色に合わせるため、配色に追従させない。 */
   --mx-color-caption-close: #c42b1c;
   --mx-color-caption-close-active: #b21b0c;
   --mx-color-caption-close-fg: #ffffff;
 
-  /* プレビュー内検索の一致。現在位置だけを背景色で区別する */
   --mx-color-search-match: rgb(255 196 0 / 45%);
   --mx-color-search-current: var(--mx-color-accent);
 
-  /*
-   * シンタックスハイライト。
-   *
-   * highlight.js のテーマ CSS は読み込まず、ここで色を決める。
-   * 色をトークン層に集めておくことで、ライト / ダークの切り替えもユーザーの配色も、他の色と同じ 1 つの仕組みで適用される。
-   *
-   * 彩度は本文より控えめにしてある。
-   * コードブロックが本文より目立つと、読む順番が壊れる。
-   */
   --mx-color-code-comment: #6b7280;
   --mx-color-code-keyword: #7c3aed;
   --mx-color-code-string: #0f766e;
@@ -163,27 +81,14 @@
 
   --mx-shadow-1: 0 1px 2px rgb(0 0 0 / 6%), 0 1px 6px rgb(0 0 0 / 4%);
 
-  /* レイアウト */
   --mx-titlebar-height: 34px;
   --mx-statusbar-height: 24px;
-  /* Split の分割線。ドラッグできる幅はこれより広い（shell.css） */
   --mx-split-divider: 1px;
 
-  /*
-   * ウィンドウ操作ボタン 1 つぶんの幅。
-   *
-   * Windows 11 の実寸（46px）に合わせる。
-   * ここを狭めると押しやすさが OS の標準と変わるので、見た目の都合で縮めない。
-   */
+  /* Windows 11 のタイトルバーのボタンの実寸。 */
   --mx-caption-button-width: 46px;
 }
 
-/*
- * テーマを明示的に選んだときは color-scheme も一緒に固定する。
- *
- * :root の color-scheme: light dark は OS の設定に従う宣言であり、これだけだと「OS はライト / アプリはダーク」のときにスクロールバーとフォームコントロールだけが白いまま残る。
- * 自分たちで色を決めていない部品がテーマから外れるので、属性と対で指定する。
- */
 :root[data-theme='light'] {
   color-scheme: light;
 }
@@ -200,7 +105,6 @@
   --mx-color-border: #2c2f33;
   --mx-color-border-subtle: #212426;
   --mx-color-accent: #8da2fb;
-  /* 暗い面ではアクセントが明るい側にあるため、押し込むほど明るくする。 */
   --mx-color-accent-hover: #a3b4fc;
   --mx-color-accent-active: #b8c5fd;
   --mx-color-accent-fg: #10131a;
@@ -222,7 +126,6 @@
   --mx-shadow-1: 0 1px 2px rgb(0 0 0 / 40%), 0 1px 8px rgb(0 0 0 / 30%);
 }
 
-/* OS 追従。data-theme が明示されていないときだけ適用する。 */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --mx-color-bg: #111315;
@@ -235,7 +138,6 @@
     --mx-color-border: #2c2f33;
     --mx-color-border-subtle: #212426;
     --mx-color-accent: #8da2fb;
-    /* 暗い面ではアクセントが明るい側にあるため、押し込むほど明るくする。 */
     --mx-color-accent-hover: #a3b4fc;
     --mx-color-accent-active: #b8c5fd;
     --mx-color-accent-fg: #10131a;

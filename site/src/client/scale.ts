@@ -1,10 +1,3 @@
-/**
- * 見本のウィンドウを、置き場所の幅に合わせる。
- *
- * 論理上の幅（`--mw-width`）より狭い場所では、`data-scale-min` までは幅を詰めて中身を折り返させ、それより狭ければ `zoom` で縮める。
- * 縮めるだけにすると、スマートフォンの幅では文字が読めない大きさになる。
- */
-
 interface Target {
   element: HTMLElement;
   width: number;

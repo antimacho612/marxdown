@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Split の再描画で変わったブロックだけを差し替えること（#159）。
- *
- * 作り直すと、段階的描画の途中でスクロール位置が切り詰められ、処理済みの要素の高さも変わってプレビューが動く。
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frontMatterCodeHtml } from '@/markdown/plugins/front-matter';
@@ -19,7 +14,6 @@ beforeEach(() => {
   document.body.append(el);
 });
 
-/** `blocks` をすべて描画し終えた状態にする。 */
 function painted(blocks: string[], frontMatter: string | null = null): void {
   paint(el, [blocks.join('')], frontMatter, blocks);
 }
@@ -32,7 +26,6 @@ describe('patch', () => {
   it('変わっていないブロックの要素はそのまま残す', () => {
     painted(['<p data-line="0">a</p>\n', '<p data-line="2">b</p>\n', '<p data-line="4">c</p>\n']);
     const [a, b, c] = tops();
-    // 処理済みの印（`enhance`）も残ることの確認に使う。
     b?.setAttribute('data-mx-enhanced', '');
 
     const result = patch(
@@ -110,7 +103,6 @@ describe('patch', () => {
   it('Front Matter が変わっていなければ要素を残す', () => {
     painted(['<p data-line="3">a</p>\n'], frontMatterCodeHtml('title: x'));
     const before = el.querySelector('.mx-front-matter');
-    // ハイライトで中身が書き換わった状態でも、元の HTML で比べる。
     before?.querySelector('code')?.replaceChildren('highlighted');
 
     patch(el, ['<p data-line="3">b</p>\n'], frontMatterCodeHtml('title: x'));
@@ -150,14 +142,12 @@ describe('patch', () => {
       ]);
 
       expect(patch(el, ['<p data-line="0">a</p>\n', '<p data-line="2">B</p>\n'], null)).toBe('repainted');
-      // 残りを待たずにすべて入っている。
       expect(tops().map((e) => e.textContent)).toEqual(['a', 'B']);
     });
 
     it('差し替える部分が閉じていない生の HTML で終わり、後ろに残す要素がある', () => {
       painted(['<p data-line="0">a</p>\n', '<p data-line="2">b</p>\n', '<p data-line="4">c</p>\n']);
 
-      // 閉じていない `<div>` は、全体をパースすると後続のブロックを取り込む。部分だけを入れると構造が変わる。
       const result = patch(
         el,
         ['<p data-line="0">A</p>\n<div>\n', '<p data-line="2">b</p>\n', '<p data-line="4">c</p>\n'],
@@ -177,7 +167,6 @@ describe('patch', () => {
   });
 
   describe('生の HTML が複数のブロックを包む (#148 / #159)', () => {
-    /** `<div align="center">` から `</div>` までが 1 つの要素になり、DOM のトップレベルの数と `blocks` の数が一致しない。 */
     const WRAPPED = [
       '<div align="center">\n',
       '<h2 data-line="2">title</h2>\n',
@@ -213,7 +202,6 @@ describe('patch', () => {
     });
 
     it('包んでいる要素より前で行が増えると、中の data-line まで書き換える', () => {
-      // 先頭以外の生の HTML は直前のブロックに連結される（`markdown/pipeline.ts` の `renderChunks`）。
       painted([
         '<p data-line="0">x</p>\n',
         '<p data-line="2">y</p>\n<div align="center">\n',

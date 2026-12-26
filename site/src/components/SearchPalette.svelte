@@ -1,7 +1,3 @@
-<!--
-  ガイドの横断検索。見た目はアプリのコマンドパレットに合わせてある。
-  索引（`search/<言語>.json`）は開いたときに初めて読み込む（`client/palette.ts`）。
--->
 <script lang="ts">
   import type { PageContext } from '../context';
   import Icon from './Icon.svelte';

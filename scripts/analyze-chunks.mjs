@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/**
- * `dist/stats.html`（rollup-plugin-visualizer の出力）からチャンクごとの内訳を取り出して表にする。
- *
- * バンドル予算の超過時に「何が重いのか」を確認するためのもの。
- * 判断材料であって、CI の判定は size-limit が行う。
- *
- * 使い方:
- *   pnpm analyze && node scripts/analyze-chunks.mjs
- */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,14 +20,12 @@ if (!match?.[1]) {
 const data = JSON.parse(match[1]);
 const { tree, nodeParts, nodeMetas } = data;
 
-/** id -> gzip/rendered サイズ */
 function sizeOf(uid) {
   const part = nodeParts[uid];
   if (!part) return { rendered: 0, gzip: 0 };
   return { rendered: part.renderedLength ?? 0, gzip: part.gzipLength ?? 0 };
 }
 
-/** バンドル（チャンク）ごとに、モジュールを起源で束ねる */
 const perChunk = new Map();
 
 for (const [uid, part] of Object.entries(nodeParts)) {
@@ -53,7 +42,6 @@ for (const [uid, part] of Object.entries(nodeParts)) {
   }
 }
 
-/** node_modules はパッケージ名で、自前コードはトップレベルのディレクトリで束ねる。 */
 function groupOf(id) {
   const nm = id.lastIndexOf('node_modules/');
   if (nm >= 0) {

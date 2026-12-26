@@ -1,14 +1,3 @@
-<!--
-@component
-見本の入口（ADR-0011）。
-
-`SettingsDialog` が動的 import するのはこのファイルだけで、ここから先が `sample` チャンクになる。
-見本を描くのは「プレビュー」「エディター」のカテゴリだけであり、既定のカテゴリ（外観）には無い。
-設定を開いただけでは読み込まれない。
-
-設定値から props を組み立てる処理をここに置いているのは、呼び出し側に並べさせるとその分が `settings` チャンクに残るためである。
--->
-
 <script lang="ts">
   import type { Settings } from '@/platform';
 

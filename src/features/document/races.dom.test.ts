@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /**
  * 保存・読み込みの完了を待つ間に操作したときの回帰テスト（N-REL-01）。
- *
  * 待ち時間は `readDocument` / `writeDocument` を止めて作る。
  * 本文とダーティ状態はエディターのモデルに依存するため、Monaco は実物をマウントする。
  */
@@ -110,7 +109,6 @@ Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
 const editor = mountEditor(document.querySelector<HTMLElement>('#mx-editor') ?? document.body);
 
-/** 本文を全部置き換える編集。 */
 function type(text: string): void {
   const model = editor.getModel();
   if (model === null) throw new Error('モデルが無い');

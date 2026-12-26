@@ -1,22 +1,11 @@
-<!--
-  ハンバーガーメニューのボタン。
-  メニューバーは置かず、タイトルバー左端にこれ 1 つだけ置く。キーを知らない利用者の入口である。
-  中身（項目・見た目）は押されるまでロードしない（動的 import）。
--->
 <script lang="ts">
   import type { AppMenu } from '@/features/menu';
   import { t } from '@/i18n';
 
-  /**
-   * ロード済みのメニュー本体。`null` の間はチャンクを取得していない。
-   *
-   * `$state` はオブジェクトを Proxy で包むが、コンポーネントは関数であるためそのまま保持される。
-   */
   let menu = $state<AppMenu | null>(null);
   let open = $state(false);
   let button: HTMLButtonElement;
 
-  /** 開いた直後にフォーカスを置く位置。矢印キーで開いたときだけ末尾になる。 */
   let focusLast = $state(false);
 
   async function show(last = false): Promise<void> {
@@ -28,12 +17,6 @@
     open = true;
   }
 
-  /**
-   * 閉じる。既定ではボタンへフォーカスを戻す。
-   *
-   * 戻さないと、`Esc` で閉じた時点でフォーカスが `<body>` へ移り、キーボード操作での現在位置が分からなくなる。
-   * 項目を実行して閉じた場合（`refocus = false`）は実行先へ操作が移るため、戻さない。
-   */
   function hide(refocus = true): void {
     open = false;
     if (refocus) button.focus();
@@ -44,10 +27,6 @@
     else void show();
   }
 
-  /**
-   * 閉じているときの `↓` / `↑` で開く（WAI-ARIA のメニューボタン）。
-   * `↑` で開いた場合は末尾の項目にフォーカスする。マウスを使わずに末尾へ到達できるようにするためである。
-   */
   function onKeydown(event: KeyboardEvent): void {
     if (open) return;
     if (event.key === 'ArrowDown') {
@@ -60,12 +39,7 @@
   }
 </script>
 
-<!--
-  `data-tauri-drag-region="false"` を包む要素に置いてある。
-
-  タイトルバー全体がドラッグ領域であるため、これが無いとメニューの見出しや区切り線をドラッグしたときにウィンドウが移動する（ボタンは Tauri 側が自動で除外するが、それ以外の要素は除外されない）。
-  開いたパネルもこの要素の内側に入るため、除外はこの 1 か所で足りる。
--->
+<!-- NOTE: ボタン以外は自動で除外されないため、これが無いとメニューをドラッグしたときにウィンドウが移動する。 -->
 <div class="mx-menubutton" data-tauri-drag-region="false">
   <button
     type="button"

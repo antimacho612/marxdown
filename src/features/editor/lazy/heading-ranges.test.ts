@@ -1,16 +1,9 @@
-/**
- * 見出しの折りたたみ範囲。
- *
- * 見出しは実際のパイプラインから取る。
- * コードブロック内の `#` やフロントマターの扱いがアウトラインと食い違わないことが、自前で行を走査しない理由だからである（`folding.ts`）。
- */
 import { describe, expect, it } from 'vitest';
 
 import { render } from '@/markdown/pipeline';
 
 import { headingRanges } from './heading-ranges';
 
-/** 本文を行に分け、実際のパイプラインの見出しから範囲を作る。範囲は 1 始まりの行番号で返る。 */
 function rangesOf(lines: readonly string[]): [number, number][] {
   const { outline } = render(lines.join('\n'));
   const isBlank = (line: number): boolean => (lines[line - 1] ?? '').trim() === '';

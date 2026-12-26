@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
-/**
- * Split の再描画でプレビューを動かさないこと（F-MODE-03 / #148 / #159）。
- *
- * 作り直す方式では、段階的描画の途中で scrollHeight が足りず、スクロール位置が切り詰められていた。
- * 長い文書ほど差が大きく、打鍵のたびにプレビューが先頭付近へ戻っていた。
- *
- * jsdom はレイアウトを持たないため、切り詰めは自前で再現する（`installScrollClamp`）。
- */
+/** NOTE: jsdom はレイアウトを持たないため、スクロール位置の切り詰めを再現する。 */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { viewStore } from '@/features/view';
@@ -17,22 +10,17 @@ import type { DocumentMeta } from '@/platform';
 import { documentStore } from './store.svelte';
 
 const BLOCKS = 5;
-/** 1 段落ぶんの高さ。実際の値に意味は無く、切り詰めが起きる関係だけを作る。 */
 const BLOCK_HEIGHT = 200;
 const VIEWPORT_HEIGHT = 100;
 
-/** 次のパースで返す段落の本文。 */
 let texts: string[] = [];
-/** 次のパースで返す見出し。 */
 let headings: OutlineItem[] = [];
-/** パースした回数。 */
 let parses = 0;
 
 function parsed(): ParseResult {
   const blocks = texts.map((text, index) => `<p data-line="${index * 2}">${text}</p>\n`);
   return {
     id: 1,
-    // 段階的描画が起きるように、1 段落ずつのチャンクにする。
     chunks: blocks,
     blocks,
     outline: headings,
@@ -67,13 +55,8 @@ const META: DocumentMeta = {
   readonly: false,
 };
 
-/** これまでに `scrollTop` が取った値。一度でも切り詰められたかを見る。 */
 let history: number[] = [];
 
-/**
- * `scrollTop` の代入を、いま DOM に入っている段落の数で切り詰める。
- * ブラウザが scrollHeight に対して行っていることを再現する。
- */
 function installScrollClamp(container: HTMLElement): void {
   let value = 0;
   Object.defineProperty(container, 'scrollTop', {
@@ -87,7 +70,6 @@ function installScrollClamp(container: HTMLElement): void {
   });
 }
 
-/** 残りのチャンクを投入する idle を回す（jsdom では `lib/idle.ts` の `setTimeout` による代替が動く）。 */
 async function flushIdle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -110,7 +92,6 @@ beforeEach(async () => {
   documentStore.meta = { ...META };
   viewStore.mode = 'split';
 
-  // ファイルを開いた直後の状態。`open.ts` と同じく段階的描画で全段落が入っている。
   texts = Array.from({ length: BLOCKS }, (_, index) => `段落 ${index}`);
   const initial = parsed();
   await paint(container, initial.chunks, initial.frontMatterHtml, initial.blocks).done;
@@ -154,12 +135,6 @@ describe('再描画とスクロール位置 (#148 / #159)', () => {
   });
 });
 
-/**
- * 折りたたみが使う見出し（`features/editor/lazy/folding.ts`）。
- *
- * Edit でアウトラインを閉じているとパースしないため、見出しは打鍵のたびに古くなる。
- * 折りたたみの範囲が本文とずれないよう、古いときだけ取り直す。
- */
 describe('latestOutline', () => {
   const HEADING: OutlineItem = { level: 1, text: 'A', line: 0, slug: 'a' };
 

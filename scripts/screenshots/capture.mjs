@@ -1,16 +1,7 @@
 #!/usr/bin/env node
 /**
- * README・紹介サイト・SNS 用のスクリーンショットを撮る。
- *
- * アプリのフロントエンドをブラウザ用の Platform 実装（`src/platform/web.ts`）で動かし、Chromium で撮影する。
- * 画面はアプリと同じコードで描画されるが、ウィンドウの枠とフォントは Windows の実機と異なる。
- *
- * ```bash
- * pnpm exec vite build && pnpm exec vite preview --port 4300 --strictPort
- * node scripts/screenshots/capture.mjs
- * ```
- *
- * NOTE: playwright-core は依存に入れていない。別の場所に入れ、その `index.mjs` のパスを `PLAYWRIGHT_CORE` で渡す。
+ * NOTE: playwright-core は依存に入れていない。
+ * 別の場所に入れ、その `index.mjs` のパスを `PLAYWRIGHT_CORE` で渡す。
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,18 +16,6 @@ const CHROMIUM = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium-1194/ch
 const DOC_PATH = 'C:/work/sync/docs/architecture.md';
 
 const sample = (lang) => readFileSync(join(HERE, 'samples', `architecture.${lang}.md`), 'utf8');
-
-/**
- * @typedef {object} Shot
- * @property {string} name
- * @property {'en' | 'ja'} lang
- * @property {Record<string, unknown>} [settings]
- * @property {string} [query]
- * @property {string} [scrollTo] 見出しの id。プレビューをその見出しまで送る。
- * @property {number} [width]
- * @property {number} [height]
- * @property {(page: import('playwright-core').Page) => Promise<void>} [before]
- */
 
 /** @type {Shot[]} */
 const SHOTS = [];

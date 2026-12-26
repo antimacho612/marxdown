@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
-/**
- * カーソル位置の間引き（ADR-0005）。
- *
- * `installCursorReport` が使うのは `getPosition()` と `onDidChangeCursorPosition` の 2 つだけであり、本物のエディターを必要としないため Monaco はマウントしない。
- * 偽のエディターなら「1 フレームに何度も動かす」状況を正確に作れるため、間引きをそのまま検証できる。
- *
- * rAF も自前で持つ。
- * jsdom の rAF は実時間で実行されるため、「まだ描画していない」状態を確認できない。
- */
+/** NOTE: jsdom の rAF は実時間で実行されるため、描画前の状態を確認できるよう差し替える。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { documentStore } from '@/features/document';
@@ -17,7 +9,6 @@ import type { monaco } from './monaco';
 
 type Listener = (e: { position: monaco.IPosition }) => void;
 
-/** 位置を動かせるだけの偽エディター。 */
 function fakeEditor(initial: monaco.IPosition | null) {
   let listener: Listener | null = null;
   return {
@@ -34,7 +25,6 @@ function fakeEditor(initial: monaco.IPosition | null) {
   };
 }
 
-/** 予約された rAF のコールバック。`flush()` を呼ぶまで実行されない。 */
 let frames: (() => void)[] = [];
 let cancelled = 0;
 
@@ -68,7 +58,6 @@ describe('カーソル位置の報告', () => {
     const { editor } = fakeEditor({ lineNumber: 3, column: 5 });
     installCursorReport(editor);
 
-    // フレームを進めていなくても、既に反映されている。
     expect(documentStore.cursor).toEqual({ line: 3, column: 5 });
     expect(frames).toHaveLength(0);
   });
@@ -81,10 +70,7 @@ describe('カーソル位置の報告', () => {
     move(11, 1);
     move(12, 4);
 
-    // まだ描画していないため、マウントした時点の位置のまま。
     expect(documentStore.cursor).toEqual({ line: 1, column: 1 });
-    // 予約は 1 つだけ。
-    // 打鍵の数だけ rAF を予約しない。
     expect(frames).toHaveLength(1);
 
     flush();
@@ -99,7 +85,6 @@ describe('カーソル位置の報告', () => {
     move(7, 2);
     flush();
 
-    // 参照ごと同じ。変化していない値でリアクティビティを発生させない。
     expect(documentStore.cursor).toBe(first);
   });
 
@@ -114,7 +99,6 @@ describe('カーソル位置の報告', () => {
 
     expect(documentStore.cursor).toBeNull();
     expect(cancelled).toBe(1);
-    // 取り消したフレームが後から実行されて、古い位置が再表示されることはない。
     flush();
     expect(documentStore.cursor).toBeNull();
   });

@@ -17,9 +17,6 @@ describe('formatFontFamily', () => {
     expect(formatFontFamily(' , , ')).toBeNull();
   });
 
-  /**
-   * `settings.json` は手で書ける。検証されていない文字列が `font-family` の宣言に入る経路なので、引用符で囲えない文字を含む名前は除外する。
-   */
   it('宣言を抜け出せる文字を含む名前は捨てる', () => {
     expect(formatFontFamily('Meiryo"; color: red; x: "')).toBeNull();
     expect(formatFontFamily('a}b')).toBeNull();

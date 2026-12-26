@@ -15,7 +15,6 @@ function texts(items: readonly OutlineItem[]): string[] {
   return items.map((item) => item.text);
 }
 
-/** 照合する文字列の取り出し方（`fuzzyFilter` の第 3 引数）。 */
 const textOf = (item: { text: string }): string[] => [item.text];
 
 describe('見出しのあいまい検索 (Ctrl+Shift+O)', () => {
@@ -78,12 +77,6 @@ describe('複数のキーでの照合', () => {
     keywords: string;
   }
 
-  /**
-   * ラベルと英語キーワードの組（コマンドパレットが渡す形）。
-   *
-   * 順位の検証だけは、ラベルにも英語を含む組を使う。
-   * 実際のラベルは日本語しか無いため（`i18n/ja/core.ts`）、同じクエリが両方のキーに一致する場面を実在のコマンドでは作れない。
-   */
   const COMMANDS: Entry[] = [
     { label: 'ファイルを開く', keywords: 'open file document' },
     { label: '名前を付けて保存', keywords: 'save as file write' },
@@ -106,7 +99,6 @@ describe('複数のキーでの照合', () => {
       { label: 'Mermaid を再描画', keywords: 'mermaid diagram render' },
     ];
 
-    // `mer` はラベル（2 件目）と別名（1 件目の markdown）の両方に一致する。
     expect(fuzzyFilter(mixed, 'mer', keysOf).map((entry) => entry.label)).toEqual([
       'Mermaid を再描画',
       'テーブルを整形',

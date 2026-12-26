@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
-/**
- * Mermaid の描画まわり（F-VIEW-12）。
- *
- * Mermaid 本体はモックに差し替える。jsdom には `getBBox` が無く、実際の Mermaid は図を描画できない。
- * 検証するのは次の 4 つ（遅延ロード / 監視と解放 / キャッシュ / 失敗時のフォールバック）であり、どれも Mermaid が何を返すかには依存しない。
- */
+/** NOTE: jsdom には `getBBox` が無く、実際の Mermaid は図を描画できない。 */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const renderDiagram = vi.fn();
@@ -17,7 +12,6 @@ vi.mock('mermaid', () => ({
   },
 }));
 
-/** 観測した要素を覚えるだけの `IntersectionObserver`。jsdom は実装を持たない。 */
 class FakeObserver {
   static instances: FakeObserver[] = [];
   observed = new Set<Element>();
@@ -40,7 +34,6 @@ class FakeObserver {
     this.disconnected = true;
   }
 
-  /** ビューポートに入ったことにする。 */
   enter(element: Element): void {
     this.callback([{ isIntersecting: true, target: element } as IntersectionObserverEntry], this as never);
   }
@@ -63,7 +56,6 @@ function diagrams(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('.mx-mermaid')];
 }
 
-/** 監視と描画を進めて、非同期の描画が終わるまで待つ。 */
 async function enterAll(root: HTMLElement): Promise<void> {
   const observer = FakeObserver.instances.at(-1);
   for (const element of diagrams(root)) observer?.enter(element);
@@ -132,7 +124,6 @@ describe('遅延ロードと監視', () => {
     disposeMermaid();
     expect(FakeObserver.instances.at(-1)?.disconnected).toBe(true);
 
-    // キャッシュが残っていれば 2 回目の描画で Mermaid は呼ばれない。
     const again = container('graph TD;');
     observeMermaid(again);
     await enterAll(again);
@@ -179,7 +170,6 @@ describe('描けなかったとき', () => {
     const { observeMermaid, disposeMermaid } = await import('./mermaid');
     disposeMermaid();
 
-    // 失敗時、Mermaid は測定用の要素に「Syntax error」の図を描いたまま残す。
     renderDiagram.mockImplementation((id: string) => {
       const scratch = document.createElement('div');
       scratch.id = id;

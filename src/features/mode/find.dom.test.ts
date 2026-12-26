@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * `Ctrl+F` / `Ctrl+H` の振り分け（F-VIEW-10 / F-EDIT-05）。
- *
- * 検証するのは「どちらが開くか」だけである。
- * 検索そのもの（プレビューの `Range` 探索 / Monaco の find ウィジェット）の実体は読み込まず、開く / 閉じるの呼び出し回数をモックで数える。
- * Split の判定はフォーカスに依るので、`#mx-editor` を本物の DOM として置く。
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { viewStore } from '@/features/view';
@@ -26,7 +19,6 @@ vi.mock('@/features/preview', () => ({
 
 const { closePreviewFind, openFind, openReplace, resetFind } = await import('./find');
 
-/** エディターの中の入力欄にフォーカスを置く（Monaco のテキストエリアの代わり）。 */
 function focusEditor(): void {
   document.querySelector<HTMLInputElement>('#mx-editor input')?.focus();
 }
@@ -107,8 +99,6 @@ describe('2 つの検索を同時に開かない', () => {
   });
 
   it('エディター検索を一度も開いていなければ、閉じにいかない', async () => {
-    // `editor` チャンクを読み込ませないための確認。
-    // Preview だけで表示している起動の初回 `Ctrl+F` でここを通ると、動的 import が実行されてエディターが読み込まれる。
     await openFind();
     expect(closeEditorSearchLazily).not.toHaveBeenCalled();
   });
@@ -120,7 +110,6 @@ describe('Preview を離れるとき', () => {
     closePreviewFind();
     expect(closePreview).toHaveBeenCalledTimes(1);
 
-    // 2 回目は閉じる対象が無い。
     closePreviewFind();
     expect(closePreview).toHaveBeenCalledTimes(1);
   });

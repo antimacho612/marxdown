@@ -1,8 +1,5 @@
 name: CI
 
-# 性能予算のうち、全 PR とコミットで検証するものだけをここに置く。
-# 起動時間とメモリは環境ノイズが大きく CI での自動判定に向かないため、手動計測とする。
-
 on:
   push:
     branches: [main, develop]
@@ -37,7 +34,6 @@ jobs:
       - name: 型チェック
         run: pnpm exec tsc --noEmit
 
-      # `.svelte` は tsc が読まない。型の網を通すにはこちらが要る。
       - name: 型チェック (Svelte)
         run: pnpm exec svelte-check --threshold error
 
@@ -47,20 +43,16 @@ jobs:
       - name: ビルド
         run: pnpm exec vite build
 
-      # 紹介サイトは main へのマージで公開される（pages.yml）。壊れたまま main に入らないよう、ここでも作る。
       - name: ビルド (紹介サイト)
         run: pnpm site:build
 
-      # 依存を増やしたのに一覧を作り直していないと落ちる。
-      # クレートのライセンス文を読むため、先にソースを取得しておく。
+      # クレートのライセンス文を読むため、先にソースを取得する。
       - name: 第三者ライセンスの一覧
         run: |
           cargo fetch --locked --manifest-path src-tauri/Cargo.toml
           node scripts/gen-third-party-notices.mjs --check
 
-      # 予算超過はビルドを失敗させる。
-      # 超えたときに上限を引き上げてはいけない。
-      # 何かを遅延チャンクに追い出すか、依存を減らすか、機能を諦める。
+      # NOTE: 超えたときは上限を引き上げず、遅延チャンクへの移動か依存の削減で対応する。
       - name: バンドル予算
         run: pnpm exec size-limit
 
@@ -91,8 +83,6 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
-  # macOS / Linux のコンパイルとテスト（ADR-0028）。
-  # OS ごとの分岐（`cfg`）が他のプラットフォームのビルドを壊していないかを、毎回確かめる。
   rust-other-platforms:
     name: Rust Core (${{ matrix.os }})
     strategy:
@@ -103,7 +93,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      # Tauri が Linux で要求するシステムライブラリ（WebKitGTK、トレイ、ダイアログ）。
       - name: 依存ライブラリ (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -127,9 +116,6 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
-  # 配布物を作れるか（M10 §4.11）。
-  # macOS のランナーは単価が高いため、手動実行と版上げの PR（`release/*`）のときだけ走らせる。
-  # 作るだけで、署名も公開もしない。
   bundle:
     name: 配布物 (${{ matrix.os }})
     if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')

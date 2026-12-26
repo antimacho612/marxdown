@@ -1,9 +1,3 @@
-/**
- * macOS の差分（ADR-0028 §3.3 / M10 §4.5・§4.6・§4.13）。
- * 起動時に macOS でだけ読み込む。
- *
- * キーの判定と表記・文言・信号機ボタンの余白・フォント・既定のコンテキストメニューの抑止を持つ。
- */
 import './macos.css';
 
 import { getLocale, setMessageRewrite, t } from '@/i18n';
@@ -12,33 +6,21 @@ import { bindKeys, canonicalKey, setKeyProfile } from '@/lib/shortcuts';
 
 import { rewriter, suppressNativeContextMenu, type Rewrites } from './shared';
 
-/**
- * macOS で付け足すキー（M10 §4.6）。
- * 元の割り当ては残し、OS に取られるものだけを [`BLOCKED`] で外す。
- *
- * `Ctrl` は `Cmd`、`Control` は物理の Control キーである（`combo`）。
- */
 const ALIASES: readonly (readonly [key: string, id: CommandId])[] = [
-  // 置換。
-  // `Cmd+H` は OS の「隠す」であり、Monaco の macOS の既定と同じ `Cmd+Option+F` にする。
+  // NOTE: `Cmd+H` は macOS の「隠す」に割り当てられている。
   ['Ctrl+Alt+F', 'find.replace'],
-  // 戻る / 進む。
-  // `Option+←` は単語単位の移動であり、ブラウザと同じ `Cmd+[` / `Cmd+]` にする。
+  // NOTE: `Option+←` は macOS の単語単位の移動に割り当てられている。
   ['Ctrl+[', 'history.back'],
   ['Ctrl+]', 'history.forward'],
-  // タブの切り替え。
-  // `Cmd+Tab` は OS が取る。
-  // 物理の `Control+Tab` と、Safari と同じ `Cmd+Shift+]` / `Cmd+Shift+[` にする。
   ['Control+Tab', 'tab.next'],
   ['Control+Shift+Tab', 'tab.previous'],
   ['Ctrl+Shift+]', 'tab.next'],
   ['Ctrl+Shift+[', 'tab.previous'],
 ];
 
-/** OS に渡すキー。アプリのキーとして扱うと、OS の操作（隠す / 単語単位の移動）が効かなくなる。 */
+/** NOTE: OS の操作（隠す・単語単位の移動）に渡すキー。 */
 const BLOCKED = new Set(['Ctrl+H', 'Alt+ArrowLeft', 'Alt+ArrowRight']);
 
-/** 表示する割り当て。メニューとコマンドパレットの表記（`Ctrl+H` など）を macOS の割り当てに読み替える。 */
 const DISPLAY: Readonly<Record<string, string>> = {
   'Ctrl+H': 'Ctrl+Alt+F',
   'Alt+←': 'Ctrl+[',
@@ -47,7 +29,6 @@ const DISPLAY: Readonly<Record<string, string>> = {
   'Ctrl+Shift+Tab': 'Control+Shift+Tab',
 };
 
-/** 修飾子の字形と並び（Apple のヒューマンインターフェイスガイドラインの順）。 */
 const MODIFIERS: readonly (readonly [name: string, glyph: string])[] = [
   ['Control', '⌃'],
   ['Alt', '⌥'],
@@ -55,10 +36,7 @@ const MODIFIERS: readonly (readonly [name: string, glyph: string])[] = [
   ['Ctrl', '⌘'],
 ];
 
-/**
- * `Option` を押していると `event.key` が合成文字（`Option+F` は `ƒ`）になるため、物理キー（`event.code`）から決める（M10 §4.6）。
- * `Shift` を押した角括弧（`{` / `}`）は角括弧として扱う。
- */
+/** NOTE: `Option` を押すと `event.key` が合成文字（`ƒ` など）になるため、物理キーで判定する。 */
 const CODE_KEYS: Readonly<Record<string, string>> = {
   BracketLeft: '[',
   BracketRight: ']',
@@ -84,7 +62,7 @@ function keyOf(event: KeyboardEvent): string {
   return canonicalKey(event.key);
 }
 
-/** イベントを `Cmd+Shift+P` → `Ctrl+Shift+P` の形にする。OS に渡すキーは空文字を返す。 */
+/** OS に渡すキーでは空文字を返す。 */
 export function combo(event: KeyboardEvent): string {
   const key = keyOf(event);
   const parts: string[] = [];
@@ -97,14 +75,12 @@ export function combo(event: KeyboardEvent): string {
   return BLOCKED.has(result) ? '' : result;
 }
 
-/** 表示用に `Ctrl+Shift+P` を `⇧` `⌘` `P` に分ける。 */
 export function split(shortcut: string): string[] {
   const parts = (DISPLAY[shortcut] ?? shortcut).split('+');
   const key = parts.pop() ?? '';
   return [...MODIFIERS.filter(([name]) => parts.includes(name)).map(([, glyph]) => glyph), key];
 }
 
-/** OS で変わる語（M10 §4.13）。 */
 const REWRITES: Readonly<Record<'ja' | 'en', Rewrites>> = {
   ja: [
     ['エクスプローラーで表示', 'Finder で表示'],
@@ -122,7 +98,7 @@ const REWRITES: Readonly<Record<'ja' | 'en', Rewrites>> = {
   ],
 };
 
-/** 起動時に 1 回だけ呼ぶ。文言の読み込み（`loadMessages`）の後に呼ぶこと。 */
+/** 文言の読み込み（`loadMessages`）の後に呼ぶ。 */
 export function install(): void {
   setKeyProfile({ combo, split });
   bindKeys(

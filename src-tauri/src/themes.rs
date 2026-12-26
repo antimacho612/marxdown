@@ -1,20 +1,4 @@
-//! ユーザーが追加した配色（ADR-0014）。
-//!
-//! `%APPDATA%\com.antimacho612.marxdown\themes\<id>.css` を列挙して読む。
-//! 組み込みの 50 枚はフロント側の遅延チャンクにあり、ここには一切現れない。
-//! Rust が担当するのはディスク上のファイルだけである。
-//!
-//! カタログはプレビューとエディターで共通であり、面ごとに独立して選べる。
-//! 選択中の 1 枚をプレビュー用に取り出す経路（[`find`]）があるのは、プレビューが起動直後から見えている面だからである。
-//! 本文を描くより前に適用する必要があるため、bootstrap に宣言を同梱する。
-//!
-//! ファイルの中身は宣言の並び（`--mx-color-bg: #101010;` など）で始まり、セレクタを含む規則を続けて書くこともできる。
-//! 包まれた後は CSS のネスト規則として解釈され、面の中にだけ適用される。
-//! セレクタで包むのも、包んだ結果が面の外へ出ていないことを検査するのもフロント側の担当で、CSS のパーサを持っているのはあちらしかない（`src/features/theme/inject.ts`）。
-//! ここでは中身を検証しない（ADR-0006）。見るのは名前とサイズだけである。
-//!
-//! 設定項目は無い。ファイルを置けば選択肢に現れる。
-//! したがって「ディレクトリが無い」は正常な状態であり、初回起動が常にそれにあたる。
+//! 中身の検証はフロント側が行う（ADR-0014 / ADR-0006）。
 
 use std::path::{Path, PathBuf};
 
@@ -22,57 +6,28 @@ use serde::Serialize;
 
 use crate::error::CoreResult;
 
-/// 配色を置くディレクトリ。`settings.json` と同じ階層に作る。
 const DIR_NAME: &str = "themes";
 
-/// 1 枚の上限。
-///
-/// 色の上書きだけなら 18 個の宣言で済み、実寸は 1KB に満たない。
-/// 64KB にしてあるのは、プレビュー用の配色が本文向けのセレクタを含みうるためである。
-/// 古いバージョンの `preview.css` と同じ上限であり、移したファイルがこの上限で読めなくなることもない。
-/// これを超えるファイルは配色ではない。
 pub const MAX_THEME_BYTES: u64 = 64 * 1024;
 
-/// 読み込む枚数の上限。
-///
-/// 選択肢として現実的な数を超えたら、それはディレクトリの取り違えである。
-/// 上限を設けないと、無関係なディレクトリを指したときに全ファイルを開くことになる。
 pub const MAX_THEMES: usize = 100;
 
-/// 古いバージョンの `editor.css` を移した先の id。
-///
-/// `editor.css` は常時適用される 1 枚だったため、移すだけでは見た目が変わる。
-/// 呼び出し側は、移したうえで `editor.theme` が既定のままであれば、この id を選んだ状態にする。
 pub const MIGRATED_EDITOR_ID: &str = "editor-custom";
 
-/// 古いバージョンの `preview.css` を移した先の id。
-///
-/// 扱いは [`MIGRATED_EDITOR_ID`] と同じである。
-/// 配色ファイルは `[data-mx-theme='<id>'] { … }` に包まれるため、`preview.css` に書けた内容はそのまま配色として書ける。
 pub const MIGRATED_PREVIEW_ID: &str = "preview-custom";
 
-/// ユーザーが置いた配色 1 枚。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UserTheme {
-    /// 拡張子を除いたファイル名。そのまま `preview.theme` / `editor.theme` に保存される。
     pub id: String,
-    /// ファイルの中身。宣言の並びであることは前提にしない（検証はフロント側が行う）。
     pub declarations: String,
 }
 
-/// 配色の置き場所。`None` は置き場所が決まらなかったことを表す。
 pub fn themes_dir(identifier: &str) -> Option<PathBuf> {
     Some(crate::store::config_dir(identifier)?.join(DIR_NAME))
 }
 
-/// id として許す綴り。
-///
-/// 属性セレクタ（`[data-mx-theme='<id>']` / `[data-mx-editor-theme='<id>']`）へそのまま埋め込まれるため、引用符やバックスラッシュを含む名前を通すと文字列を抜け出せる。
-/// フロント側もブラウザのパーサで封じ込めを検査しているが、ここで除外しておけばその判定に頼らずに済む。
-///
-/// 大文字を許すのは、`Tokyo Night.css` のような名前を付けたときに選択肢から消える理由が分からないためである。
-/// 空白は許さない。CSS の識別子としてではなく文字列として埋め込むため動作はするが、`themes/` の一覧と設定の値が視覚的に一致しない綴りを増やす利点がない。
+/// NOTE: 属性セレクタへ埋め込むため、引用符やバックスラッシュを含む名前を通すと文字列を抜け出せる。
 fn valid_id(stem: &str) -> bool {
     !stem.is_empty()
         && stem.len() <= 64
@@ -81,19 +36,11 @@ fn valid_id(stem: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// `themes/` の中身をすべて読む。無ければ空を返す。
-///
-/// 1 枚ずつ取りに来る形にしていない。
-/// 呼び出し側（設定ダイアログの選択肢）は常に全件を必要とし、実寸の合計は数十 KB に収まる。
-/// 読めなかった 1 枚は通知せずに対象外にする。ディレクトリ全体を失敗させると、無関係なファイルが 1 つ紛れただけで配色が全部消える。
-///
-/// 並びはファイル名の昇順にする。読み取り順のままだと OS とファイルシステムで選択肢の並びが変わる。
 pub fn load_all(dir: Option<&Path>) -> Vec<UserTheme> {
     let Some(dir) = dir else {
         return Vec::new();
     };
     let Ok(entries) = std::fs::read_dir(dir) else {
-        // ディレクトリが無いのは正常な状態である（初回起動）。
         return Vec::new();
     };
 
@@ -129,10 +76,6 @@ pub fn load_all(dir: Option<&Path>) -> Vec<UserTheme> {
     themes
 }
 
-/// ディレクトリと雛形を用意する。既にあるファイルには書き込まない。
-///
-/// 設定 UI の「配色フォルダーを開く」から呼ぶ。
-/// 空のディレクトリを開かせないのは、書き方を伝えられる場所がファイルの中しかないためである。
 pub fn ensure_dir(dir: &Path) -> CoreResult<()> {
     std::fs::create_dir_all(dir)?;
 
@@ -146,13 +89,6 @@ pub fn ensure_dir(dir: &Path) -> CoreResult<()> {
     Ok(())
 }
 
-/// 選択中の 1 枚だけを読む。無ければ `None` を返す。
-///
-/// プレビューは起動直後から見えている面であり、選ばれている配色を本文の描画より前に適用する必要がある。
-/// bootstrap に載せるのはこの 1 枚だけで、全件を載せると起動のたびに 100 枚ぶんの CSS を初期化スクリプトへ書き出すことになる。
-///
-/// 組み込みの配色を選んでいる場合もここは `None` を返す。
-/// 組み込みの一覧を持っているのはフロント側だけであり、Rust から区別できるのは `themes/` にあるかどうかだけである。
 pub fn find(dir: Option<&Path>, id: &str) -> Option<UserTheme> {
     if id == crate::settings::DEFAULT_THEME_ID || !valid_id(id) {
         return None;
@@ -171,20 +107,13 @@ pub fn find(dir: Option<&Path>, id: &str) -> Option<UserTheme> {
     })
 }
 
-/// ファイルを移した面。移したうえで設定が既定のままであれば、移した先を選んだ状態にする。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Migrated {
     pub preview: bool,
     pub editor: bool,
 }
 
-/// 古いバージョンが使っていたカスタム CSS（`preview.css` / `editor.css`）を `themes/` へ移す。起動時に 1 回だけ呼ぶ。
-///
-/// 中身は `:scope { … }` や `h1 { … }` の形だが、配色として `[data-mx-theme='…'] { … }` に包むと CSS のネスト規則として解釈され、`:scope` は外側のセレクタに一致する。
-/// つまりファイルを移すだけで、書かれていた内容はそのまま適用される。
-///
-/// コピーではなく `rename` なのは、2 枚残るとどちらを編集すべきかユーザーが判断できなくなるためである。
-/// 失敗しても起動は止めない。元のファイルが残って適用されないだけで、書いた内容は失われない。
+/// `:scope { … }` は、配色として包むと CSS のネスト規則になり、外側のセレクタに一致する。
 pub fn migrate_legacy_css(identifier: &str) -> Migrated {
     let Some(config) = crate::store::config_dir(identifier) else {
         return Migrated::default();
@@ -192,7 +121,6 @@ pub fn migrate_legacy_css(identifier: &str) -> Migrated {
     migrate_legacy_css_in(&config)
 }
 
-/// [`migrate_legacy_css`] の本体。置き場所を引数に取り、テストから temp ディレクトリを渡せるようにしてある。
 fn migrate_legacy_css_in(config: &Path) -> Migrated {
     Migrated {
         preview: move_into_themes(config, "preview.css", MIGRATED_PREVIEW_ID),
@@ -200,7 +128,6 @@ fn migrate_legacy_css_in(config: &Path) -> Migrated {
     }
 }
 
-/// 古いファイル 1 枚を `themes/<id>.css` へ移す。移したときだけ `true` を返す。
 fn move_into_themes(config: &Path, legacy_name: &str, id: &str) -> bool {
     let legacy = config.join(legacy_name);
     if !legacy.exists() {
@@ -230,7 +157,6 @@ mod tests {
         d
     }
 
-    /// ディレクトリが無いのは正常な状態である。初回起動が常にこれにあたる。
     #[test]
     fn a_missing_directory_is_a_normal_state() {
         let d = temp_dir("missing");
@@ -253,7 +179,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 並びは読み取り順ではなくファイル名順にする。選択肢の並びが環境で変わらないようにするため。
     #[test]
     fn themes_are_sorted_by_name() {
         let d = temp_dir("sort");
@@ -267,7 +192,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 属性セレクタへ埋め込む値であるため、引用符を含む名前は読み込まない。
     #[test]
     fn a_name_that_could_escape_the_selector_is_skipped() {
         let d = temp_dir("escape");
@@ -304,7 +228,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 選択中の 1 枚だけを取り出す経路（bootstrap 用）。
     #[test]
     fn the_selected_theme_can_be_read_alone() {
         let d = temp_dir("find");
@@ -314,17 +237,13 @@ mod tests {
             find(Some(&d), "vesper").map(|t| t.declarations),
             Some("--mx-color-bg: #101010;".to_owned())
         );
-        // 組み込みの配色も、存在しない綴りも、ここでは区別できない。どちらも `None` になる。
         assert_eq!(find(Some(&d), "dracula"), None);
         assert_eq!(find(Some(&d), DEFAULT_THEME_ID), None);
-        // 属性セレクタへ埋め込めない綴りは、ファイルを探しに行く前に除外する。
         assert_eq!(find(Some(&d), "../../etc/passwd"), None);
         assert_eq!(find(None, "vesper"), None);
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 古いカスタム CSS は移すだけでよい。
-    /// 中身の `:scope { … }` は配色として包まれると CSS のネスト規則になり、`:scope` は外側のセレクタに一致する。
     #[test]
     fn the_legacy_css_files_move_into_the_themes_directory() {
         let d = temp_dir("migrate");
@@ -346,19 +265,16 @@ mod tests {
                 .unwrap(),
             "h1 { color: rebeccapurple }"
         );
-        // 移った先は配色として読める。
         let ids: Vec<_> = load_all(Some(&d.join(DIR_NAME)))
             .into_iter()
             .map(|t| t.id)
             .collect();
         assert_eq!(ids, vec![MIGRATED_EDITOR_ID, MIGRATED_PREVIEW_ID]);
 
-        // 2 回目は何もしない。
         assert_eq!(migrate_legacy_css_in(&d), Migrated::default());
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 古いファイルが無いのは正常な状態である。
     #[test]
     fn nothing_happens_without_a_legacy_file() {
         let d = temp_dir("migrate-none");
@@ -367,8 +283,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 雛形は読み込まれても何も起きない（全体が 1 つのコメント）。
-    /// 有効な宣言を含めると、`README` という配色が選択肢に現れる。
     #[test]
     fn the_template_is_one_comment_and_nothing_else() {
         for template in crate::i18n::all_themes_templates() {
@@ -384,7 +298,6 @@ mod tests {
         let d = temp_dir("ensure").join("themes");
 
         ensure_dir(&d).unwrap();
-        // 雛形の言語は実行環境の OS の表示言語で決まる（`i18n.rs`）。
         assert_eq!(
             std::fs::read_to_string(d.join("README.css")).unwrap(),
             crate::i18n::text().themes_template

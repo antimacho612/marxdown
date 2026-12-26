@@ -1,13 +1,4 @@
 // @vitest-environment jsdom
-/**
- * 未保存のまま別の文書へ移る前の確認（F-EDIT-03 / N-REL-01）。
- *
- * ダイアログの見た目は Rust 側（`commands::confirm_discard`）で、通しの確認は E2E（`e2e/specs/edit.e2e.ts`）が担当する。
- * この層が担うのは「尋ねたかどうか」と「答えをどう解釈したか」である。
- *
- * とりわけ「保存する」を選んだのに保存が失敗したとき、進んではいけない。
- * ここを取り違えると、確認したうえで編集内容が消えることになる。
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setPlatform, type DiscardChoice, type Platform } from '@/platform';
@@ -67,7 +58,6 @@ describe('confirmDiscard', () => {
     expect(await confirmDiscard()).toBe(false);
   });
 
-  /** N-REL-01。失敗を無視して進むと、確認した意味が無くなる。 */
   it('「保存する」を選んで保存に失敗したら、進まない', async () => {
     registerSaver(() => Promise.resolve(false));
     documentStore.isDirty = true;
@@ -76,7 +66,6 @@ describe('confirmDiscard', () => {
     expect(await confirmDiscard()).toBe(false);
   });
 
-  /** 保存する手段が登録されていない状態でも、進まない。 */
   it('保存の実体が登録されていなければ、進まない', async () => {
     documentStore.isDirty = true;
     choice = 'save';

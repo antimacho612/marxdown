@@ -43,7 +43,6 @@
     <header class="guide__header">
       <p class="eyebrow">{m.guide.title}</p>
       <h1 class="guide__title">{m.guide.pages[page]}</h1>
-      <!-- ショートカットのページは、元の文書（`docs/keybindings.md`）の最初の段落が同じ説明を持つ。 -->
       {#if page !== 'shortcuts'}<p class="lead">{m.guide.descriptions[page]}</p>{/if}
     </header>
 

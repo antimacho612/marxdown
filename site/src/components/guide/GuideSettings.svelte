@@ -9,7 +9,6 @@
   const t = $derived(m.guide);
   const range = $derived(ctx.route.locale === 'ja' ? '〜' : '–');
 
-  /** 配色ファイルで上書きできる変数（`features/theme/lazy/preset.ts` の `TOKENS`）。 */
   const VARIABLES = {
     surface: ['bg', 'bg-subtle', 'bg-inset', 'bg-hover'],
     text: ['fg', 'fg-muted', 'fg-subtle'],

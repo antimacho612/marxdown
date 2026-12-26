@@ -27,7 +27,6 @@ describe('CommonMark / GFM', () => {
   });
 
   it('既定では単独の改行を <br> にしない', () => {
-    // CommonMark 準拠。`preview.softBreak` を true にすると LLM 生成の折り返しが全部改行になる。
     expect(render('a\nb').html).not.toContain('<br>');
   });
 
@@ -43,9 +42,9 @@ describe('CommonMark / GFM', () => {
 describe('data-line 行マッピング', () => {
   it('ブロック要素に開始行を付ける', () => {
     const { html } = render('# h\n\npara\n\n- item\n');
-    expect(html).toContain('data-line="0"'); // 見出し
-    expect(html).toContain('data-line="2"'); // 段落
-    expect(html).toContain('data-line="4"'); // リスト
+    expect(html).toContain('data-line="0"');
+    expect(html).toContain('data-line="2"');
+    expect(html).toContain('data-line="4"');
   });
 
   it('コードフェンスにも付ける', () => {
@@ -55,13 +54,12 @@ describe('data-line 行マッピング', () => {
 
   it('Front Matter があっても元テキストの行番号を指す', () => {
     const { html } = render('---\ntitle: x\n---\n# 見出し\n');
-    // Front Matter は 0..2 行目。見出しは元テキストの 3 行目。
     expect(html).toContain('data-line="3"');
   });
 
   it('インライン要素には付けない（数が爆発するため）', () => {
     const { html } = render('**a** *b* `c`\n');
-    expect(html.match(/data-line=/g)).toHaveLength(1); // 段落の 1 つだけ
+    expect(html.match(/data-line=/g)).toHaveLength(1);
   });
 });
 
@@ -104,7 +102,6 @@ describe('Front Matter の分離 (F-VIEW-09)', () => {
   });
 
   it('閉じられていない --- は Front Matter 扱いしない', () => {
-    // LLM の出力が途中で切れたケース。本文が丸ごと消えるほうが害が大きい。
     const text = '---\ntitle: x\n\n# 本文\n';
     const r = splitFrontMatter(text);
     expect(r.frontMatter).toBeNull();
@@ -137,7 +134,6 @@ describe('段階的描画のチャンク分割 (N-PERF-04)', () => {
   });
 
   it('チャンクを連結すると分割なしの結果と一致する', () => {
-    // 要素の途中で切れていないことの検証。ここが崩れると HTML が壊れる。
     const joined = renderChunks(many, 10, 50).chunks.join('');
     expect(joined).toBe(render(many).html);
   });
@@ -220,8 +216,6 @@ describe('GitHub 由来の拡張記法（Alerts / 脚注 / タスクリスト）
   });
 
   it('Alerts にも data-line が付く（スクロール同期の基盤）', () => {
-    // `alert_open` は `blockquote_open` を書き換えて作られるうえ、レンダラがトークンの属性を見ない。
-    // ここで `data-line` が欠けると、Split の同期がアラートの上で位置を失う（plugins/line-map.ts）。
     const { html } = render('段落\n\n> [!NOTE]\n> 本文\n');
     expect(html).toContain('<div data-line="2" class="markdown-alert');
   });
@@ -241,7 +235,6 @@ describe('GitHub 由来の拡張記法（Alerts / 脚注 / タスクリスト）
   });
 
   it('チェックボックスに input を使わない', () => {
-    // 生 HTML を書いたドキュメントが本文へ操作可能なフォーム部品を持ち込む経路を塞いである。
     expect(render('- [x] 完了\n').html).not.toContain('<input');
   });
 
@@ -263,7 +256,6 @@ describe('GitHub 由来の拡張記法（Alerts / 脚注 / タスクリスト）
 
   it('タスクの形をしていない項目には出さない', () => {
     expect(render('- 普通の項目\n').html).not.toContain('mx-task');
-    // 記号の直後に空白が無いものは GFM でもタスクではない
     expect(render('- [x]空白なし\n').html).not.toContain('mx-task');
   });
 
@@ -272,7 +264,6 @@ describe('GitHub 由来の拡張記法（Alerts / 脚注 / タスクリスト）
   });
 
   it('タスクリストの li にも data-line が残る', () => {
-    // プラグインは `list_item_open` の class を書き換える。data-line まで書き換えていないことを検証する。
     expect(render('- [ ] a\n').html).toContain('data-line="0"');
   });
 });
@@ -289,8 +280,6 @@ describe('脚注があってもチャンク分割が壊れない (N-PERF-04)', (
   });
 
   it('脚注ブロックの途中で切らない', () => {
-    // `footnote_anchor` は level 0 / nesting 0 で「ブロックの終端」に見える。
-    // ここで切ると <section class="footnotes"> が閉じないまま次のチャンクへ渡る。
     const chunks = renderChunks(withFootnotes, 5, 10).chunks;
     const withSection = chunks.filter((c) => c.includes('<section class="footnotes">'));
     expect(withSection).toHaveLength(1);
@@ -319,7 +308,6 @@ describe('数式のプレースホルダ (F-VIEW-13)', () => {
   });
 
   it('段落の中の $$ は span のまま出す', () => {
-    // `<p>` の内側に `<div>` を出すと、ブラウザが段落を閉じて data-line の対応が崩れる。
     const { html } = render('文中に $$x^2$$ を書く。');
     expect(html).toContain('<span class="mx-math" data-mx-math="inline-display">x^2</span>');
   });
@@ -329,7 +317,6 @@ describe('数式のプレースホルダ (F-VIEW-13)', () => {
   });
 
   it('通貨の表記を数式にしない', () => {
-    // 終了記号の直前が空白であるか、直後が数字であるものを除外する。
     expect(render('$5 と $10 です').html).not.toContain('mx-math');
     expect(render('$5$10').html).not.toContain('mx-math');
   });
@@ -349,7 +336,6 @@ describe('数式のプレースホルダ (F-VIEW-13)', () => {
   });
 
   it('閉じていない $$ は本文のまま残す', () => {
-    // 末尾まで取り込む実装にすると、記号を 1 つ書き損なっただけで以降の本文が消える。
     const { html } = render('$$\na = b\n\n次の段落\n');
     expect(html).not.toContain('mx-math');
     expect(html).toContain('次の段落');

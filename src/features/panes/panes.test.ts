@@ -67,9 +67,6 @@ afterEach(() => {
 });
 
 describe('ペインの開閉と幅', () => {
-  /**
-   * F-NAV-04 の「既定は非表示」は初回起動の話であり、一度開いた人がそれを維持できることと両立する。
-   */
   it('記録が無ければ閉じた状態で出る', () => {
     initPanes(null);
 
@@ -173,7 +170,6 @@ describe('レフトペイン (F-NAV-04)', () => {
     vi.advanceTimersByTime(1000);
     setPanes.mockClear();
 
-    // 既に開いているものを開いても、`state.json` は書き換えない。
     openLeftPane();
     vi.advanceTimersByTime(1000);
 

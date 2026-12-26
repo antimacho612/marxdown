@@ -1,8 +1,4 @@
-<!--
-  Split の分割線。
-  ライトペインのドラッグ領域（`panes/RightPane.svelte` の `__resizer`）と、ドラッグ・rAF による間引き・離した時点で 1 回だけ保存する構造が同じで、違うのは単位だけである（あちらは px、こちらは比）。
-  `role="slider"` にしているのは、Svelte の a11y 検査が `separator` を操作できない要素と判定するためである。
--->
+<!-- `separator` は Svelte の a11y 検査が操作できない要素と判定するため、`slider` にする。 -->
 <script lang="ts">
   import { t } from '@/i18n';
   import { SPLIT_MAX, SPLIT_MIN } from '@/platform';
@@ -10,22 +6,13 @@
   import { resetSplit, setSplit } from './split';
   import { viewStore } from './store.svelte';
 
-  /** キーボードで動かすときの刻み。ドラッグより粗くてよい。 */
   const KEY_STEP = 0.02;
 
-  /** ドラッグ中の 1 フレームごとに読むだけなので、状態にしない。 */
   let dragging = false;
   let pending = 0;
 
-  /** いまの比を百分率で。読み上げと `aria-valuenow` に使う。 */
   const percent = $derived(Math.round(viewStore.split * 100));
 
-  /**
-   * 分割線の位置から比を出す。
-   *
-   * ウィンドウ全体ではなく、左右のペインを除いた領域を基準に計算する。
-   * ペインが開いているときに全体を基準にすると、ドラッグ位置と分割線がずれる。
-   */
   function ratioAt(clientX: number, element: HTMLElement): number {
     const editor = document.querySelector('#mx-editor');
     const preview = document.querySelector('#mx-preview');
@@ -54,7 +41,6 @@
     if (pending !== 0) return;
     pending = requestAnimationFrame(() => {
       pending = 0;
-      // ドラッグ中は保存しない。離した時点で 1 回だけ書く（`split.ts`）。
       setSplit(ratioAt(clientX, element), false);
     });
   }

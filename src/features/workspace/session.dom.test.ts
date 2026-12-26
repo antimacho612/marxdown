@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * 前回のタブの記録と復元（F-NAV-01）。
- *
- * 検証するのは 2 つである。並び順が戻ることと、記録しないものを記録しないことである。
- * 引数があるときに復元しないという判断は Rust 側にあり（`bootstrap.rs`）、ここには届かない。
- */
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -44,7 +38,6 @@ function fakeParser(): MarkdownParser {
   };
 }
 
-/** いま開いているタブのパス。並び順のまま。 */
 function tabPaths(): (string | null)[] {
   return tabsStore.tabs.map((tab) => tab.meta.path);
 }
@@ -87,7 +80,6 @@ afterEach(() => {
 
 describe('復元', () => {
   it('表示していたタブ以外を元の位置へ開き直す', async () => {
-    // bootstrap は表示していた 1 枚（添字 1）だけを開いた状態で届く。
     await openPath('C:/work/b.md');
 
     await restoreSession(['C:/work/a.md', 'C:/work/b.md', 'C:/work/c.md'], 1);
@@ -106,7 +98,6 @@ describe('復元', () => {
 
     await restoreSession(['C:/work/a.md', 'C:/work/b.md', 'C:/work/c.md', 'C:/work/d.md'], 2);
 
-    // a.md の分だけ後ろのタブが 1 枚ずつ前へ詰まる。元の添字のまま挿入・選択すると、並びも表示もずれる。
     expect(tabPaths()).toEqual(['C:/work/b.md', 'C:/work/c.md', 'C:/work/d.md']);
     expect(tabsStore.active?.meta.path).toBe('C:/work/c.md');
   });
@@ -117,7 +108,6 @@ describe('復元', () => {
 
     await restoreSession(['C:/work/a.md', 'C:/work/b.md'], 1);
 
-    // 起動しただけで一覧が前回のタブで埋まると、「最後に開いた順」の意味が失われる。
     expect(pushRecent).not.toHaveBeenCalled();
   });
 });
@@ -141,9 +131,7 @@ describe('記録', () => {
     openUntitledTab();
     flushSync();
 
-    // タブは増えている。
     expect(tabsStore.tabs).toHaveLength(2);
-    // それでも記録は変わらない。新規ファイルは開き直せないので、記録しても復元できない 1 枚が増えるだけである。
     expect(setSession).not.toHaveBeenCalled();
   });
 

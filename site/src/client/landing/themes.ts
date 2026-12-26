@@ -1,16 +1,9 @@
-/**
- * 配色の見本。押した配色を、アプリと同じ宣言（`features/theme/lazy/preset.ts` の `declarations`）でウィンドウに当てる。
- *
- * 利用者が触るまでは、いくつかの配色を順に切り替えて見せる。
- */
 import { whileVisible } from '../motion';
 
 type Scheme = 'light' | 'dark';
 
-/** 自動で切り替える順。存在しないものは飛ばす。 */
 const TOUR = ['default', 'github', 'dracula', 'nord', 'solarized', 'catppuccin', 'gruvbox', 'tokyo-night', 'rose-pine'];
 
-/** 組み込みの配色は、初めて押されたときに読み込む（アプリと同じ遅延チャンクの中身）。 */
 async function loadPresets() {
   const [{ PRESETS }, { declarations }] = await Promise.all([
     import('@/features/theme/lazy/presets'),
@@ -73,7 +66,6 @@ export function initThemes(): void {
     reflect();
     const ticket = ++request;
     const css = await declarationsOf(id, defaultCss);
-    // 読み込みを待つ間に別の配色が押されていたら、古いほうは当てない。
     if (ticket !== request) return;
     style.textContent = `#${surface.id}{color-scheme:${scheme};${css}}`;
     document.dispatchEvent(new CustomEvent('site:surfacechange'));

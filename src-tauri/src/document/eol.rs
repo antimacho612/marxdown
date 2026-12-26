@@ -1,11 +1,5 @@
-//! 改行コードの検出と復元。
-//!
-//! 「メモリ上は常に LF、ディスク上は元の EOL」を実装する。
-//! これは N-CMP-03（触っていない箇所のバイト列を変えない）の中核。
-
 use serde::{Deserialize, Serialize};
 
-/// 改行コード。CR 単独は扱わず、読み込み時に LF へ変換する（[`normalize`]）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Eol {
@@ -14,7 +8,6 @@ pub enum Eol {
 }
 
 impl Eol {
-    /// 実際に書き出す文字列。
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Lf => "\n",
@@ -22,7 +15,6 @@ impl Eol {
         }
     }
 
-    /// プラットフォーム既定（新規ファイル用）。
     pub fn platform_default() -> Self {
         if cfg!(windows) {
             Self::Crlf
@@ -32,13 +24,8 @@ impl Eol {
     }
 }
 
-/// 支配的な改行コードを判定する。
-///
-/// 混在している場合は多数派を採り、同数なら CRLF を優先する。
-/// Windows を第一優先とすること、および CRLF ファイルの一部が LF になっている状況のほうが逆より頻度が高いことによる。
-///
-/// 改行が 1 つも無いファイルはプラットフォーム既定を返す。
-/// 1 行だけのファイルを保存したときに、その環境で自然な改行が入ってほしいため。
+/// 混在している場合は多数派を採り、同数なら CRLF とする。
+/// 改行が無ければプラットフォームの既定を返す。
 pub fn detect(text: &str) -> Eol {
     let bytes = text.as_bytes();
     let mut lf = 0usize;
@@ -64,11 +51,7 @@ pub fn detect(text: &str) -> Eol {
     }
 }
 
-/// すべての改行を LF に正規化する。
-///
-/// CR 単独（古い Mac）も LF に変換する。
-/// 復元時は検出した Eol に戻すため、CR 単独のファイルは CRLF か LF のどちらかになる。
-/// 対象ユーザー（開発者）の環境では実質的に発生しない。
+/// NOTE: CR 単独の改行は復元されず、CRLF か LF になる。
 pub fn normalize(text: &str) -> String {
     if !text.contains('\r') {
         return text.to_string();
@@ -88,7 +71,6 @@ pub fn normalize(text: &str) -> String {
     out
 }
 
-/// LF 正規化されたテキストを、保存用に元の改行コードへ戻す。
 pub fn restore(text: &str, eol: Eol) -> String {
     match eol {
         Eol::Lf => text.to_string(),
@@ -143,7 +125,6 @@ mod tests {
 
     #[test]
     fn trailing_newline_is_preserved() {
-        // 末尾改行の有無はテキストそのものが持つ情報であり、正規化と復元のどちらでも足したり削ったりしない。
         assert_eq!(normalize("a\r\n"), "a\n");
         assert_eq!(normalize("a"), "a");
         assert_eq!(restore("a\n", Eol::Crlf), "a\r\n");

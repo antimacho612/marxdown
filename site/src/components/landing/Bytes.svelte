@@ -1,7 +1,3 @@
-<!--
-  保存しても触っていないバイトが変わらないことを、バイト列で見せる（`client/landing/bytes.ts`）。
-  1 文字だけ書き換えて保存し、変わるのがその 1 バイトだけであることを示す。
--->
 <script lang="ts">
   import type { PageContext } from '../../context';
   import type { LandingData } from '../../server/landing';
