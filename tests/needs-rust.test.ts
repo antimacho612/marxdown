@@ -42,6 +42,8 @@ describe('needsRust', () => {
     expect(needsRust(paths)).toBe(expected);
   });
 
+  it.todo('生成した型だけの変更でも Rust の検査を行う');
+
   it('src-tauri が参照する外側のファイルは、変更すると Rust の検査を行う', () => {
     const paths = outsidePaths();
 
