@@ -1,8 +1,6 @@
 import {
   describeOpenError,
   documentStore,
-  openPath,
-  openViaDialog,
   reloadCurrent,
   saveAsSafely,
   saveSafely,
@@ -11,7 +9,6 @@ import {
 import { formatTableLazily, gotoLineLazily } from '@/features/editor';
 import { exportLazily } from '@/features/export';
 import { runHelpLazily } from '@/features/help';
-import { canGoBack, canGoForward, goBack, goForward } from '@/features/history';
 import { cycleMode, openFind, openReplace, setMode, togglePreview, toggleSplit } from '@/features/mode';
 import { openJumpLazily, showOutline } from '@/features/outline';
 import { openCommandPaletteLazily, openQuickOpenLazily } from '@/features/palette';
@@ -21,21 +18,16 @@ import { openSettingsLazily } from '@/features/settings';
 import { checkForUpdatesLazily } from '@/features/update';
 import { isSatellite, viewStore } from '@/features/view';
 import {
-  closeTab,
   collapseAll,
   copyTreeLazily,
   createInExplorer,
-  cycleTab,
   moveCurrentTabToMainLazily,
   moveCurrentTabToSatellite,
   openFolderViaDialog,
-  openUntitledTab,
   reloadTree,
-  reopenClosedTab,
-  selectTabAt,
   showExplorer,
-  tabsStore,
   treeStore,
+  workspace,
 } from '@/features/workspace';
 import { registerCommands, runCommand, type Command, type CommandId } from '@/lib/commands';
 import { bindKeys } from '@/lib/shortcuts';
@@ -54,7 +46,7 @@ function hasTree(): boolean {
 }
 
 function hasTabs(): boolean {
-  return tabsStore.tabs.length > 1;
+  return workspace.tabs.length > 1;
 }
 
 const COMMANDS: Command[] = [
@@ -75,7 +67,7 @@ const COMMANDS: Command[] = [
   {
     id: 'document.openPath',
     run: (target) => {
-      if (target !== undefined) void openPath(target);
+      if (target !== undefined) void workspace.openHere(target);
     },
   },
 
@@ -91,11 +83,15 @@ const COMMANDS: Command[] = [
 
   { id: 'document.toggleEol', run: () => toggleEol(), isListed: hasDocument },
 
-  { id: 'history.back', run: () => void goBack(tabsStore.activeId), isListed: () => canGoBack(tabsStore.activeId) },
+  {
+    id: 'history.back',
+    run: () => void workspace.goBack(),
+    isListed: () => workspace.active?.history.canGoBack === true,
+  },
   {
     id: 'history.forward',
-    run: () => void goForward(tabsStore.activeId),
-    isListed: () => canGoForward(tabsStore.activeId),
+    run: () => void workspace.goForward(),
+    isListed: () => workspace.active?.history.canGoForward === true,
   },
 
   { id: 'pane.toggleLeft', run: () => toggleLeftPane(), isListed: () => hasDocument() && hasPanes() },
@@ -148,15 +144,15 @@ const COMMANDS: Command[] = [
   },
 
   { id: 'tab.close', run: () => void closeCurrentTab(), isListed: hasDocument },
-  { id: 'tab.next', run: () => void cycleTab(1), isListed: hasTabs },
-  { id: 'tab.previous', run: () => void cycleTab(-1), isListed: hasTabs },
+  { id: 'tab.next', run: () => void workspace.cycle(1), isListed: hasTabs },
+  { id: 'tab.previous', run: () => void workspace.cycle(-1), isListed: hasTabs },
   {
     id: 'tab.select',
     run: (target) => {
-      if (target !== undefined) void selectTabAt(Number(target));
+      if (target !== undefined) void workspace.selectAt(Number(target));
     },
   },
-  { id: 'tab.reopen', run: () => void reopenClosedTab() },
+  { id: 'tab.reopen', run: () => void workspace.reopenClosed() },
 
   { id: 'app.quit', run: () => void getPlatform().quitApp() },
   { id: 'app.checkUpdate', run: () => void checkForUpdatesLazily() },
@@ -255,17 +251,17 @@ export function installCommands(): () => void {
 }
 
 async function newUntitled(): Promise<void> {
-  if (await openUntitledTab()) await setMode('edit');
+  if (await workspace.openUntitled()) await setMode('edit');
 }
 
 async function closeCurrentTab(): Promise<void> {
-  const id = tabsStore.activeId;
-  if (id !== null) await closeTab(id);
+  const id = workspace.activeId;
+  if (id !== null) await workspace.close(id);
 }
 
 async function openViaDialogSafely(): Promise<void> {
   try {
-    await openViaDialog();
+    await workspace.openViaDialog();
   } catch (e) {
     documentStore.notice = { level: 'error', message: describeOpenError(e, '') };
   }

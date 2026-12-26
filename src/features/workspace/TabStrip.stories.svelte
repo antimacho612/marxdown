@@ -1,8 +1,8 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
-  import { createTab, tabsStore, type Tab } from './tabs.svelte';
   import TabStrip from './TabStrip.svelte';
+  import { createTab, workspace, type Tab } from './workspace.svelte';
 
   const { Story } = defineMeta({
     title: '画面/タブ',
@@ -25,8 +25,8 @@
 
   function withTabs(tabs: Tab[], activeId: number) {
     return () => {
-      tabsStore.tabs = tabs;
-      tabsStore.activeId = activeId;
+      workspace.tabs = tabs;
+      workspace.activeId = activeId;
     };
   }
 

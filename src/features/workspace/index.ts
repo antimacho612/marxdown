@@ -1,5 +1,5 @@
 export { default as Welcome } from './Welcome.svelte';
-export { workspaceOpenerHooks } from './opened';
+export { recentHooks } from './opened';
 export { copyTreeLazily } from './copy-tree';
 export { openFolderViaDialog } from './open-folder';
 export { collapseAll, reloadTree, setTreeRoot, setTreeRootFromFile, treeStore, workspaceRoot } from './tree.svelte';
@@ -25,18 +25,4 @@ export {
   takeTabTransfer,
   type TabTransfer,
 } from './new-window';
-export {
-  activateTab,
-  closeTab,
-  cycleTab,
-  moveTab,
-  openInNewTab,
-  openPathInNewTab,
-  openPathsInTabs,
-  openUntitledTab,
-  reopenClosedTab,
-  resetTabs,
-  selectTabAt,
-  tabsStore,
-  type Tab,
-} from './tabs.svelte';
+export { workspace, type Tab } from './workspace.svelte';

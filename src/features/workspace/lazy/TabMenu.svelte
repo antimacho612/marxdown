@@ -14,7 +14,7 @@
 
   import { moveTabToSatellite } from '../new-window';
   import type { TabMenuProps } from '../tab-menu-props';
-  import { closeTab, tabsStore } from '../tabs.svelte';
+  import { workspace } from '../workspace.svelte';
   import { moveTabToWindow } from './handoff';
   import { keepTab } from './temporary-tab.svelte';
 
@@ -27,14 +27,14 @@
   let placed = $state<{ left: number; top: number } | null>(null);
 
   const items = [
-    ...(tabsStore.tabs.find((tab) => tab.id === tabId)?.temporary
+    ...(workspace.tabs.find((tab) => tab.id === tabId)?.temporary
       ? [{ id: 'keep', label: tExplorer.keepTab, run: () => keepTab(tabId) }]
       : []),
     ...(isSatellite()
       ? [{ id: 'to-main', label: t.menu.moveToMainWindow, run: () => void moveTabToWindow(tabId, MAIN_WINDOW) }]
       : []),
     { id: 'new-window', label: t.menu.moveToNewWindow, run: () => void moveTabToSatellite(tabId) },
-    { id: 'close', label: t.tab.closeCurrent, run: () => void closeTab(tabId) },
+    { id: 'close', label: t.tab.closeCurrent, run: () => void workspace.close(tabId) },
   ];
 
   function buttons(): HTMLButtonElement[] {

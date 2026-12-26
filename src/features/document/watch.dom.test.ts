@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recentStore, resetTabs, workspaceOpenerHooks } from '@/features/workspace';
+import { recentHooks, recentStore, workspace } from '@/features/workspace';
 import { t } from '@/i18n';
 import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type DocumentPayload, type FileChange, type Platform } from '@/platform';
 
 import { setDirty } from './dirty';
-import { configureOpener, openPath } from './open';
+import { configureOpener } from './open';
 import { documentStore } from './store.svelte';
 import { installFileWatch } from './watch';
 
@@ -87,14 +87,14 @@ beforeEach(() => {
   setDirty(false);
   recentStore.entries = [];
 
-  resetTabs();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...workspaceOpenerHooks() });
+  workspace.reset();
+  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
 });
 
 describe('外部変更の自動反映', () => {
   it('開いているファイルを読み直し、ステータスバーで伝える', async () => {
     const h = install();
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     h.readDocument.mockClear();
 
     h.emit(changed('C:/work/a.md'));
@@ -106,7 +106,7 @@ describe('外部変更の自動反映', () => {
 
   it('開いていないファイルの変更は無視する', async () => {
     const h = install();
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     h.readDocument.mockClear();
 
     h.emit(changed('C:/work/other.md'));
@@ -117,7 +117,7 @@ describe('外部変更の自動反映', () => {
 
   it('消えたファイルは読みに行かないし、通知も出さない', async () => {
     const h = install();
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     h.readDocument.mockClear();
     documentStore.notice = null;
     documentStore.statusMessage = null;
@@ -133,7 +133,7 @@ describe('外部変更の自動反映', () => {
 
   it('読み直しは重ねないが、途中の変更は終わってから拾い直す', async () => {
     const h = install();
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     h.readDocument.mockClear();
 
     let release: () => void = () => {};
@@ -158,10 +158,10 @@ describe('監視の付け替え', () => {
   it('開いたファイルを監視対象にする', async () => {
     const h = install();
 
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     await vi.waitFor(() => expect(h.watchPath).toHaveBeenCalledWith('C:/work/a.md'));
 
-    await openPath('C:/work/b.md');
+    await workspace.openHere('C:/work/b.md');
     await vi.waitFor(() => expect(h.watchPath).toHaveBeenLastCalledWith('C:/work/b.md'));
   });
 });
@@ -169,7 +169,7 @@ describe('監視の付け替え', () => {
 describe('編集中に外部変更が来たとき', () => {
   it('読み直さず、消えない警告で選ばせる', async () => {
     const h = install();
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     setDirty(true);
     h.readDocument.mockClear();
 
@@ -184,7 +184,7 @@ describe('編集中に外部変更が来たとき', () => {
 
   it('「再読み込み」を選ぶと読み直す', async () => {
     const h = install();
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     setDirty(true);
     h.readDocument.mockClear();
 
@@ -198,7 +198,7 @@ describe('編集中に外部変更が来たとき', () => {
 
   it('「無視」を選んでもダーティのまま残す', async () => {
     const h = install();
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     setDirty(true);
     h.readDocument.mockClear();
 

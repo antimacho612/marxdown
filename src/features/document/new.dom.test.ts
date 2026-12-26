@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { openUntitledTab, recentStore, resetTabs, tabsStore, workspaceOpenerHooks } from '@/features/workspace';
+import { recentHooks, recentStore, workspace } from '@/features/workspace';
 import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type Platform } from '@/platform';
 
@@ -58,13 +58,13 @@ beforeEach(() => {
     confirmDiscard,
     setDirty: () => Promise.resolve(),
   } as unknown as Platform);
-  resetTabs();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...workspaceOpenerHooks() });
+  workspace.reset();
+  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
 });
 
 describe('新規ファイル', () => {
   it('パスを持たない空の文書が開く', async () => {
-    expect(await openUntitledTab()).toBe(true);
+    expect(await workspace.openUntitled()).toBe(true);
 
     expect(documentStore.meta).not.toBeNull();
     expect(documentStore.meta?.path).toBeNull();
@@ -75,19 +75,19 @@ describe('新規ファイル', () => {
   });
 
   it('最近開いたファイルにも監視にも載せない', async () => {
-    await openUntitledTab();
+    await workspace.openUntitled();
 
     expect(pushRecent).not.toHaveBeenCalled();
     expect(watchPath).not.toHaveBeenCalled();
   });
 
   it('新しいタブとして開く。いまの文書は残る', async () => {
-    await openUntitledTab();
+    await workspace.openUntitled();
     setDirty(true);
 
-    await openUntitledTab();
+    await workspace.openUntitled();
 
-    expect(tabsStore.tabs).toHaveLength(2);
+    expect(workspace.tabs).toHaveLength(2);
     expect(confirmDiscard).not.toHaveBeenCalled();
   });
 });

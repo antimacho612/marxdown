@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { documentStore, getDocumentText } from '@/features/document';
 import type * as editor from '@/features/editor';
 import { settingsStore } from '@/features/settings';
-import { resetTabs, tabsStore } from '@/features/workspace';
+import { workspace } from '@/features/workspace';
 import { t } from '@/i18n';
 import { resetCommands } from '@/lib/commands';
 import { resetShortcuts } from '@/lib/shortcuts';
@@ -77,7 +77,7 @@ beforeEach(() => {
   document.body.append(preview);
   documentStore.notice = null;
   documentStore.statusMessage = null;
-  resetTabs();
+  workspace.reset();
   settingsStore.values = DEFAULT_SETTINGS;
   document.documentElement.removeAttribute('style');
   delete document.documentElement.dataset['theme'];
@@ -126,7 +126,7 @@ describe('2 枚目以降のタブ', () => {
     await startup(() => {});
 
     await vi.waitFor(() => {
-      expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md']);
+      expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md']);
     });
   });
 
@@ -141,8 +141,8 @@ describe('2 枚目以降のタブ', () => {
     await startup(() => {});
 
     await vi.waitFor(() => {
-      expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md', 'C:/notes/c.md']);
-      expect(tabsStore.active?.meta.path).toBe('C:/notes/b.md');
+      expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md', 'C:/notes/c.md']);
+      expect(workspace.active?.meta.path).toBe('C:/notes/b.md');
     });
   });
 
@@ -163,7 +163,7 @@ describe('2 枚目以降のタブ', () => {
     await startup(() => {});
 
     await vi.waitFor(() => {
-      expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual([
+      expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual([
         'C:/notes/a.md',
         'C:/notes/b.md',
         'C:/notes/c.md',
@@ -200,9 +200,9 @@ describe('2 枚目以降のタブ', () => {
     await startup(() => {});
 
     await vi.waitFor(() => {
-      expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md', null, null]);
+      expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md', null, null]);
       expect(getDocumentText()).toBe('two');
-      expect(tabsStore.tabs[2]?.text).toBe('one');
+      expect(workspace.tabs[2]?.text).toBe('one');
     });
   });
 });

@@ -7,16 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mountEditor } from '@/features/editor/lazy/editor';
-import {
-  activateTab,
-  closeTab,
-  openPathsInTabs,
-  resetTabs,
-  saveThenQuit,
-  tabsStore,
-  workspaceOpenerHooks,
-  type Tab,
-} from '@/features/workspace';
+import { recentHooks, saveThenQuit, workspace, type Tab } from '@/features/workspace';
 import type { MarkdownParser } from '@/markdown/parser';
 import {
   setPlatform,
@@ -118,7 +109,7 @@ function type(text: string): void {
 }
 
 function tab(name: string): Tab {
-  const found = tabsStore.tabs.find((entry) => entry.meta.path === `${name}.md`);
+  const found = workspace.tabs.find((entry) => entry.meta.path === `${name}.md`);
   if (found === undefined) throw new Error(`${name}.md のタブが無い`);
   return found;
 }
@@ -182,14 +173,14 @@ beforeEach(async () => {
   } as unknown as Platform);
 
   // eslint-disable-next-line no-await-in-loop -- 閉じると隣のタブの読み込みが始まるため、直列に閉じる
-  for (const { id } of tabsStore.tabs) await closeTab(id, { confirm: false });
+  for (const { id } of workspace.tabs) await workspace.close(id, { confirm: false });
   documentStore.meta = null;
   documentStore.eolOverride = null;
   documentStore.notice = null;
   setDirty(false);
-  resetTabs();
-  configureOpener({ parser, softBreak: () => false, syntax: () => [], ...workspaceOpenerHooks() });
-  await openPathsInTabs(['a.md', 'b.md', 'c.md']);
+  workspace.reset();
+  configureOpener({ parser, softBreak: () => false, syntax: () => [], ...recentHooks() });
+  await workspace.openPaths(['a.md', 'b.md', 'c.md']);
 });
 
 describe('保存を待つ間の操作', () => {
@@ -224,7 +215,7 @@ describe('保存を待つ間の操作', () => {
     type('edit c');
     const gate = holdWrite();
     const saving = saveCurrent();
-    await activateTab(tab('b').id);
+    await workspace.activate(tab('b').id);
     gate.open();
     await saving;
 
@@ -235,7 +226,7 @@ describe('保存を待つ間の操作', () => {
     expect(diskText('b')).toBe('disk b');
     expect(diskText('c')).toBe('edit c');
 
-    await activateTab(tab('c').id);
+    await workspace.activate(tab('c').id);
     type('edit c2');
     expect(await saveCurrent()).toBe(true);
     expect(diskText('c')).toBe('edit c2');
@@ -246,12 +237,12 @@ describe('保存を待つ間の操作', () => {
     const gate = holdWrite();
     const saving = saveCurrent();
     type('edit 2');
-    await activateTab(tab('b').id);
+    await workspace.activate(tab('b').id);
     gate.open();
     await saving;
 
     expect(tab('c').isDirty).toBe(true);
-    await activateTab(tab('c').id);
+    await workspace.activate(tab('c').id);
     expect(getDocumentText()).toBe('edit 2');
     expect(await saveCurrent()).toBe(true);
     expect(diskText('c')).toBe('edit 2');
@@ -295,7 +286,7 @@ describe('保存を待つ間の操作', () => {
     disk.set('c.md', { content: 'external', mtimeMs: 9 });
     const gate = holdWrite();
     const saving = saveCurrent();
-    await activateTab(tab('b').id);
+    await workspace.activate(tab('b').id);
     gate.open();
     await saving;
 
@@ -309,7 +300,7 @@ describe('保存を待つ間の操作', () => {
     type('edit 1');
     confirmDiscard.mockResolvedValue('save');
     const gate = holdWrite();
-    const closing = closeTab(tab('c').id);
+    const closing = workspace.close(tab('c').id);
     await untilWaiting();
     type('edit 2');
     gate.open();
@@ -323,12 +314,12 @@ describe('切り替え先の読み込みを待つ間の操作', () => {
   it('さらに別のタブへ切り替えても、本文が混ざらない', async () => {
     type('edit c');
     const gate = holdRead('a');
-    const first = activateTab(tab('a').id);
-    await activateTab(tab('b').id);
+    const first = workspace.activate(tab('a').id);
+    await workspace.activate(tab('b').id);
     gate.open();
     await first;
 
-    expect(tabsStore.active).toBe(tab('b'));
+    expect(workspace.active).toBe(tab('b'));
     expect(getDocumentText()).toBe('disk b');
     expect(preview()).toBe('disk b');
     expect(tab('a').text).toBeNull();
@@ -340,20 +331,20 @@ describe('切り替え先の読み込みを待つ間の操作', () => {
   it('未保存の元のタブへ戻っても、本文が残る', async () => {
     type('edit c');
     const gate = holdRead('a');
-    const first = activateTab(tab('a').id);
-    await activateTab(tab('c').id);
+    const first = workspace.activate(tab('a').id);
+    await workspace.activate(tab('c').id);
     gate.open();
     await first;
 
-    expect(tabsStore.active).toBe(tab('c'));
+    expect(workspace.active).toBe(tab('c'));
     expect(getDocumentText()).toBe('edit c');
     expect(documentStore.isDirty).toBe(true);
-    expect(tabsStore.tabs).toHaveLength(3);
+    expect(workspace.tabs).toHaveLength(3);
   });
 
   it('打った文字は元のタブの未保存の変更として残る', async () => {
     const gate = holdRead('a');
-    const switching = activateTab(tab('a').id);
+    const switching = workspace.activate(tab('a').id);
     type('edit c');
     gate.open();
     await switching;
@@ -364,36 +355,36 @@ describe('切り替え先の読み込みを待つ間の操作', () => {
 
   it('再読み込みしても、切り替え先のタブに元の文書を読み込まない', async () => {
     const gate = holdRead('a');
-    const switching = activateTab(tab('a').id);
+    const switching = workspace.activate(tab('a').id);
     await reloadCurrent();
     gate.open();
     await switching;
 
     expect(documentStore.meta?.path).toBe('a.md');
-    expect(tabsStore.tabs.map((entry) => entry.meta.path)).toEqual(['a.md', 'b.md', 'c.md']);
+    expect(workspace.tabs.map((entry) => entry.meta.path)).toEqual(['a.md', 'b.md', 'c.md']);
   });
 
   it('後から始めた切り替えが失敗しても、表示が確定した文書の描画は続く', async () => {
     const parse = createGate();
     parses.set('disk b', parse);
-    const toB = activateTab(tab('b').id);
+    const toB = workspace.activate(tab('b').id);
     await vi.waitFor(() => expect(documentStore.meta?.path).toBe('b.md'));
     disk.delete('a.md');
-    await activateTab(tab('a').id);
+    await workspace.activate(tab('a').id);
     parse.open();
     await toB;
 
-    expect(tabsStore.active).toBe(tab('b'));
+    expect(workspace.active).toBe(tab('b'));
     expect(preview()).toBe('disk b');
   });
 
   it('未保存のタブへ切り替えて描画を待つ間に離れても、本文が残る', async () => {
     type('edit c');
-    await activateTab(tab('b').id);
+    await workspace.activate(tab('b').id);
     const parse = createGate();
     parses.set('edit c', parse);
-    const toC = activateTab(tab('c').id);
-    await activateTab(tab('b').id);
+    const toC = workspace.activate(tab('c').id);
+    await workspace.activate(tab('b').id);
     parse.open();
     await toC;
 
@@ -404,7 +395,7 @@ describe('切り替え先の読み込みを待つ間の操作', () => {
   it('閉じたタブの本文を、次のタブの読み込み中に保存しない', async () => {
     type('edit c');
     const gate = holdRead('b');
-    const closing = closeTab(tab('c').id, { confirm: false });
+    const closing = workspace.close(tab('c').id, { confirm: false });
 
     expect(await saveCurrent()).toBe(false);
     gate.open();
@@ -447,8 +438,8 @@ describe('再読み込みを待つ間の編集', () => {
 describe('未保存のタブへ戻った後の Undo', () => {
   it('打った分を取り消しても、未保存のまま残る', async () => {
     type('edit c');
-    await activateTab(tab('b').id);
-    await activateTab(tab('c').id);
+    await workspace.activate(tab('b').id);
+    await workspace.activate(tab('c').id);
     type('edit c2');
     editor.getModel()?.undo();
 

@@ -6,10 +6,10 @@ import { setPlatform, type DocumentMeta, type Platform, type SaveResult, type Wr
 import { documentStore } from './store.svelte';
 import { resetDocumentText, setDocumentText } from './text';
 
-const openPath = vi.fn((_path: string) => Promise.resolve({ parseMs: 0, paintMs: 0, chunks: 1 }));
+const rereadPath = vi.fn((_session: unknown, _path: string) => Promise.resolve({ parseMs: 0, paintMs: 0, chunks: 1 }));
 
 vi.mock('./open', () => ({
-  openPath: (path: string) => openPath(path),
+  rereadPath: (session: unknown, path: string) => rereadPath(session, path),
   describeOpenError: String,
 }));
 
@@ -46,7 +46,7 @@ beforeEach(() => {
   writes = [];
   picked = null;
   result = { status: 'saved', mtimeMs: 2000, size: 20 };
-  openPath.mockClear();
+  rereadPath.mockClear();
   resetDocumentText();
   documentStore.meta = { ...META };
   setDirty(false);
@@ -187,14 +187,14 @@ describe('名前を付けて保存 (F-EDIT-02)', () => {
   it('保存できたら、その先を開き直す', async () => {
     picked = 'C:/notes/b.md';
     await saveAs();
-    expect(openPath).toHaveBeenCalledWith('C:/notes/b.md');
+    expect(rereadPath).toHaveBeenCalledWith(documentStore.session, 'C:/notes/b.md');
   });
 
   it('衝突したら開き直さない', async () => {
     picked = 'C:/notes/b.md';
     result = { status: 'conflict', diskMtimeMs: 1 };
     await saveAs();
-    expect(openPath).not.toHaveBeenCalled();
+    expect(rereadPath).not.toHaveBeenCalled();
   });
 
   it('まだ保存していない文書では、Ctrl+S が名前を訊きに行く', async () => {

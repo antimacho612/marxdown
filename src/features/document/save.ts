@@ -4,7 +4,7 @@ import { getPlatform, type Eol, type SaveResult, type WriteRequest } from '@/pla
 
 import { registerSaver } from './discard';
 import { effectiveEol, isEolChanged } from './eol';
-import { describeOpenError, openPath } from './open';
+import { describeOpenError, rereadPath } from './open';
 import type { StoredMeta } from './session.svelte';
 import { documentStore, notifyStatus } from './store.svelte';
 import {
@@ -78,12 +78,7 @@ async function showSavedAs(ticket: SaveTicket, target: string): Promise<void> {
   if (!isStillShown(ticket.text)) return;
 
   if (!documentStore.isDirty) {
-    await openPath(target, {
-      resetScroll: false,
-      history: false,
-      inPlace: true,
-      onEdited: () => {},
-    });
+    await rereadPath(ticket.text.session, target, { remember: true, onEdited: () => {} });
   }
 
   if (!isStillShown(ticket.text) || ticket.meta.path === target) return;
@@ -206,13 +201,7 @@ async function overwrite(asked: SaveTicket, path: string, diskMtimeMs: number): 
 
 async function discardAndReload(asked: SaveTicket, path: string): Promise<void> {
   if (!isStillShown(asked.text)) return;
-  const outcome = await openPath(path, {
-    resetScroll: false,
-    remember: false,
-    history: false,
-    confirm: false,
-    inPlace: true,
-  });
+  const outcome = await rereadPath(asked.text.session, path, { confirm: false });
   if (outcome !== null && outcome !== 'superseded') notifyStatus(t.open.reloadedExternal);
 }
 

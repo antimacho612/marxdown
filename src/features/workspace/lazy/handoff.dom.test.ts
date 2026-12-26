@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { configureOpener, documentStore, openPath, setDirty } from '@/features/document';
+import { configureOpener, documentStore, setDirty } from '@/features/document';
 import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
 
 import type { TabTransfer } from '../new-window';
-import { workspaceOpenerHooks } from '../opened';
-import { openInNewTab, resetTabs, tabsStore, type Tab } from '../tabs.svelte';
+import { recentHooks } from '../opened';
+import { workspace, type Tab } from '../workspace.svelte';
 import { dropOutside, moveTabToWindow, receiveTab, returnToWindow, trackOutside } from './handoff';
 
 const original = getPlatform();
@@ -53,7 +53,7 @@ function transferOf(path: string | null, text: string, dirty: boolean): TabTrans
 }
 
 function paths(): (string | null)[] {
-  return tabsStore.tabs.map((tab: Tab) => tab.meta.path);
+  return workspace.tabs.map((tab: Tab) => tab.meta.path);
 }
 
 beforeEach(() => {
@@ -111,8 +111,8 @@ beforeEach(() => {
   documentStore.eolOverride = null;
   documentStore.notice = null;
   setDirty(false);
-  resetTabs();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...workspaceOpenerHooks() });
+  workspace.reset();
+  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
 });
 
 afterEach(async () => {
@@ -124,9 +124,9 @@ afterEach(async () => {
 
 describe('既にあるウィンドウへ移す', () => {
   it('ディスクと一致しているタブはパスだけを渡し、渡せたら閉じる', async () => {
-    await openPath('C:/work/a.md');
-    await openInNewTab(payload('C:/work/b.md'));
-    const id = tabsStore.activeId ?? 0;
+    await workspace.openHere('C:/work/a.md');
+    await workspace.openPayload(payload('C:/work/b.md'));
+    const id = workspace.activeId ?? 0;
 
     expect(await moveTabToWindow(id, 'main')).toBe(true);
 
@@ -135,9 +135,9 @@ describe('既にあるウィンドウへ移す', () => {
   });
 
   it('未保存のタブは本文ごと受け渡し箱へ預ける', async () => {
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     setDirty(true);
-    const id = tabsStore.activeId ?? 0;
+    const id = workspace.activeId ?? 0;
 
     expect(await moveTabToWindow(id, 'main')).toBe(true);
 
@@ -148,20 +148,45 @@ describe('既にあるウィンドウへ移す', () => {
   });
 
   it('表示中のタブで選んだ改行コードも渡す', async () => {
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     documentStore.eolOverride = 'crlf';
 
-    expect(await moveTabToWindow(tabsStore.activeId ?? 0, 'main')).toBe(true);
+    expect(await moveTabToWindow(workspace.activeId ?? 0, 'main')).toBe(true);
 
     const [[, handoff]] = sendTabToWindow.mock.calls as [[string, { transfer: number }]];
     const stored = JSON.parse(box.get(handoff.transfer) ?? 'null') as TabTransfer;
     expect(stored.eolOverride).toBe('crlf');
   });
 
+  it('最後に切り替えた時点ではなく、今のスクロール位置を渡す', async () => {
+    await workspace.openHere('C:/work/a.md');
+    setDirty(true);
+    const preview = document.querySelector<HTMLElement>('#mx-preview');
+    if (preview !== null) preview.scrollTop = 240;
+
+    await moveTabToWindow(workspace.activeId ?? 0, 'main');
+
+    const [[, handoff]] = sendTabToWindow.mock.calls as [[string, { transfer: number }]];
+    expect((JSON.parse(box.get(handoff.transfer) ?? 'null') as TabTransfer).scrollTop).toBe(240);
+  });
+
+  it('渡している間に編集したタブは、編集が失われないよう閉じずに残す (N-REL-01)', async () => {
+    await workspace.openHere('C:/work/a.md');
+    sendTabToWindow.mockImplementation(() => {
+      setDirty(true);
+      return Promise.resolve();
+    });
+
+    await moveTabToWindow(workspace.activeId ?? 0, 'main');
+
+    expect(paths()).toEqual(['C:/work/a.md']);
+    expect(documentStore.isDirty).toBe(true);
+  });
+
   it('渡す先が無ければタブを閉じず、通知を出す', async () => {
     sendTabToWindow.mockRejectedValue({ kind: 'not-found', message: 'main' });
-    await openPath('C:/work/a.md');
-    const id = tabsStore.activeId ?? 0;
+    await workspace.openHere('C:/work/a.md');
+    const id = workspace.activeId ?? 0;
 
     expect(await moveTabToWindow(id, 'main')).toBe(false);
 
@@ -172,28 +197,28 @@ describe('既にあるウィンドウへ移す', () => {
 
 describe('移されてきたタブを受け取る', () => {
   it('パスで届いたタブは末尾に加わる', async () => {
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
 
     expect(await receiveTab({ paths: ['C:/work/b.md'], transfer: null })).toBe(true);
 
     expect(paths()).toEqual(['C:/work/a.md', 'C:/work/b.md']);
-    expect(tabsStore.active && tabsStore.active.meta.path).toBe('C:/work/b.md');
+    expect(workspace.active && workspace.active.meta.path).toBe('C:/work/b.md');
   });
 
   it('本文で届いたタブは、未保存の状態とスクロール位置を保ったまま加わる', async () => {
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     box.set(7, JSON.stringify(transferOf('C:/work/b.md', '# b edited\n', true)));
 
     expect(await receiveTab({ paths: [], transfer: 7 })).toBe(true);
 
     expect(paths()).toEqual(['C:/work/a.md', 'C:/work/b.md']);
     expect(documentStore.isDirty).toBe(true);
-    expect(tabsStore.active?.scrollTop).toBe(120);
+    expect(workspace.active?.scrollTop).toBe(120);
   });
 
   it('同じファイルのタブが未保存でなければ、移ってきたほうだけを残す', async () => {
-    await openPath('C:/work/a.md');
-    await openInNewTab(payload('C:/work/b.md'));
+    await workspace.openHere('C:/work/a.md');
+    await workspace.openPayload(payload('C:/work/b.md'));
     box.set(7, JSON.stringify(transferOf('C:/work/a.md', '# a edited\n', true)));
 
     expect(await receiveTab({ paths: [], transfer: 7 })).toBe(true);
@@ -203,18 +228,18 @@ describe('移されてきたタブを受け取る', () => {
   });
 
   it('同じファイルのタブにも未保存の変更があれば、どちらも捨てずに並べる', async () => {
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     setDirty(true);
     box.set(7, JSON.stringify(transferOf('C:/work/a.md', '# a elsewhere\n', true)));
 
     expect(await receiveTab({ paths: [], transfer: 7 })).toBe(true);
 
     expect(paths()).toEqual(['C:/work/a.md', 'C:/work/a.md']);
-    expect(tabsStore.tabs.every((tab) => tab.isDirty)).toBe(true);
+    expect(workspace.tabs.every((tab) => tab.isDirty)).toBe(true);
   });
 
   it('受け渡し箱から取れなければ何も増えない', async () => {
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
 
     expect(await receiveTab({ paths: [], transfer: 99 })).toBe(false);
 

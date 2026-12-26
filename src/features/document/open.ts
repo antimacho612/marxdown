@@ -1,6 +1,6 @@
 /** 履歴やスクロール位置の扱いが入口ごとに分かれないよう、文書を開く処理はすべてここを通す。 */
-import { pushHistory } from '@/features/history';
 import { enhance, paint, paintMarp, scrollToAnchor } from '@/features/preview';
+import { viewStore } from '@/features/view';
 import { t } from '@/i18n';
 import { dirOf } from '@/lib/path';
 import { refreshOutline, refreshSearch } from '@/lib/refresh';
@@ -12,26 +12,22 @@ import { getPlatform, type DocumentPayload, type Encoding } from '@/platform';
 import { restoreUnsaved, type UnsavedState } from './dirty';
 import { confirmDiscard } from './discard';
 import { loadMarpThemes } from './marp-themes';
-import { beginOpen, commitOpen } from './navigation';
+import { beginOpen, cancelPendingOpen, commitOpen, isLeaving } from './navigation';
 import type { DocumentSession, StoredMeta } from './session.svelte';
 import { documentStore, notifyStatus, toMeta, type NoticeAction, type StoredPayload } from './store.svelte';
-import { captureText, isTextUnchanged, showDocument } from './text';
+import { captureText, getDocumentText, isTextUnchanged, showDocument } from './text';
 
 const PREVIEW_SELECTOR = '#mx-preview';
 
 export interface OpenerConfig {
   parser: MarkdownParser;
   onOpened: (meta: StoredMeta, options: { remember: boolean }) => void;
-  /** 表示中の文書を差し替える直前に呼ぶ。別のタブへ移る場合に、表示中のタブの状態を退避する。 */
-  beforeSwitch: (next: DocumentSession) => void;
   onMissing: (path: string) => void;
   /** `document` は `settings` を参照できないため、設定はパースのたびに読む関数で受け取る。 */
   softBreak: () => boolean;
   syntax: () => readonly string[];
   frontMatter?: () => FrontMatterStyle;
   marpThemes?: () => readonly string[];
-  /** 開いた文書を入れるタブ。無ければ作る。 */
-  target: () => DocumentSession;
 }
 
 let config: OpenerConfig | null = null;
@@ -55,21 +51,14 @@ export function getParseOptions(): ParseOptions {
 
 export interface OpenOptions {
   startedAt?: number;
-  resetScroll?: boolean;
-  /** NOTE: `resetScroll` と同時に指定しない。 */
-  restoreScroll?: number;
+  /** 省略すると、スクロール位置を変えない。 */
+  scrollTop?: number;
   remember?: boolean;
   confirm?: boolean;
-  /** NOTE: `restoreScroll` と同時に指定しない。 */
   anchor?: string;
   history?: boolean;
   /** 開いた直後に戻す未保存の状態。省略すると、ディスクと一致した状態から始める。 */
   unsaved?: UnsavedState;
-  /**
-   * 表示中の文書の読み直しか。
-   * 別のタブへの切り替えを待っている間は、切り替え先のタブを上書きしないよう何もしない。
-   */
-  inPlace?: boolean;
   /** 読み込みを待つ間に、置き換える文書が編集されたときに呼ぶ。省略すると、破棄してよいかを尋ねる。 */
   onEdited?: () => void;
   trace?: boolean;
@@ -101,7 +90,12 @@ export function isOpened(result: OpenResult): result is OpenOutcome {
   return result !== null && result !== 'superseded';
 }
 
-export async function openDocument(payload: StoredPayload, options: OpenOptions = {}): Promise<OpenResult> {
+/** `session` に文書を入れて表示する。 */
+export async function openDocument(
+  session: DocumentSession,
+  payload: StoredPayload,
+  options: OpenOptions = {},
+): Promise<OpenResult> {
   const opener = config;
   if (!opener) throw new Error('configureOpener が呼ばれていない');
 
@@ -115,11 +109,11 @@ export async function openDocument(payload: StoredPayload, options: OpenOptions 
     marpThemes: () => loadMarpThemes(opener.marpThemes?.() ?? [], true),
   });
 
-  const session = opener.target();
   const isShown = commitOpen();
-  opener.beforeSwitch(session);
+  stashShown(session);
 
-  if (options.history !== false && payload.path !== null) pushHistory(session.id, payload.path, previewScrollTop());
+  if (options.history !== false && payload.path !== null) session.history.push(payload.path, scrollTopOf(session));
+  if (options.scrollTop !== undefined) session.scrollTop = options.scrollTop;
 
   const meta = toMeta(payload);
   session.meta = meta;
@@ -142,8 +136,7 @@ export async function openDocument(payload: StoredPayload, options: OpenOptions 
 
     const marp = parsed.marp ? await paintMarp(container, parsed.marp, dirOf(payload.path ?? '')) : null;
     const result = marp ?? paint(container, parsed.chunks, parsed.frontMatterHtml, parsed.blocks);
-    if (options.resetScroll === true) container.scrollTop = 0;
-    else if (options.restoreScroll !== undefined) container.scrollTop = options.restoreScroll;
+    if (options.scrollTop !== undefined) container.scrollTop = options.scrollTop;
 
     documentStore.frontMatter = parsed.frontMatter;
     documentStore.textStats = parsed.textStats;
@@ -179,9 +172,8 @@ export async function openDocument(payload: StoredPayload, options: OpenOptions 
         anchorPending = !scrollToAnchor(container, options.anchor);
       }
       // 段階的描画の途中では `scrollHeight` が足りず復元位置が切り詰められるため、全部入った後に設定し直す。
-      if (options.restoreScroll !== undefined && container.scrollTop < options.restoreScroll) {
-        container.scrollTop = options.restoreScroll;
-      }
+      const { scrollTop = 0 } = options;
+      if (scrollTop > 0 && container.scrollTop < scrollTop) container.scrollTop = scrollTop;
       if (options.trace === true) mark('T8-all', `${(at - startedAt).toFixed(1)}ms`);
       return at;
     });
@@ -198,16 +190,15 @@ export async function openDocument(payload: StoredPayload, options: OpenOptions 
   }
 }
 
-export async function openPath(path: string, options: OpenOptions = {}): Promise<OpenResult> {
-  if (options.confirm !== false && !(await confirmDiscard())) return null;
-  return readAndOpen(path, options);
+/** 表示中の文書を置き換える場合は、未保存の内容を破棄してよいかを先に尋ねる。 */
+export async function openPath(session: DocumentSession, path: string, options: OpenOptions = {}): Promise<OpenResult> {
+  if (options.confirm !== false && isReplacing(session) && !(await confirmDiscard())) return null;
+  return readAndOpen(session, path, options);
 }
 
-async function readAndOpen(path: string, options: OpenOptions): Promise<OpenResult> {
-  if (options.inPlace === true && !replacesShown()) return 'superseded';
-
+async function readAndOpen(session: DocumentSession, path: string, options: OpenOptions): Promise<OpenResult> {
   const startedAt = options.startedAt ?? performance.now();
-  const isLatest = beginOpen();
+  const isLatest = beginOpen(session);
   const before = captureText();
   const eolBefore = documentStore.eolOverride;
 
@@ -216,6 +207,7 @@ async function readAndOpen(path: string, options: OpenOptions): Promise<OpenResu
     payload = await getPlatform().readDocument(path, options.encoding);
   } catch (e) {
     if (!isLatest()) return 'superseded';
+    cancelPendingOpen();
     const kind = kindOf(e);
     const missing = kind === 'not-found' && config !== null;
     documentStore.notice = {
@@ -232,18 +224,43 @@ async function readAndOpen(path: string, options: OpenOptions): Promise<OpenResu
   // 読み込みを待つ間の編集は、尋ねずに破棄しない（F-EDIT-03）。
   // 別のタブへ開く場合は、表示中の文書がタブとして残るため対象外である。
   const edited = documentStore.eolOverride !== eolBefore || !isTextUnchanged(before);
-  if (edited && replacesShown()) {
-    if (options.onEdited === undefined) return openPath(path, { ...options, confirm: true });
+  if (edited && isReplacing(session)) {
+    cancelPendingOpen();
+    if (options.onEdited === undefined) return openPath(session, path, { ...options, confirm: true });
     options.onEdited();
     return null;
   }
 
-  return openDocument(payload, { resetScroll: true, ...options, startedAt });
+  return openDocument(session, payload, { scrollTop: 0, ...options, startedAt });
 }
 
-function replacesShown(): boolean {
-  const { session } = documentStore;
-  return session.meta !== null && !session.closed && config?.target() === session;
+function isReplacing(session: DocumentSession): boolean {
+  return documentStore.session === session && session.meta !== null && !session.closed;
+}
+
+/**
+ * 表示中の文書を、表示する位置を保ったまま読み直す。
+ * 別のタブへの切り替えを待っている間は、その読み込みを妨げないよう何もしない。
+ */
+export async function rereadPath(
+  session: DocumentSession,
+  path: string,
+  options: Pick<OpenOptions, 'encoding' | 'confirm' | 'onEdited' | 'remember'> = {},
+): Promise<OpenResult> {
+  if (session.closed || isLeaving(session)) return 'superseded';
+  return openPath(session, path, { remember: false, ...options, scrollTop: scrollTopOf(session), history: false });
+}
+
+/**
+ * 別の文書へ移る直前に、画面とエディターが持つ値を、表示中の文書へ控える。
+ * 読み込みを待つ間の編集も含めるため、切り替えを始めた時点ではなく、読み込みが終わった時点で呼ぶ。
+ */
+function stashShown(next: DocumentSession): void {
+  const shown = documentStore.session;
+  if (shown === next || shown.closed || shown.meta === null) return;
+
+  shown.scrollTop = scrollTopOf(shown);
+  shown.text = shown.isDirty || shown.meta.path === null ? getDocumentText() : null;
 }
 
 export function externalOpenActions(path: string): NoticeAction[] {
@@ -267,26 +284,13 @@ export function externalOpenActions(path: string): NoticeAction[] {
   ];
 }
 
-export async function openViaDialog(): Promise<OpenResult> {
-  const picked = await getPlatform().pickFile();
-  if (picked === null) return null;
-  return openPath(picked);
-}
-
 export async function reloadCurrent(options: ReloadOptions = {}): Promise<OpenResult> {
-  const meta = documentStore.meta;
-  if (meta === null) return null;
-  if (meta.path === null) return null;
+  const { session } = documentStore;
+  const path = session.meta?.path ?? null;
+  if (path === null) return null;
 
-  const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
-
-  const outcome = await openPath(meta.path, {
+  const outcome = await rereadPath(session, path, {
     ...(options.encoding && { encoding: options.encoding }),
-    resetScroll: false,
-    restoreScroll: container?.scrollTop ?? 0,
-    remember: false,
-    history: false,
-    inPlace: true,
     ...(options.confirm === false && { confirm: false }),
     ...(options.onEdited && { onEdited: options.onEdited }),
   });
@@ -303,8 +307,10 @@ async function watch(path: string): Promise<void> {
   }
 }
 
-export function previewScrollTop(): number {
-  return document.querySelector<HTMLElement>(PREVIEW_SELECTOR)?.scrollTop ?? 0;
+/** Edit ではプレビューが非表示で位置を持たないため、控えた値を返す。 */
+export function scrollTopOf(session: DocumentSession): number {
+  if (documentStore.session !== session || viewStore.mode === 'edit') return session.scrollTop;
+  return document.querySelector<HTMLElement>(PREVIEW_SELECTOR)?.scrollTop ?? session.scrollTop;
 }
 
 function traceMark(options: OpenOptions, id: string, note?: string): void {

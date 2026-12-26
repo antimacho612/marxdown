@@ -8,7 +8,7 @@
 
   import { loadHandoff } from './join-window';
   import { moveTabToSatellite } from './new-window';
-  import { activateTab, closeTab, moveTab, tabsStore, type Tab } from './tabs.svelte';
+  import { workspace, type Tab } from './workspace.svelte';
 
   /** 並べ替えと判断するまでの移動量（px）。 */
   const DRAG_THRESHOLD = 6;
@@ -55,7 +55,7 @@
 
     if (outside(event)) {
       away = true;
-      const tab = tabsStore.tabs.find((t) => t.id === dragging);
+      const tab = workspace.tabs.find((t) => t.id === dragging);
       if (tab === undefined) return;
       const shown = { name: nameOf(tab), dirty: tab.isDirty };
       void loadHandoff().then((module) => module.trackOutside(shown));
@@ -63,7 +63,7 @@
     }
 
     comeBack();
-    moveTab(dragging, indexAt(event.clientX));
+    workspace.move(dragging, indexAt(event.clientX));
   }
 
   function comeBack(): void {
@@ -117,7 +117,7 @@
       return;
     }
     // タブが 1 枚だけのサテライトの中で離したときは、同じ窓を作り直すだけになる。
-    if (!leftWindow && isSatellite() && tabsStore.tabs.length === 1) return;
+    if (!leftWindow && isSatellite() && workspace.tabs.length === 1) return;
     await moveTabToSatellite(id, position);
   }
 
@@ -127,7 +127,7 @@
       moved = false;
       return;
     }
-    void activateTab(tab.id);
+    void workspace.activate(tab.id);
   }
 
   function indexAt(x: number): number {
@@ -158,8 +158,8 @@
   });
 
   $effect(() => {
-    const count = tabsStore.tabs.length;
-    const active = tabsStore.activeId;
+    const count = workspace.tabs.length;
+    const active = workspace.activeId;
     if (count === 0 || active === null) return;
     strip?.querySelector('.mx-tab--active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     measureOverflow();
@@ -207,9 +207,9 @@
   bind:this={strip}
   onscroll={measureOverflow}
 >
-  {#each tabsStore.tabs as tab (tab.id)}
+  {#each workspace.tabs as tab (tab.id)}
     {@const name = nameOf(tab)}
-    {@const active = tab.id === tabsStore.activeId}
+    {@const active = tab.id === workspace.activeId}
     <div
       class="mx-tab"
       class:mx-tab--active={active}
@@ -237,7 +237,7 @@
         class="mx-tab__close"
         title={t.tab.close(name)}
         aria-label={t.tab.close(name)}
-        onclick={() => void closeTab(tab.id)}
+        onclick={() => void workspace.close(tab.id)}
       >
         <CloseIcon />
       </button>

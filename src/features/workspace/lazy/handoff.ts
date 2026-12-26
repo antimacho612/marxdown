@@ -2,28 +2,23 @@ import { documentStore } from '@/features/document';
 import { t } from '@/i18n';
 import { getPlatform, type Rgb, type TabArrival, type TabDragGhost } from '@/platform';
 
-import { prepareHandoff, releaseMovedTab, takeTabTransfer, type TabTransfer } from '../new-window';
-import { closeTab, openInNewTab, openPathsInTabs, tabsStore } from '../tabs.svelte';
+import { handOff, takeTabTransfer, type TabTransfer } from '../new-window';
+import { workspace } from '../workspace.svelte';
 
-/** 移す先が見つからないときにタブを失わないよう、渡してから閉じる。 */
 export async function moveTabToWindow(id: number, target: string): Promise<boolean> {
-  const tab = tabsStore.tabs.find((t) => t.id === id);
-  if (tab === undefined) return false;
-
-  const handoff = await prepareHandoff(tab);
-  if (handoff === null) return false;
-
-  try {
-    await getPlatform().sendTabToWindow(target, handoff);
-  } catch {
-    documentStore.notice = { level: 'error', message: t.window.moveFailed };
-    return false;
-  }
-  return releaseMovedTab(id);
+  return handOff(id, async (handoff) => {
+    try {
+      await getPlatform().sendTabToWindow(target, handoff);
+      return true;
+    } catch {
+      documentStore.notice = { level: 'error', message: t.window.moveFailed };
+      return false;
+    }
+  });
 }
 
 export async function receiveTab(arrival: TabArrival): Promise<boolean> {
-  if (arrival.transfer === null) return openPathsInTabs(arrival.paths);
+  if (arrival.transfer === null) return workspace.openPaths(arrival.paths);
 
   const transfer = await takeTabTransfer(arrival.transfer);
   return transfer === null ? false : adopt(transfer);
@@ -31,19 +26,19 @@ export async function receiveTab(arrival: TabArrival): Promise<boolean> {
 
 async function adopt(transfer: TabTransfer): Promise<boolean> {
   const { path } = transfer.meta;
-  const same = path === null ? undefined : tabsStore.tabs.find((tab) => tab.meta.path === path);
+  const same = path === null ? undefined : workspace.tabs.find((tab) => tab.meta.path === path);
 
-  const opened = await openInNewTab(
+  const opened = await workspace.openPayload(
     { ...transfer.meta, content: transfer.text },
     {
-      restoreScroll: transfer.scrollTop,
+      scrollTop: transfer.scrollTop,
       remember: false,
       unsaved: { textDirty: transfer.dirty, eolOverride: transfer.eolOverride },
     },
   );
   if (!opened) return false;
 
-  if (same !== undefined && !same.isDirty) await closeTab(same.id, { confirm: false, remember: false });
+  if (same !== undefined && !same.isDirty) await workspace.close(same.id, { confirm: false, remember: false });
   return true;
 }
 

@@ -24,10 +24,11 @@ export {
   isOpened,
   openDocument,
   openPath,
-  openViaDialog,
-  previewScrollTop,
   reloadCurrent,
+  scrollTopOf,
   type OpenerConfig,
+  type OpenOptions,
+  type OpenResult,
 } from './open';
 export { saveAsSafely, saveCurrent, saveSafely } from './save';
 export { DocumentSession, type StoredMeta } from './session.svelte';

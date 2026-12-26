@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recentStore, resetTabs, workspaceOpenerHooks } from '@/features/workspace';
+import { recentHooks, recentStore, workspace } from '@/features/workspace';
 import { t } from '@/i18n';
 import type { MarkdownParser } from '@/markdown/parser';
 import type { ParseResult } from '@/markdown/protocol';
 import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
 
 import { setDirty } from './dirty';
-import { configureOpener, openDocument, openPath, openViaDialog, reloadCurrent } from './open';
+import { configureOpener, reloadCurrent } from './open';
 import { documentStore } from './store.svelte';
 
 const original = getPlatform();
@@ -78,8 +78,8 @@ beforeEach(() => {
   setDirty(false);
   recentStore.entries = [];
 
-  resetTabs();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...workspaceOpenerHooks() });
+  workspace.reset();
+  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
 });
 
 afterEach(() => {
@@ -87,13 +87,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('install', () => {
+describe('openHere', () => {
   it('読み込み → パース → 描画 → 派生状態の更新まで一度に進む', async () => {
     install();
 
-    const outcome = await openPath('C:/work/a.md');
+    const outcome = await workspace.openHere('C:/work/a.md');
 
-    expect(outcome).not.toBeNull();
+    expect(outcome).toBe(true);
     expect(documentStore.meta?.path).toBe('C:/work/a.md');
     expect(documentStore.outline).toHaveLength(1);
     expect(documentStore.stats?.chunks).toBe(1);
@@ -103,7 +103,7 @@ describe('install', () => {
   it('開いたファイルを最近開いたファイルに積む (F-OPEN-09)', async () => {
     const spies = install();
 
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
 
     expect(spies.pushRecent).toHaveBeenCalledWith('C:/work/a.md');
     expect(recentStore.entries[0]?.path).toBe('C:/work/a.md');
@@ -112,7 +112,7 @@ describe('install', () => {
   it('remember: false なら履歴に積まない', async () => {
     const spies = install();
 
-    await openDocument(payload('C:/work/a.md'), { remember: false });
+    await workspace.openPayload(payload('C:/work/a.md'), { remember: false });
 
     expect(spies.pushRecent).not.toHaveBeenCalled();
   });
@@ -121,7 +121,7 @@ describe('install', () => {
     install();
     documentStore.notice = { level: 'error', message: '前のエラー' };
 
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
 
     expect(documentStore.notice).toBeNull();
   });
@@ -131,9 +131,9 @@ describe('install', () => {
       readDocument: vi.fn(() => Promise.reject({ kind: 'permission-denied', message: 'x' })),
     });
 
-    const outcome = await openPath('C:/work/secret.md');
+    const outcome = await workspace.openHere('C:/work/secret.md');
 
-    expect(outcome).toBeNull();
+    expect(outcome).toBe(false);
     expect(documentStore.meta).toBeNull();
     expect(documentStore.notice?.level).toBe('error');
     expect(documentStore.notice?.message).toContain('C:/work/secret.md');
@@ -144,7 +144,7 @@ describe('install', () => {
       readDocument: vi.fn(() => Promise.reject({ kind: 'not-found', message: 'x' })),
     });
 
-    await openPath('C:/work/gone.md');
+    await workspace.openHere('C:/work/gone.md');
 
     expect(spies.removeRecent).toHaveBeenCalledWith('C:/work/gone.md');
   });
@@ -156,7 +156,7 @@ describe('install', () => {
       openLocalFile,
     });
 
-    await openPath('C:/work/photo.png');
+    await workspace.openHere('C:/work/photo.png');
 
     expect(documentStore.notice?.level).toBe('error');
     expect(documentStore.notice?.message).toBe(t.error.binary('C:/work/photo.png'));
@@ -172,7 +172,7 @@ describe('install', () => {
       readDocument: vi.fn(() => Promise.reject({ kind: 'permission-denied', message: 'x' })),
     });
 
-    await openPath('C:/work/locked.md');
+    await workspace.openHere('C:/work/locked.md');
 
     expect(spies.removeRecent).not.toHaveBeenCalled();
   });
@@ -198,10 +198,10 @@ describe('configureOpener', () => {
       },
       softBreak: () => false,
       syntax: () => [],
-      ...workspaceOpenerHooks(),
+      ...recentHooks(),
     });
 
-    const opening = openDocument(payload('C:/work/a.md'), {
+    const opening = workspace.openPayload(payload('C:/work/a.md'), {
       betweenParseAndPaint: () => order.push('shell'),
     });
 
@@ -227,7 +227,7 @@ describe('openViaDialog', () => {
   it('選ばれたファイルを開く', async () => {
     const spies = install({ pickFile: vi.fn(() => Promise.resolve('C:/work/picked.md')) });
 
-    await openViaDialog();
+    await workspace.openViaDialog();
 
     expect(spies.readDocument).toHaveBeenCalledWith('C:/work/picked.md', undefined);
     expect(documentStore.meta?.path).toBe('C:/work/picked.md');
@@ -236,9 +236,9 @@ describe('openViaDialog', () => {
   it('取り消しは失敗ではない。何も起きず、通知も出ない', async () => {
     const spies = install();
 
-    const outcome = await openViaDialog();
+    const outcome = await workspace.openViaDialog();
 
-    expect(outcome).toBeNull();
+    expect(outcome).toBe(false);
     expect(spies.readDocument).not.toHaveBeenCalled();
     expect(documentStore.notice).toBeNull();
   });
@@ -260,7 +260,7 @@ function trackScrollTop(element: HTMLElement): number[] {
 describe('reloadCurrent', () => {
   it('いま開いているファイルをディスクから読み直す', async () => {
     const spies = install();
-    await openPath('C:/work/b.md');
+    await workspace.openHere('C:/work/b.md');
     spies.readDocument.mockClear();
     spies.pushRecent.mockClear();
 
@@ -278,7 +278,7 @@ describe('reloadCurrent', () => {
     if (!container) throw new Error('#mx-preview が無い');
     const writes = trackScrollTop(container);
 
-    await openPath('C:/work/b.md');
+    await workspace.openHere('C:/work/b.md');
     expect(writes.at(-1)).toBe(0);
 
     container.scrollTop = 400;
@@ -289,7 +289,7 @@ describe('reloadCurrent', () => {
 
   it('再読み込みしたことをステータスバーで伝える（内容が同じでも画面は動かないため）', async () => {
     install();
-    await openPath('C:/work/b.md');
+    await workspace.openHere('C:/work/b.md');
 
     await reloadCurrent();
 
@@ -308,7 +308,7 @@ describe('reloadCurrent', () => {
 
   it('エンコーディングを指定して読み直せる', async () => {
     const spies = install();
-    await openPath('C:/work/b.md');
+    await workspace.openHere('C:/work/b.md');
     spies.readDocument.mockClear();
 
     await reloadCurrent({ encoding: 'shift-jis' });
@@ -318,7 +318,7 @@ describe('reloadCurrent', () => {
 
   it('読み直せなくなっていたら通知を出し、本文はそのまま残す', async () => {
     install();
-    await openPath('C:/work/b.md');
+    await workspace.openHere('C:/work/b.md');
     install({
       readDocument: vi.fn(() => Promise.reject({ kind: 'not-found', message: 'no such file' })),
     });
@@ -334,17 +334,19 @@ describe('reloadCurrent', () => {
 describe('未保存の変更があるとき', () => {
   it('キャンセルされたら、読み込みにも行かない', async () => {
     const spies = install({ confirmDiscard: () => Promise.resolve('cancel' as const) });
+    await workspace.openPayload(payload('C:/notes/b.md'));
     setDirty(true);
 
-    expect(await openPath('C:/notes/a.md')).toBeNull();
+    expect(await workspace.openHere('C:/notes/a.md')).toBe(false);
     expect(spies.readDocument).not.toHaveBeenCalled();
   });
 
   it('「保存しない」なら、そのまま開く', async () => {
     const spies = install({ confirmDiscard: () => Promise.resolve('discard' as const) });
+    await workspace.openPayload(payload('C:/notes/b.md'));
     setDirty(true);
 
-    expect(await openPath('C:/notes/a.md')).not.toBeNull();
+    expect(await workspace.openHere('C:/notes/a.md')).toBe(true);
     expect(spies.readDocument).toHaveBeenCalledOnce();
     expect(documentStore.isDirty).toBe(false);
   });
@@ -352,15 +354,16 @@ describe('未保存の変更があるとき', () => {
   it('ダーティでなければ尋ねない', async () => {
     const confirmDiscard = vi.fn(() => Promise.resolve('cancel' as const));
     install({ confirmDiscard });
+    await workspace.openPayload(payload('C:/notes/b.md'));
 
-    await openPath('C:/notes/a.md');
+    await workspace.openHere('C:/notes/a.md');
 
     expect(confirmDiscard).not.toHaveBeenCalled();
   });
 
   it('再読み込み（F5）でも確認する', async () => {
     install({ confirmDiscard: () => Promise.resolve('cancel' as const) });
-    await openPath('C:/notes/a.md');
+    await workspace.openHere('C:/notes/a.md');
     setDirty(true);
 
     const spies = install({ confirmDiscard: () => Promise.resolve('cancel' as const) });

@@ -8,15 +8,10 @@ import {
   documentStore,
   externalOpenActions,
   installFileWatch,
-  isOpened,
-  openDocument,
-  openPath,
-  previewScrollTop,
   toggleTaskAtLine,
   type StoredPayload,
 } from '@/features/document';
 import { mountEditorLazily, preloadEditor, setSplitSyncLazily } from '@/features/editor';
-import { configureHistory } from '@/features/history';
 import { decideInitialMode, initMode } from '@/features/mode';
 import { initPanes, openLeftPane } from '@/features/panes';
 import { applyZoom, installLinkHandler, installTaskHandler, installWheelZoom } from '@/features/preview';
@@ -32,10 +27,9 @@ import { installUpdateNotice } from '@/features/update';
 import { initSplit, initWindowRole, isSatellite, viewStore } from '@/features/view';
 import {
   installEntryWatch,
-  openPathInNewTab,
   openPathInSatellite,
-  openPathsInTabs,
   receiveTabLazily,
+  recentHooks,
   recentStore,
   restoreSession,
   saveThenCloseWindow,
@@ -45,7 +39,7 @@ import {
   treeDropHandler,
   watchSession,
   watchUnsaved,
-  workspaceOpenerHooks,
+  workspace,
   type TabTransfer,
 } from '@/features/workspace';
 import { t } from '@/i18n';
@@ -88,21 +82,14 @@ export async function startup(renderShell: () => void): Promise<void> {
 
   initSettings(bootstrap);
 
-  // 依存を workspace → document の 1 方向に保つため、注入で繋ぐ。
+  // 依存を workspace → document の 1 方向に保つため、最近開いたファイルの更新は注入で繋ぐ。
   configureOpener({
     parser: createParser(),
     softBreak: () => settingsStore.values['preview.softBreak'],
     syntax: () => enabledSyntax(settingsStore.values),
     frontMatter: () => settingsStore.values['preview.frontMatter'],
     marpThemes: () => settingsStore.values['marp.themes'],
-    ...workspaceOpenerHooks(),
-  });
-
-  // 戻る・進むによる移動は、履歴にも最近開いたファイルにも記録しない。
-  configureHistory({
-    scrollTop: previewScrollTop,
-    reopen: async (path, scrollTop) =>
-      isOpened(await openPath(path, { resetScroll: false, restoreScroll: scrollTop, history: false, remember: false })),
+    ...recentHooks(),
   });
 
   // NOTE: 後回しにすると、描画中のリンク操作でブラウザ既定の遷移が発生し、アプリに戻れない（N-SEC-04）。
@@ -129,11 +116,11 @@ export async function startup(renderShell: () => void): Promise<void> {
   initMode(decideInitialMode(bootstrap, initial));
 
   if (initial) {
-    await openDocument(initial, {
+    await workspace.openPayload(initial, {
       trace: true,
       betweenParseAndPaint: renderShellOnce,
       ...(transferred && {
-        restoreScroll: transferred.scrollTop,
+        scrollTop: transferred.scrollTop,
         remember: false,
         unsaved: { textDirty: transferred.dirty, eolOverride: transferred.eolOverride },
       }),
@@ -142,7 +129,7 @@ export async function startup(renderShell: () => void): Promise<void> {
     renderShellOnce();
   }
 
-  // NOTE: `openDocument` は描画に成功すると通知を閉じるため、その後に出す。
+  // NOTE: 文書を開く処理は描画に成功すると通知を閉じるため、その後に出す。
   reportStartupProblems(bootstrap);
 
   enableThemeNotices();
@@ -191,7 +178,7 @@ async function openRemainingTabs(bootstrap: Bootstrap | null): Promise<void> {
     restoreSession(bootstrap.session, bootstrap.sessionActive);
     return;
   }
-  if (bootstrap.pendingPaths.length > 0) await openPathsInTabs(bootstrap.pendingPaths);
+  if (bootstrap.pendingPaths.length > 0) await workspace.openPaths(bootstrap.pendingPaths);
 }
 
 function installInitialEditor(): void {
@@ -210,7 +197,7 @@ function installLinks(): void {
 
   installLinkHandler(container, {
     currentPath: () => documentStore.meta?.path ?? '',
-    open: (path, anchor) => void openPathInNewTab(path, anchor === undefined ? {} : { anchor }),
+    open: (path, anchor) => void workspace.openPath(path, anchor === undefined ? {} : { anchor }),
     openInNewWindow: (path) => void openPathInSatellite(path),
     notify: (notice) => {
       documentStore.notice = notice;
@@ -304,7 +291,7 @@ function installOpenRequestHandler(): void {
     if (path === undefined) return;
 
     const warmStart = performance.now();
-    void openPathsInTabs(req.paths).then(async (opened) => {
+    void workspace.openPaths(req.paths).then(async (opened) => {
       if (!opened) return opened;
 
       const fromEvent = performance.now() - warmStart;
@@ -361,5 +348,5 @@ async function openDropped(paths: readonly string[]): Promise<void> {
       files.push(path);
     }
   }
-  if (files.length > 0) await openPathsInTabs(files);
+  if (files.length > 0) await workspace.openPaths(files);
 }

@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { configureOpener, documentStore, openPath, previewScrollTop, reloadCurrent } from '@/features/document';
-import { resetTabs, tabsStore, workspaceOpenerHooks } from '@/features/workspace';
+import { configureOpener, documentStore, reloadCurrent } from '@/features/document';
 import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type DocumentPayload, type Platform } from '@/platform';
 
-import { canGoBack, canGoForward, resetHistory } from './history';
-import { configureHistory, goBack, goForward } from './navigate';
+import { recentHooks } from './opened';
+import { workspace } from './workspace.svelte';
 
 const original = getPlatform();
 
@@ -76,15 +75,9 @@ beforeEach(() => {
     },
   });
 
-  resetTabs();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...workspaceOpenerHooks() });
-  configureHistory({
-    scrollTop: previewScrollTop,
-    reopen: async (path, scrollTop) =>
-      Boolean(await openPath(path, { resetScroll: false, restoreScroll: scrollTop, history: false, remember: false })),
-  });
+  workspace.reset();
+  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
   documentStore.meta = null;
-  resetHistory();
 });
 
 afterEach(() => {
@@ -94,65 +87,65 @@ afterEach(() => {
 
 describe('戻る / 進む (F-NAV-07 / Alt+← / Alt+→)', () => {
   it('リンクで辿った先から元のファイルへ戻れる', async () => {
-    await openPath('a.md');
-    await openPath('b.md');
+    await workspace.openHere('a.md');
+    await workspace.openHere('b.md');
 
-    await goBack(tabsStore.activeId);
+    await workspace.goBack();
 
     expect(documentStore.meta?.path).toBe('a.md');
-    expect(canGoForward(tabsStore.activeId)).toBe(true);
+    expect(workspace.active?.history.canGoForward).toBe(true);
 
-    await goForward(tabsStore.activeId);
+    await workspace.goForward();
 
     expect(documentStore.meta?.path).toBe('b.md');
   });
 
   it('読んでいた位置ごと戻る', async () => {
-    await openPath('a.md');
+    await workspace.openHere('a.md');
     setScroll(1400);
-    await openPath('b.md');
+    await workspace.openHere('b.md');
 
     expect(container.scrollTop).toBe(0);
 
-    await goBack(tabsStore.activeId);
+    await workspace.goBack();
 
     expect(container.scrollTop).toBe(1400);
   });
 
   it('再読み込み（F5 / 外部変更）は履歴に積まない', async () => {
-    await openPath('a.md');
-    await openPath('b.md');
+    await workspace.openHere('a.md');
+    await workspace.openHere('b.md');
 
     await reloadCurrent();
     await reloadCurrent();
 
-    await goBack(tabsStore.activeId);
+    await workspace.goBack();
 
     expect(documentStore.meta?.path).toBe('a.md');
-    expect(canGoBack(tabsStore.activeId)).toBe(false);
+    expect(workspace.active?.history.canGoBack).toBe(false);
   });
 
   it('履歴を辿る移動そのものは履歴に積まない', async () => {
-    await openPath('a.md');
-    await openPath('b.md');
+    await workspace.openHere('a.md');
+    await workspace.openHere('b.md');
 
-    await goBack(tabsStore.activeId);
-    await goBack(tabsStore.activeId);
+    await workspace.goBack();
+    await workspace.goBack();
 
     expect(documentStore.meta?.path).toBe('a.md');
   });
 
   it('戻った先が消えていたら、押した回数と段数がずれない', async () => {
-    await openPath('a.md');
-    await openPath('b.md');
-    await openPath('c.md');
+    await workspace.openHere('a.md');
+    await workspace.openHere('b.md');
+    await workspace.openHere('c.md');
     missing.add('b.md');
 
-    await goBack(tabsStore.activeId);
+    await workspace.goBack();
 
     expect(documentStore.meta?.path).toBe('c.md');
     expect(documentStore.notice?.level).toBe('error');
 
-    expect(canGoBack(tabsStore.activeId)).toBe(true);
+    expect(workspace.active?.history.canGoBack).toBe(true);
   });
 });

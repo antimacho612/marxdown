@@ -1,11 +1,10 @@
 /** ファイルツリーを持たないサテライトにも必要なため、遅延チャンクに置かない。 */
-import { relocateHistory } from '@/features/history';
 import { relocatePath } from '@/lib/path';
 import { getPlatform, type Moved } from '@/platform';
 
 import { recentStore } from './recent.svelte';
-import { relocateTabs } from './tabs.svelte';
 import { relocateTree } from './tree.svelte';
+import { workspace } from './workspace.svelte';
 
 function relocateBy(moves: readonly Moved[]): (path: string) => string | null {
   return (path) => {
@@ -23,8 +22,7 @@ export function installEntryWatch(): void {
   platform.onEntriesMoved(({ moves, recent }) => {
     recentStore.entries = recent;
     const relocate = relocateBy(moves);
-    relocateTabs(relocate);
-    relocateHistory(relocate);
+    workspace.relocate(relocate);
     void relocateTree(relocate);
   });
 

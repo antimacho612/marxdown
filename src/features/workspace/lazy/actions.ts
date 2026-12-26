@@ -5,8 +5,8 @@ import { dirOf, relocatePath, splitPath } from '@/lib/path';
 import { getPlatform, type DirEntry } from '@/platform';
 
 import { openPathInSatellite } from '../new-window';
-import { openPathInNewTab, tabsStore } from '../tabs.svelte';
 import { expandDir, refreshDirs, treeStore } from '../tree.svelte';
+import { workspace } from '../workspace.svelte';
 import { toAsciiTree } from './ascii-tree';
 import { visibleTree } from './filter.svelte';
 import { markdownLink, relativeToRoot } from './link';
@@ -65,7 +65,7 @@ export async function commitCreate(parent: string, dir: boolean, typed: string):
       return;
     }
     focusLater(created);
-    if (!dir) await openPathInNewTab(created);
+    if (!dir) await workspace.openPath(created);
   } catch (e) {
     fail(e, name);
   }
@@ -89,7 +89,7 @@ export async function commitRename(path: string, name: string): Promise<void> {
 }
 
 function hasDirtyTab(paths: readonly string[]): boolean {
-  return tabsStore.tabs.some((tab) => {
+  return workspace.tabs.some((tab) => {
     const path = tab.meta.path;
     return path !== null && tab.isDirty && paths.some((target) => relocatePath(path, target, target) !== null);
   });
@@ -251,5 +251,5 @@ export async function revealEntry(path: string): Promise<void> {
 }
 
 export function openEntry(path: string, satellite = false): void {
-  void (satellite ? openPathInSatellite(path) : openPathInNewTab(path));
+  void (satellite ? openPathInSatellite(path) : workspace.openPath(path));
 }

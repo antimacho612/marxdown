@@ -1,5 +1,7 @@
 import type { DocumentMeta, Eol } from '@/platform';
 
+import { VisitHistory } from './history';
+
 /** `path` が `null` なのは、一度も保存していない文書だけである。 */
 export type StoredMeta = Omit<DocumentMeta, 'path'> & { path: string | null };
 
@@ -17,7 +19,9 @@ export class DocumentSession {
 
   /** NOTE: リアクティブにしない（ADR-0005）。Monaco のモデルが本文を持つ間と、ディスクから読み直せる間は `null` にする。 */
   text: string | null = null;
+  /** 表示中は画面が持つ値が正しいため、`scrollTopOf` で読む。 */
   scrollTop = 0;
+  readonly history = new VisitHistory();
 
   /** 本文がどの文書のものかを表す。`meta.path` と違い、名前を付けて保存しても本文を付け替えるまで変わらない。 */
   documentId: string;

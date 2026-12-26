@@ -2,12 +2,12 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { configureOpener, documentStore, openPath, setDirty } from '@/features/document';
+import { configureOpener, documentStore, setDirty } from '@/features/document';
 import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
 
-import { workspaceOpenerHooks } from '../opened';
-import { activateTab, closeTab, openPathInNewTab, reopenClosedTab, resetTabs, tabsStore } from '../tabs.svelte';
+import { recentHooks } from '../opened';
+import { workspace } from '../workspace.svelte';
 import { keepTab, keepTabOf, openPathInTemporaryTab } from './temporary-tab.svelte';
 
 const original = getPlatform();
@@ -68,8 +68,8 @@ beforeEach(() => {
   documentStore.meta = null;
   documentStore.eolOverride = null;
   setDirty(false);
-  resetTabs();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...workspaceOpenerHooks() });
+  workspace.reset();
+  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
 });
 
 afterEach(() => {
@@ -78,16 +78,16 @@ afterEach(() => {
 });
 
 function strip(): string[] {
-  return tabsStore.tabs.map((tab) => `${tab.meta.path ?? ''}${tab.temporary ? '*' : ''}`);
+  return workspace.tabs.map((tab) => `${tab.meta.path ?? ''}${tab.temporary ? '*' : ''}`);
 }
 
 describe('仮タブ (ADR-0025)', () => {
   it('次の仮タブで同じ位置が置き換わる', async () => {
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     await openPathInTemporaryTab('C:/work/b.md');
     expect(strip()).toEqual(['C:/work/a.md', 'C:/work/b.md*']);
 
-    await activateTab(tabsStore.tabs[0]?.id ?? 0);
+    await workspace.activate(workspace.tabs[0]?.id ?? 0);
     await openPathInTemporaryTab('C:/work/c.md');
     expect(strip()).toEqual(['C:/work/a.md', 'C:/work/c.md*']);
     expect(documentStore.meta?.path).toBe('C:/work/c.md');
@@ -96,26 +96,26 @@ describe('仮タブ (ADR-0025)', () => {
   it('置き換えた仮タブは「閉じたタブを再度開く」に載らない', async () => {
     await openPathInTemporaryTab('C:/work/a.md');
     await openPathInTemporaryTab('C:/work/b.md');
-    expect(await reopenClosedTab()).toBe(false);
+    expect(await workspace.reopenClosed()).toBe(false);
   });
 
   it('既に開いているファイルは、切り替えるだけで仮タブにしない', async () => {
-    await openPath('C:/work/a.md');
-    await openPathInNewTab('C:/work/b.md');
+    await workspace.openHere('C:/work/a.md');
+    await workspace.openPath('C:/work/b.md');
     await openPathInTemporaryTab('C:/work/a.md');
     expect(strip()).toEqual(['C:/work/a.md', 'C:/work/b.md']);
-    expect(tabsStore.active?.meta.path).toBe('C:/work/a.md');
+    expect(workspace.active?.meta.path).toBe('C:/work/a.md');
   });
 
   it('続けてクリックしても、仮タブは 1 枚に保たれる', async () => {
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     await Promise.all([openPathInTemporaryTab('C:/work/b.md'), openPathInTemporaryTab('C:/work/c.md')]);
-    expect(tabsStore.tabs.filter((tab) => tab.temporary)).toHaveLength(1);
+    expect(workspace.tabs.filter((tab) => tab.temporary)).toHaveLength(1);
   });
 
   it('保持すると通常のタブになり、次の仮タブは別に開く', async () => {
     await openPathInTemporaryTab('C:/work/a.md');
-    keepTab(tabsStore.activeId ?? 0);
+    keepTab(workspace.activeId ?? 0);
     await openPathInTemporaryTab('C:/work/b.md');
     expect(strip()).toEqual(['C:/work/a.md', 'C:/work/b.md*']);
   });
@@ -135,7 +135,7 @@ describe('仮タブ (ADR-0025)', () => {
   });
 
   it('ダーティなタブから仮タブへ切り替えても、仮タブは固定されない', async () => {
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     setDirty(true);
     await openPathInTemporaryTab('C:/work/b.md');
     flushSync();
@@ -143,9 +143,9 @@ describe('仮タブ (ADR-0025)', () => {
   });
 
   it('仮タブを閉じると、次は末尾に開く', async () => {
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     await openPathInTemporaryTab('C:/work/b.md');
-    await closeTab(tabsStore.activeId ?? 0);
+    await workspace.close(workspace.activeId ?? 0);
     await openPathInTemporaryTab('C:/work/c.md');
     expect(strip()).toEqual(['C:/work/a.md', 'C:/work/c.md*']);
   });
