@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # NOTE: push の実行を取り消すと、PR が共有するキャッシュが保存されない。
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  # NOTE: push の実行を取り消したり待たせたりすると、PR が共有するキャッシュの保存が遅れるため、コミットごとに分ける。
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   frontend:
@@ -68,16 +68,13 @@ jobs:
           # Windows 第一優先（Design Brief §12）
           - name: Rust Core
             os: windows-latest
-          - name: Rust Core (macos-latest)
-            os: macos-latest
           - name: Rust Core (ubuntu-latest)
             os: ubuntu-latest
     runs-on: ${{ matrix.os }}
-    env:
-      # デバッグ情報は CI では使わず、ビルドとキャッシュの展開を遅くする。
+    env: &rust-env # デバッグ情報は CI では使わず、ビルドとキャッシュの展開を遅くする。
       CARGO_PROFILE_DEV_DEBUG: 0
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
-    steps:
+    steps: &rust-steps
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 2
@@ -127,6 +124,14 @@ jobs:
         if: steps.scope.outputs.rust == 'true'
         working-directory: src-tauri
         run: cargo test
+
+  # NOTE: macOS のランナーは割り当てられずに失敗することがあるため、必須チェックになる main 以外への PR では動かさない。
+  rust-macos:
+    name: Rust Core (macos-latest)
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: macos-latest
+    env: *rust-env
+    steps: *rust-steps
 
   bundle:
     name: 配布物 (${{ matrix.os }})
