@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 
 import { nameProblem } from '@/features/workspace/lazy/name';
 import { DEFAULT_PANES, SPLIT_DEFAULT, SPLIT_MAX, SPLIT_MIN } from '@/platform';
-import { SETTINGS_SCHEMA } from '@/platform/settings-schema';
 
 import { PANE_WIDTH_DEFAULT, PANE_WIDTH_MAX, PANE_WIDTH_MIN } from '../src/features/panes/panes';
 import { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from '../src/features/preview/zoom';
@@ -25,8 +24,6 @@ function numbers(source: string, name: string): number[] {
 }
 
 const STORE = read('src-tauri/src/store.rs');
-const SCHEMA = read('src-tauri/src/settings/schema.rs');
-const GLOB = read('src-tauri/src/glob.rs');
 const FSOPS = read('src-tauri/src/fsops.rs');
 
 describe('Rust 側と同じ値を持つ定数', () => {
@@ -44,36 +41,6 @@ describe('Rust 側と同じ値を持つ定数', () => {
     ['SPLIT_MAX', SPLIT_MAX],
   ])('store.rs の %s', (name, value) => {
     expect(numbers(STORE, name)).toEqual([value]);
-  });
-
-  it('数値の設定の許容範囲', () => {
-    const ranges = new Map(
-      Array.from(SCHEMA.matchAll(/take_(?:number|int)\(\s*&mut map,\s*(KEY_\w+),\s*(\w+_RANGE)/g), ([, key, range]) => [
-        JSON.parse(constant(SCHEMA, key ?? '')) as string,
-        numbers(SCHEMA, range ?? ''),
-      ]),
-    );
-    const expected = Object.entries(SETTINGS_SCHEMA).flatMap(([key, entry]) =>
-      entry.kind === 'number' ? [[key, [entry.min, entry.max]] as const] : [],
-    );
-
-    expect(Object.fromEntries(ranges)).toEqual(Object.fromEntries(expected));
-  });
-
-  it('配列の設定の上限', () => {
-    const rulers = SETTINGS_SCHEMA['editor.rulers'];
-    const exclude = SETTINGS_SCHEMA['explorer.exclude'];
-    const locales = SETTINGS_SCHEMA['editor.wordSegmenterLocales'];
-    const themes = SETTINGS_SCHEMA['marp.themes'];
-
-    expect([rulers.min, rulers.max]).toEqual(numbers(SCHEMA, 'RULER_RANGE'));
-    expect([rulers.maxLength]).toEqual(numbers(SCHEMA, 'RULERS_MAX'));
-    expect([exclude.maxLength]).toEqual(numbers(GLOB, 'MAX_PATTERNS'));
-    expect([exclude.maxItemLength]).toEqual(numbers(GLOB, 'MAX_PATTERN_LEN'));
-    expect([locales.maxLength]).toEqual(numbers(SCHEMA, 'WORD_SEGMENTER_LOCALES_MAX'));
-    expect([locales.maxItemLength]).toEqual(numbers(SCHEMA, 'LOCALE_TAG_MAX_LEN'));
-    expect([themes.maxLength]).toEqual(numbers(SCHEMA, 'MARP_THEMES_MAX'));
-    expect([themes.maxItemLength]).toEqual(numbers(SCHEMA, 'MARP_THEME_PATH_MAX_LEN'));
   });
 
   it('ファイル名に使えない文字と予約名', () => {

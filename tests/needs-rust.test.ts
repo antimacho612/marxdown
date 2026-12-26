@@ -42,11 +42,12 @@ describe('needsRust', () => {
     expect(needsRust(paths)).toBe(expected);
   });
 
-  it('生成した型だけの変更でも Rust の検査を行う', () => {
-    expect(needsRust(['src/platform/bindings.ts'])).toBe(true);
-  });
-
-  it.todo('生成した設定の表だけの変更でも Rust の検査を行う');
+  it.each(['src/platform/bindings.ts', 'src/platform/settings-table.ts'])(
+    '生成した %s だけの変更でも Rust の検査を行う',
+    (path) => {
+      expect(needsRust([path])).toBe(true);
+    },
+  );
 
   it('src-tauri が参照する外側のファイルは、変更すると Rust の検査を行う', () => {
     const paths = outsidePaths();

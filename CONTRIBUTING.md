@@ -93,7 +93,7 @@ main へのマージで `.github/workflows/pages.yml` が公開する。
 | ページ | 元になるもの |
 | --- | --- |
 | キーボードショートカット | `docs/keybindings.md` / `docs/keybindings.en.md` |
-| 設定 | `src/platform/settings-schema.ts`・設定画面の並び（`features/settings/lazy/layout.ts`）・`src/i18n/*/settings.ts` |
+| 設定 | `src-tauri/src/settings/schema.rs`・設定画面の並び（`features/settings/lazy/layout.ts`）・`src/i18n/*/settings.ts` |
 | 記法 | 書き方は `site/src/content/syntax.ts`、表示はアプリの Markdown パイプライン |
 | はじめに | `site/src/content/guide/start.*.md` |
 
@@ -116,7 +116,8 @@ Chrome が既定の場所に無いときは、環境変数 `CHROME_PATH` に実�
 Rust 側は `src-tauri/` で `cargo fmt` / `cargo clippy --all-targets -- -D warnings` / `cargo test`。
 
 フロントエンドと受け渡す型は Rust 側が正で、`cargo test` が `src/platform/bindings.ts` に書き出す。
-Rust の型を変えると、生成し直したうえでテストが 1 度失敗する。もう一度実行して通ることを確かめ、差分をコミットする。
+設定の既定値・範囲・選択肢も同じで、`src-tauri/src/settings/schema.rs` の `settings!` に 1 行で書いた定義から `src/platform/settings-table.ts` に書き出す。
+Rust の定義を変えると、生成し直したうえでテストが 1 度失敗する。もう一度実行して通ることを確かめ、差分をコミットする。
 
 ## 計測
 

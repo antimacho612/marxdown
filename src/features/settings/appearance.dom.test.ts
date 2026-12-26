@@ -96,7 +96,7 @@ describe('applyAppearance', () => {
   });
 });
 
-describe('clampSetting (src-tauri/src/settings/schema.rs と揃える)', () => {
+describe('clampSetting', () => {
   it('上下限で潰す', () => {
     expect(clampSetting('preview.fontSize', 0)).toBe(8);
     expect(clampSetting('preview.fontSize', 999)).toBe(72);

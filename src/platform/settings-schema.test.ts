@@ -5,16 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { clampSetting, DEFAULT_SETTINGS, isNumericKey, settingChoices, SETTINGS_SCHEMA } from './settings-schema';
 
-function rustDefaults(): Record<string, unknown> {
-  const path = fileURLToPath(new URL('../../src-tauri/tests/settings-default.json', import.meta.url));
-  return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-}
-
 describe('設定スキーマ', () => {
-  it('既定値が Rust 側の Settings::default() と一致する', () => {
-    expect(DEFAULT_SETTINGS).toEqual(rustDefaults());
-  });
-
   it.each([
     ['--mx-content-width', 'preview.maxWidth', 'ch'],
     ['--mx-font-size-content', 'preview.fontSize', 'px'],
@@ -24,10 +15,6 @@ describe('設定スキーマ', () => {
     const declared = new RegExp(`${property}:\\s*([^;]+);`).exec(tokens)?.[1]?.trim();
 
     expect(declared).toBe(`${DEFAULT_SETTINGS[key]}${unit}`);
-  });
-
-  it('キーの集合が Rust 側と一致する', () => {
-    expect(Object.keys(SETTINGS_SCHEMA).toSorted()).toEqual(Object.keys(rustDefaults()).toSorted());
   });
 
   it('数値の既定値が許容範囲の中にある', () => {

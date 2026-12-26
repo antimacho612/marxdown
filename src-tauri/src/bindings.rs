@@ -1,10 +1,10 @@
-//! コマンドとイベントで WebView と受け渡す型を、TypeScript として書き出す。
+//! コマンドとイベントで WebView と受け渡す型と、設定の表を、TypeScript として書き出す。
 
 use std::{collections::BTreeMap, path::Path};
 
 use ts_rs::{Config, TypeVisitor, TS};
 
-const HEADER: &str = "// `cargo test` が Rust の型から生成する。手で変更しない。\n";
+const HEADER: &str = "// `cargo test` が Rust の定義から生成する。手で変更しない。\n";
 
 struct Declarations {
     config: Config,
@@ -22,7 +22,9 @@ impl TypeVisitor for Declarations {
         }
         let docs = T::docs().unwrap_or_default();
         // 設定を 1 つ増やしたときの差分が 1 行になるよう、引用符の付くキーの前で改行する。
-        let body = T::decl(&self.config).replace(", \"", ",\n\"");
+        let body = T::decl(&self.config)
+            .replace(", \"", ",\n\"")
+            .replace(", \n", ",\n");
         let declaration = format!("{docs}export {body}\n");
         self.found.insert(name, declaration);
         T::visit_dependencies(self);
@@ -41,7 +43,7 @@ macro_rules! declarations {
 }
 
 /// ここから辿れる型も書き出すため、コマンドとイベントが直接受け渡す型だけを並べる。
-fn generate() -> String {
+fn types() -> String {
     let declarations = declarations![
         crate::about::AppInfo,
         crate::about::BundledFile,
@@ -68,20 +70,28 @@ fn generate() -> String {
         crate::OpenRequest,
         crate::TabArrival,
     ];
-    std::iter::once(HEADER.to_owned())
-        .chain(declarations.into_values())
-        .collect::<Vec<_>>()
-        .join("\n")
+    declarations.into_values().collect::<Vec<_>>().join("\n")
 }
 
-#[test]
-fn typescript_bindings_are_up_to_date() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/platform/bindings.ts");
-    let expected = generate();
-    let current = std::fs::read_to_string(&path).unwrap_or_default();
+fn assert_up_to_date(path: &Path, generated: &str) {
+    let expected = format!("{HEADER}\n{generated}");
+    let current = std::fs::read_to_string(path).unwrap_or_default();
     if current.replace("\r\n", "\n") == expected {
         return;
     }
-    std::fs::write(&path, expected).unwrap();
-    panic!("src/platform/bindings.ts を生成し直した。差分をコミットする。");
+    std::fs::write(path, expected).unwrap();
+    panic!("{} を生成し直した。差分をコミットする。", path.display());
+}
+
+#[test]
+fn typescript_types_are_up_to_date() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    assert_up_to_date(&root.join("../src/platform/bindings.ts"), &types());
+}
+
+#[test]
+fn settings_table_is_up_to_date() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let table = crate::settings::table::typescript();
+    assert_up_to_date(&root.join("../src/platform/settings-table.ts"), &table);
 }
