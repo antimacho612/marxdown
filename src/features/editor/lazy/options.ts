@@ -34,6 +34,7 @@ export function editorOptions(values: Settings): EditorOptions {
     wordWrap,
     wordWrapColumn: values['editor.wordWrapColumn'],
     wordWrapIndicator: values['editor.wordWrapIndicator'],
+    wrappingIndent: values['editor.wrappingIndent'],
     tabSize: values['editor.tabSize'],
     insertSpaces: values['editor.insertSpaces'],
     wordSeparators: values['editor.wordSeparators'],
@@ -48,6 +49,8 @@ export function editorOptions(values: Settings): EditorOptions {
       enabled: values['editor.stickyScroll.enabled'],
       defaultModel: 'foldingProviderModel',
     },
+
+    overviewRulerLanes: values['editor.find.showMatchesInScrollbar'] ? 1 : 0,
 
     // NOTE: `updateOptions` は `scrollbar` をオブジェクトごと差し替えるため、`editor.ts` に分けると設定の変更時に既定値へ戻る。
     scrollbar: {

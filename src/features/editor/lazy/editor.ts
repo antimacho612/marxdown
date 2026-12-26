@@ -88,7 +88,6 @@ export function mountEditor(host: HTMLElement): monaco.editor.IStandaloneCodeEdi
 
     ...editorOptions(settingsStore.values),
 
-    overviewRulerLanes: 0,
     overviewRulerBorder: false,
     hideCursorInOverviewRuler: true,
     smoothScrolling: false,

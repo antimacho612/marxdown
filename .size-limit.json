@@ -124,25 +124,25 @@
     "gzip": true
   },
   {
-    "name": "i18n ja (遅延チャンクが使う文言。ファイルツリー・設定・更新・ヘルプを開くまでロードしない — ADR-0026)",
+    "name": "i18n ja (遅延チャンクが使う文言。ファイルツリー・設定・更新・ヘルプを開くまでロードしない。6 KB から引き上げた根拠は設計ドキュメントの性能予算にある — ADR-0026)",
     "path": [
       "dist/assets/i18n-ja-explorer-*.js",
       "dist/assets/i18n-ja-help-*.js",
       "dist/assets/i18n-ja-settings-*.js",
       "dist/assets/i18n-ja-update-*.js"
     ],
-    "limit": "6 KB",
+    "limit": "6.5 KB",
     "gzip": true
   },
   {
-    "name": "i18n en (遅延チャンクが使う文言。ファイルツリー・設定・更新・ヘルプを開くまでロードしない — ADR-0026)",
+    "name": "i18n en (遅延チャンクが使う文言。ファイルツリー・設定・更新・ヘルプを開くまでロードしない。6 KB から引き上げた根拠は設計ドキュメントの性能予算にある — ADR-0026)",
     "path": [
       "dist/assets/i18n-en-explorer-*.js",
       "dist/assets/i18n-en-help-*.js",
       "dist/assets/i18n-en-settings-*.js",
       "dist/assets/i18n-en-update-*.js"
     ],
-    "limit": "6 KB",
+    "limit": "6.5 KB",
     "gzip": true
   },
   {

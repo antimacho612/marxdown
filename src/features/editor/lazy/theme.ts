@@ -116,6 +116,13 @@ function buildTheme(): monaco.editor.IStandaloneThemeData {
       'editor.wordHighlightStrongBackground': readColor('--mx-color-bg-hover', '#e3e6ea'),
       'editor.findMatchBackground': readColor('--mx-color-search-current', '#3b5bdb'),
       'editor.findMatchHighlightBackground': readColor('--mx-color-search-match', '#ffc40073'),
+      'editorOverviewRuler.findMatchForeground': readColor('--mx-color-search-current', '#3b5bdb'),
+      // NOTE: スクロールバーには検索の一致だけを表示するため、同じ場所に描画される他の印は透明にする。
+      'editorOverviewRuler.selectionHighlightForeground': '#00000000',
+      'editorOverviewRuler.wordHighlightForeground': '#00000000',
+      'editorOverviewRuler.wordHighlightStrongForeground': '#00000000',
+      'editorOverviewRuler.wordHighlightTextForeground': '#00000000',
+      'editorOverviewRuler.bracketMatchForeground': '#00000000',
       'scrollbarSlider.background': readColor('--mx-color-border', '#d9dbe0'),
       'scrollbarSlider.hoverBackground': readColor('--mx-color-border', '#d9dbe0'),
       'scrollbarSlider.activeBackground': readColor('--mx-color-border', '#d9dbe0'),

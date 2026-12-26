@@ -10,6 +10,7 @@ pub const KEY_EDITOR_BRACKET_PAIR_COLORIZATION_ENABLED: &str =
 pub const KEY_EDITOR_CURSOR_BLINKING: &str = "editor.cursorBlinking";
 pub const KEY_EDITOR_CURSOR_STYLE: &str = "editor.cursorStyle";
 pub const KEY_EDITOR_CURSOR_SURROUNDING_LINES: &str = "editor.cursorSurroundingLines";
+pub const KEY_EDITOR_FIND_SHOW_MATCHES_IN_SCROLLBAR: &str = "editor.find.showMatchesInScrollbar";
 pub const KEY_EDITOR_FONT_FAMILY: &str = "editor.fontFamily";
 pub const KEY_EDITOR_FONT_LIGATURES: &str = "editor.fontLigatures";
 pub const KEY_EDITOR_FONT_SIZE: &str = "editor.fontSize";
@@ -34,6 +35,7 @@ pub const KEY_EDITOR_WORD_SEPARATORS: &str = "editor.wordSeparators";
 pub const KEY_EDITOR_WORD_WRAP: &str = "editor.wordWrap";
 pub const KEY_EDITOR_WORD_WRAP_COLUMN: &str = "editor.wordWrapColumn";
 pub const KEY_EDITOR_WORD_WRAP_INDICATOR: &str = "editor.wordWrapIndicator";
+pub const KEY_EDITOR_WRAPPING_INDENT: &str = "editor.wrappingIndent";
 
 pub const KEY_EXPLORER_EXCLUDE: &str = "explorer.exclude";
 pub const KEY_EXPLORER_TEMPORARY_TAB: &str = "explorer.temporaryTab";
@@ -152,6 +154,16 @@ pub enum WordWrap {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WrappingIndent {
+    None,
+    #[default]
+    Same,
+    Indent,
+    DeepIndent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LineNumbers {
     Off,
@@ -229,6 +241,8 @@ pub struct Settings {
     pub editor_cursor_style: CursorStyle,
     #[serde(rename = "editor.cursorSurroundingLines")]
     pub editor_cursor_surrounding_lines: f64,
+    #[serde(rename = "editor.find.showMatchesInScrollbar")]
+    pub editor_find_show_matches_in_scrollbar: bool,
     #[serde(rename = "editor.fontFamily")]
     pub editor_font_family: String,
     #[serde(rename = "editor.fontLigatures")]
@@ -278,6 +292,8 @@ pub struct Settings {
     pub editor_word_wrap_column: f64,
     #[serde(rename = "editor.wordWrapIndicator")]
     pub editor_word_wrap_indicator: bool,
+    #[serde(rename = "editor.wrappingIndent")]
+    pub editor_wrapping_indent: WrappingIndent,
 
     #[serde(rename = "explorer.exclude")]
     pub explorer_exclude: Vec<String>,
@@ -350,6 +366,7 @@ impl Default for Settings {
             editor_cursor_blinking: CursorBlinking::default(),
             editor_cursor_style: CursorStyle::default(),
             editor_cursor_surrounding_lines: 0.0,
+            editor_find_show_matches_in_scrollbar: true,
             editor_font_family: String::new(),
             editor_font_ligatures: true,
             editor_font_size: DEFAULT_EDITOR_FONT_SIZE,
@@ -374,6 +391,7 @@ impl Default for Settings {
             editor_word_wrap: WordWrap::default(),
             editor_word_wrap_column: DEFAULT_EDITOR_WORD_WRAP_COLUMN,
             editor_word_wrap_indicator: false,
+            editor_wrapping_indent: WrappingIndent::default(),
 
             explorer_exclude: Vec::new(),
             explorer_temporary_tab: true,
@@ -434,6 +452,11 @@ impl Settings {
                 CURSOR_SURROUNDING_LINES_RANGE,
             )
             .unwrap_or(d.editor_cursor_surrounding_lines),
+            editor_find_show_matches_in_scrollbar: take(
+                &mut map,
+                KEY_EDITOR_FIND_SHOW_MATCHES_IN_SCROLLBAR,
+            )
+            .unwrap_or(d.editor_find_show_matches_in_scrollbar),
             editor_font_family: take(&mut map, KEY_EDITOR_FONT_FAMILY)
                 .unwrap_or(d.editor_font_family),
             editor_font_ligatures: take(&mut map, KEY_EDITOR_FONT_LIGATURES)
@@ -487,6 +510,8 @@ impl Settings {
             .unwrap_or(d.editor_word_wrap_column),
             editor_word_wrap_indicator: take(&mut map, KEY_EDITOR_WORD_WRAP_INDICATOR)
                 .unwrap_or(d.editor_word_wrap_indicator),
+            editor_wrapping_indent: take(&mut map, KEY_EDITOR_WRAPPING_INDENT)
+                .unwrap_or(d.editor_wrapping_indent),
 
             explorer_exclude: take_exclude(&mut map).unwrap_or(d.explorer_exclude),
             explorer_temporary_tab: take(&mut map, KEY_EXPLORER_TEMPORARY_TAB)
@@ -728,6 +753,7 @@ mod tests {
                     "editor.renderLineHighlight":"gutter",
                     "editor.guides.indentation":false,
                     "editor.minimap.enabled":true,
+                    "editor.wrappingIndent":"deepIndent",
                     "editor.padding.top":24,
                     "editor.bracketPairColorization.enabled":true
                 }"#,
@@ -743,6 +769,7 @@ mod tests {
         assert_eq!(s.editor_render_line_highlight, RenderLineHighlight::Gutter);
         assert!(!s.editor_guides_indentation);
         assert!(s.editor_minimap_enabled);
+        assert_eq!(s.editor_wrapping_indent, WrappingIndent::DeepIndent);
         assert_eq!(s.editor_padding_top, 24.0);
         assert!(s.editor_bracket_pair_colorization_enabled);
         assert!(
