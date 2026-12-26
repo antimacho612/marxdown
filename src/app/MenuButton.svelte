@@ -1,6 +1,7 @@
 <script lang="ts">
-  import type { AppMenu } from '@/features/menu';
   import { t } from '@/i18n';
+
+  import type { AppMenu } from './menu/props';
 
   let menu = $state<AppMenu | null>(null);
   let open = $state(false);
@@ -11,7 +12,7 @@
   async function show(last = false): Promise<void> {
     focusLast = last;
     if (!menu) {
-      const loaded = await import('@/features/menu/lazy/AppMenu.svelte');
+      const loaded = await import('./menu/lazy/AppMenu.svelte');
       menu = loaded.default;
     }
     open = true;

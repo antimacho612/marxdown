@@ -6,7 +6,6 @@ import type * as editor from '@/features/editor';
 import { settingsStore } from '@/features/settings';
 import { workspace } from '@/features/workspace';
 import { t } from '@/i18n';
-import { resetCommands } from '@/lib/commands';
 import { resetShortcuts } from '@/lib/shortcuts';
 import { DEFAULT_PANES, DEFAULT_SETTINGS, getPlatform, setPlatform, type Bootstrap, type Platform } from '@/platform';
 
@@ -83,7 +82,6 @@ beforeEach(() => {
 
 afterEach(() => {
   resetShortcuts();
-  resetCommands();
   setPlatform(original);
 });
 

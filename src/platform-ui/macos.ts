@@ -1,32 +1,18 @@
 import './macos.css';
 
 import { getLocale, setMessageRewrite, t } from '@/i18n';
-import { runCommand, type CommandId } from '@/lib/commands';
-import { bindKeys, canonicalKey, setKeyProfile } from '@/lib/shortcuts';
+import { replaceCommandKeys } from '@/lib/commands';
+import { canonicalKey, setKeyProfile } from '@/lib/shortcuts';
 
 import { rewriter, suppressNativeContextMenu, type Rewrites } from './shared';
 
-const ALIASES: readonly (readonly [key: string, id: CommandId])[] = [
-  // NOTE: `Cmd+H` は macOS の「隠す」に割り当てられている。
-  ['Ctrl+Alt+F', 'find.replace'],
-  // NOTE: `Option+←` は macOS の単語単位の移動に割り当てられている。
-  ['Ctrl+[', 'history.back'],
-  ['Ctrl+]', 'history.forward'],
-  ['Control+Tab', 'tab.next'],
-  ['Control+Shift+Tab', 'tab.previous'],
-  ['Ctrl+Shift+]', 'tab.next'],
-  ['Ctrl+Shift+[', 'tab.previous'],
-];
-
-/** NOTE: OS の操作（隠す・単語単位の移動）に渡すキー。 */
-const BLOCKED = new Set(['Ctrl+H', 'Alt+ArrowLeft', 'Alt+ArrowRight']);
-
-const DISPLAY: Readonly<Record<string, string>> = {
-  'Ctrl+H': 'Ctrl+Alt+F',
-  'Alt+←': 'Ctrl+[',
-  'Alt+→': 'Ctrl+]',
-  'Ctrl+Tab': 'Control+Tab',
-  'Ctrl+Shift+Tab': 'Control+Shift+Tab',
+/** NOTE: `Cmd+H`（隠す）と `Option+←`（単語単位の移動）は OS に渡し、`Cmd+Tab` は OS がアプリに渡さない。 */
+const KEYS: Parameters<typeof replaceCommandKeys>[0] = {
+  'find.replace': ['Ctrl+Alt+F'],
+  'history.back': ['Ctrl+['],
+  'history.forward': ['Ctrl+]'],
+  'tab.next': ['Control+Tab', 'Ctrl+Shift+]'],
+  'tab.previous': ['Control+Shift+Tab', 'Ctrl+Shift+['],
 };
 
 const MODIFIERS: readonly (readonly [name: string, glyph: string])[] = [
@@ -62,7 +48,6 @@ function keyOf(event: KeyboardEvent): string {
   return canonicalKey(event.key);
 }
 
-/** OS に渡すキーでは空文字を返す。 */
 export function combo(event: KeyboardEvent): string {
   const key = keyOf(event);
   const parts: string[] = [];
@@ -71,12 +56,11 @@ export function combo(event: KeyboardEvent): string {
   if (event.shiftKey && key !== '=') parts.push('Shift');
   if (event.altKey) parts.push('Alt');
   parts.push(key);
-  const result = parts.join('+');
-  return BLOCKED.has(result) ? '' : result;
+  return parts.join('+');
 }
 
 export function split(shortcut: string): string[] {
-  const parts = (DISPLAY[shortcut] ?? shortcut).split('+');
+  const parts = shortcut.split('+');
   const key = parts.pop() ?? '';
   return [...MODIFIERS.filter(([name]) => parts.includes(name)).map(([, glyph]) => glyph), key];
 }
@@ -98,17 +82,10 @@ const REWRITES: Readonly<Record<'ja' | 'en', Rewrites>> = {
   ],
 };
 
-/** 文言の読み込み（`loadMessages`）の後に呼ぶ。 */
+/** 文言の読み込み（`loadMessages`）の後、コマンドの登録より前に呼ぶ。 */
 export function install(): void {
   setKeyProfile({ combo, split });
-  bindKeys(
-    ALIASES.map(([key, id]) => ({
-      key,
-      run: () => {
-        runCommand(id);
-      },
-    })),
-  );
+  replaceCommandKeys(KEYS);
   const rewrite = rewriter(REWRITES[getLocale()]);
   rewrite(t);
   setMessageRewrite(rewrite);

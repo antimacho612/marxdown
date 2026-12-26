@@ -176,7 +176,7 @@ export default defineConfig(({ mode }) => ({
             platformModules.length > 0 && platformModules.every((id) => /[\\/]src[\\/]platform-ui[\\/]/.test(id));
           if (isPlatformShared) return 'assets/platform-shared-[hash].js';
 
-          const isMenu = /[\\/]src[\\/]features[\\/]menu[\\/]/.test(chunk.facadeModuleId ?? '');
+          const isMenu = /[\\/]src[\\/]app[\\/]menu[\\/]/.test(chunk.facadeModuleId ?? '');
           if (isMenu) return 'assets/menu-[hash].js';
 
           /*
@@ -205,7 +205,8 @@ export default defineConfig(({ mode }) => ({
 
           /* NOTE: 複数の遅延チャンクが共有する部分には facade が無いため、含まれるモジュールで判定する。 */
           const isPaletteOnly =
-            modules.length > 0 && modules.every((id) => /[\\/]src[\\/]features[\\/]palette[\\/]lazy[\\/]/.test(id));
+            modules.length > 0 &&
+            modules.every((id) => /[\\/]src[\\/](?:features|app)[\\/]palette[\\/]lazy[\\/]/.test(id));
           if (isPaletteOnly) return 'assets/palette-[hash].js';
 
           const isExplorerOnly =

@@ -55,9 +55,11 @@ export interface KeyProfile {
   split(shortcut: string): string[];
 }
 
+const ARROWS: Readonly<Record<string, string>> = { ArrowLeft: '←', ArrowRight: '→' };
+
 let profile: KeyProfile | undefined;
 
-export function setKeyProfile(next: KeyProfile): void {
+export function setKeyProfile(next: KeyProfile | undefined): void {
   profile = next;
 }
 
@@ -90,5 +92,10 @@ export function resetShortcuts(): void {
 }
 
 export function splitShortcutKeys(shortcut: string): string[] {
-  return profile ? profile.split(shortcut) : shortcut.split('+');
+  const keys = profile ? profile.split(shortcut) : shortcut.split('+');
+  return keys.map((key) => ARROWS[key] ?? key);
+}
+
+export function formatShortcut(shortcut: string): string {
+  return splitShortcutKeys(shortcut).join('+');
 }

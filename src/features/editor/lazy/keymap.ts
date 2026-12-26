@@ -1,4 +1,6 @@
 /** NOTE: Monaco とアプリの両方に割り当たるキーは二重に処理されるため、`REMOVED` で Monaco から外す。 */
+import { editorCommandKeys, runCommand } from '@/lib/commands';
+
 import { runEdit, type MarkdownEdit } from './edits';
 import { continueList, deleteMarkupBackward } from './enter';
 import {
@@ -16,7 +18,7 @@ import {
 } from './format';
 import { indentList, outdentList } from './list';
 import { monaco } from './monaco';
-import { formatTable, moveToNextCell, moveToPreviousCell } from './table';
+import { moveToNextCell, moveToPreviousCell } from './table';
 
 const { KeyCode, KeyMod } = monaco;
 
@@ -51,8 +53,6 @@ const MARKDOWN: { keybinding: number; edit: MarkdownEdit }[] = [
     edit: setHeading(level),
   })),
   { keybinding: KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.Digit0, edit: setHeading(0) },
-
-  { keybinding: KeyMod.Shift | KeyMod.Alt | KeyCode.KeyF, edit: formatTable },
 ];
 
 /**
@@ -79,6 +79,16 @@ function commandFor(editor: monaco.editor.IStandaloneCodeEditor, edit: MarkdownE
   };
 }
 
+/** 英字のキーだけに対応する。 */
+function toKeybinding(shortcut: string): number {
+  const parts = shortcut.split('+');
+  let keybinding: number = KeyCode[`Key${parts.at(-1) ?? ''}` as 'KeyA'];
+  if (parts.includes('Ctrl')) keybinding |= KeyMod.CtrlCmd;
+  if (parts.includes('Shift')) keybinding |= KeyMod.Shift;
+  if (parts.includes('Alt')) keybinding |= KeyMod.Alt;
+  return keybinding;
+}
+
 /** NOTE: 指定しないと、検索ボックスでの `Backspace` や `Tab` が本文に適用される。 */
 const EDITOR_TEXT_FOCUS = 'editorTextFocus';
 
@@ -87,6 +97,16 @@ export function installEditorKeymap(editor: monaco.editor.IStandaloneCodeEditor)
 
   for (const { keybinding, edit } of MARKDOWN) {
     editor.addCommand(keybinding, commandFor(editor, edit, 'markdown.format'), EDITOR_TEXT_FOCUS);
+  }
+
+  for (const { id, key } of editorCommandKeys()) {
+    editor.addCommand(
+      toKeybinding(key),
+      () => {
+        runCommand(id);
+      },
+      EDITOR_TEXT_FOCUS,
+    );
   }
 
   for (const { keybinding, move, edit, handler, payload } of FALLTHROUGH) {

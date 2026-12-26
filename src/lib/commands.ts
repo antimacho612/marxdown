@@ -1,91 +1,74 @@
-export type CommandId =
-  | 'app.checkUpdate'
-  | 'app.quit'
-  | 'document.new'
-  | 'document.open'
-  | 'document.openPath'
-  | 'document.quickOpen'
-  | 'document.reload'
-  | 'document.save'
-  | 'document.saveAs'
-  | 'document.exportHtml'
-  | 'document.exportPdf'
-  | 'document.toggleEol'
-  | 'editor.gotoLine'
-  | 'editor.formatTable'
-  | 'explorer.collapseAll'
-  | 'explorer.copyTree'
-  | 'explorer.newFile'
-  | 'explorer.newFolder'
-  | 'explorer.refresh'
-  | 'explorer.show'
-  | 'find.open'
-  | 'folder.open'
-  | 'help.about'
-  | 'help.license'
-  | 'help.reportIssue'
-  | 'help.suggestFeature'
-  | 'help.thirdPartyNotices'
-  | 'find.replace'
-  | 'history.back'
-  | 'history.forward'
-  | 'outline.jump'
-  | 'palette.open'
-  | 'outline.show'
-  | 'pane.toggleLeft'
-  | 'pane.toggleRight'
-  | 'preview.zoomIn'
-  | 'preview.zoomOut'
-  | 'preview.zoomReset'
-  | 'settings.open'
-  | 'tab.close'
-  | 'tab.next'
-  | 'tab.previous'
-  | 'tab.reopen'
-  | 'tab.select'
-  | 'view.cycleMode'
-  | 'window.moveTab'
-  | 'window.moveTabToMain'
-  | 'view.toggleScrollSync'
-  | 'view.toggleSplit'
-  | 'view.togglePreview';
-
 export interface Command {
-  id: CommandId;
   run: (target?: string) => void;
+  /** アプリ全体で動くキー。先頭を画面に表示する。 */
+  keys?: readonly CommandKey[];
+  /** エディターの本文にフォーカスがあるときだけ動くキー。 */
+  editorKey?: string;
+  /** メニューとパレットに出す条件。実行は妨げない。 */
   isListed?: () => boolean;
 }
 
-const registry = new Map<CommandId, Command>();
+/** 引数を渡すキーは `target` を持つ。 */
+export type CommandKey = string | { key: string; target: string };
 
-export function registerCommands(commands: Command[]): () => void {
-  for (const command of commands) registry.set(command.id, command);
+/** 中身は `app/commands.ts` の表から導く。`features` が `app` に依存しないよう、宣言だけをここに置く。 */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface CommandTable {}
 
+export type CommandId = keyof CommandTable;
+
+type Commands = Readonly<Record<string, Command>>;
+
+let commands: Commands = {};
+let replacedKeys: Partial<Record<CommandId, readonly string[]>> = {};
+
+/** 返す関数は登録を取り消す。 */
+export function registerCommands(next: Commands): () => void {
+  commands = next;
   return () => {
-    for (const command of commands) {
-      if (registry.get(command.id) === command) registry.delete(command.id);
-    }
+    if (commands === next) commands = {};
   };
 }
 
-/**
- * 登録が無ければ何もしない。
- * `isListed` は参照しない。
- */
-export function runCommand(id: CommandId, target?: string): void {
-  registry.get(id)?.run(target);
+/** OS に合わせて、表のキーの代わりに使うキーを決める。キーを登録する前に呼ぶ。 */
+export function replaceCommandKeys(next: typeof replacedKeys): void {
+  replacedKeys = next;
 }
 
-export function hasCommand(id: CommandId): boolean {
-  return registry.has(id);
+/** 登録が無ければ何もしない。 */
+export function runCommand(id: CommandId, target?: string): void {
+  commands[id]?.run(target);
 }
 
 export function isCommandListed(id: CommandId): boolean {
-  const command = registry.get(id);
+  const command = commands[id];
   if (!command) return false;
   return command.isListed?.() ?? true;
 }
 
-export function resetCommands(): void {
-  registry.clear();
+export function commandKeys(): { id: CommandId; key: string; target?: string }[] {
+  return idsOf().flatMap((id) =>
+    keysOf(id).map((entry) => (typeof entry === 'string' ? { id, key: entry } : { id, ...entry })),
+  );
+}
+
+export function editorCommandKeys(): { id: CommandId; key: string }[] {
+  return idsOf().flatMap((id) => {
+    const key = commands[id]?.editorKey;
+    return key === undefined ? [] : [{ id, key }];
+  });
+}
+
+/** 画面に表示するキー。 */
+export function shortcutOf(id: CommandId): string | undefined {
+  const first = keysOf(id)[0];
+  return (typeof first === 'object' ? first.key : first) ?? commands[id]?.editorKey;
+}
+
+function idsOf(): CommandId[] {
+  return Object.keys(commands) as CommandId[];
+}
+
+function keysOf(id: CommandId): readonly CommandKey[] {
+  return replacedKeys[id] ?? commands[id]?.keys ?? [];
 }
