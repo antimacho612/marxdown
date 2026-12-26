@@ -304,8 +304,10 @@
                 aria-label={item.decrease.label}
                 title={hint(item.decrease)}
                 aria-disabled={item.atMin}
-                onclick={() => step(item.decrease, item.atMin)}>−</button
+                onclick={() => step(item.decrease, item.atMin)}
               >
+                −
+              </button>
               <button
                 type="button"
                 role="menuitem"
@@ -314,8 +316,10 @@
                 aria-label="{item.value} {item.reset.label}"
                 title={hint(item.reset)}
                 data-mx-inline
-                onclick={() => step(item.reset, false)}>{item.value}</button
+                onclick={() => step(item.reset, false)}
               >
+                {item.value}
+              </button>
               <button
                 type="button"
                 role="menuitem"
@@ -325,8 +329,10 @@
                 title={hint(item.increase)}
                 aria-disabled={item.atMax}
                 data-mx-inline
-                onclick={() => step(item.increase, item.atMax)}>+</button
+                onclick={() => step(item.increase, item.atMax)}
               >
+                +
+              </button>
             </span>
           </div>
         {/if}

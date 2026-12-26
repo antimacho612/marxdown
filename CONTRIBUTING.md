@@ -36,9 +36,9 @@ PR を出す前に、[テンプレート](.github/pull_request_template.md) の�
 
 - Node 24
 - pnpm 12（npm / yarn ではない）
-- Rust stable 1.80+
+- Rust（版は [`rust-toolchain.toml`](rust-toolchain.toml) に固定している。`rustup` があれば自動で入る）
 - macOS: Xcode Command Line Tools（`xcode-select --install`）
-- Linux: Tauri が要求するシステムライブラリ（CI の `rust-other-platforms` と同じ一覧）
+- Linux: Tauri が要求するシステムライブラリ（CI の `rust` と同じ一覧）
 
 ```bash
 # Ubuntu / Debian
