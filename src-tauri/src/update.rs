@@ -6,7 +6,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-use crate::state::AppState;
+use crate::settings::SettingsService;
+use crate::store::Store;
+use crate::windows::{self, Windows};
 
 pub const EVENT_UPDATE_AVAILABLE: &str = "marxdown://update-available";
 
@@ -43,13 +45,11 @@ pub struct Updates {
 
 impl Updates {
     fn take_pending(&self) -> Option<Update> {
-        self.pending.lock().ok().and_then(|mut p| p.take())
+        self.pending.lock().unwrap().take()
     }
 
     fn set_pending(&self, update: Option<Update>) {
-        if let Ok(mut p) = self.pending.lock() {
-            *p = update;
-        }
+        *self.pending.lock().unwrap() = update;
     }
 }
 
@@ -70,9 +70,7 @@ fn now_secs() -> u64 {
 }
 
 pub fn on_startup<R: Runtime>(app: &AppHandle<R>) {
-    let Some(updates) = app.try_state::<Updates>() else {
-        return;
-    };
+    let updates = app.state::<Updates>();
     if updates.started.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -80,10 +78,7 @@ pub fn on_startup<R: Runtime>(app: &AppHandle<R>) {
 }
 
 pub fn on_focus<R: Runtime>(app: &AppHandle<R>) {
-    let started = app
-        .try_state::<Updates>()
-        .is_some_and(|u| u.started.load(Ordering::SeqCst));
-    if started {
+    if app.state::<Updates>().started.load(Ordering::SeqCst) {
         check_if_due(app);
     }
 }
@@ -92,36 +87,34 @@ fn check_if_due<R: Runtime>(app: &AppHandle<R>) {
     if cfg!(debug_assertions) || !ENABLED {
         return;
     }
-    let (Some(state), Some(updates)) = (app.try_state::<AppState>(), app.try_state::<Updates>())
-    else {
-        return;
-    };
-    if !state.auto_checks_updates() {
+    if !app.state::<SettingsService>().values().update_auto_check {
         return;
     }
     let now = now_secs();
-    if !is_due(state.last_update_check(), now) {
+    let store = app.state::<Store>();
+    if !is_due(store.read(|s| s.last_update_check), now) {
         return;
     }
+    let updates = app.state::<Updates>();
     if updates.checking.swap(true, Ordering::SeqCst) {
         return;
     }
 
     // オフラインの環境でフォーカスのたびに失敗しないよう、失敗しても記録する。
-    state.mark_update_checked(now);
+    store.update(|s| s.last_update_check = Some(now));
 
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if let Ok(Some(info)) = check(&app).await {
             let _ = app.emit_to(
-                crate::target_window(&app).as_str(),
+                windows::target(&app).as_str(),
                 EVENT_UPDATE_AVAILABLE,
                 &info,
             );
         }
-        if let Some(updates) = app.try_state::<Updates>() {
-            updates.checking.store(false, Ordering::SeqCst);
-        }
+        app.state::<Updates>()
+            .checking
+            .store(false, Ordering::SeqCst);
     });
 }
 
@@ -144,21 +137,17 @@ pub async fn check<R: Runtime>(
         version: u.version.clone(),
         notes_url: format!("{RELEASES_URL}/v{}", u.version),
     });
-    if let Some(updates) = app.try_state::<Updates>() {
-        updates.set_pending(update);
-    }
+    app.state::<Updates>().set_pending(update);
     Ok(info)
 }
 
 pub async fn install<R: Runtime>(app: &AppHandle<R>) -> Result<InstallRefusal, String> {
-    let is_dirty = || app.try_state::<AppState>().is_some_and(|s| s.is_dirty());
+    let is_dirty = || app.state::<Windows>().is_dirty();
     if is_dirty() {
         return Ok(InstallRefusal::Dirty);
     }
 
-    let Some(updates) = app.try_state::<Updates>() else {
-        return Err("更新の状態が初期化されていない".to_owned());
-    };
+    let updates = app.state::<Updates>();
     let update = match updates.take_pending() {
         Some(update) => update,
         None => {

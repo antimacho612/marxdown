@@ -6,8 +6,9 @@ mod bindings;
 mod bootstrap;
 pub mod cli;
 pub mod close;
-pub mod commands;
+mod commands;
 mod detach;
+mod dialog;
 pub mod dir;
 mod document;
 pub mod drag_ghost;
@@ -16,6 +17,7 @@ mod export;
 pub mod fsops;
 pub mod glob;
 pub mod i18n;
+mod launch;
 #[cfg(target_os = "macos")]
 mod macos;
 pub mod marp_themes;
@@ -23,170 +25,22 @@ pub mod path_env;
 pub mod scope;
 pub mod settings;
 pub mod snap_layouts;
-pub mod state;
 mod stdin;
 pub mod store;
 pub mod tab_drag;
 pub mod themes;
 pub mod trace;
+mod transfer;
 pub mod tray;
 pub mod update;
 pub mod watch;
 pub mod webview;
 pub mod window;
+mod windows;
 
-use std::path::Path;
 use std::time::Instant;
 
-use tauri::{Emitter, Manager};
-
-#[derive(Debug, Clone, serde::Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub struct OpenRequest {
-    pub request_id: u64,
-    pub paths: Vec<String>,
-    pub mode: Option<cli::ViewMode>,
-    pub trace: bool,
-}
-
-pub const EVENT_OPEN_REQUEST: &str = "marxdown://open-request";
-
-pub fn forward_open<R: tauri::Runtime>(app: &tauri::AppHandle<R>, paths: Vec<String>) {
-    let Some(state) = app.try_state::<state::AppState>() else {
-        return;
-    };
-    let request = open_request(&state, paths);
-    let _ = app.emit_to(target_window(app).as_str(), EVENT_OPEN_REQUEST, &request);
-}
-
-pub(crate) fn open_request(state: &state::AppState, paths: Vec<String>) -> OpenRequest {
-    OpenRequest {
-        request_id: state.begin_warm(),
-        paths,
-        mode: None,
-        trace: false,
-    }
-}
-
-/// NOTE: 存在しないラベルを返すと、トレイに格納したウィンドウを戻せなくなる。
-pub fn target_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> String {
-    let focused = app
-        .try_state::<state::AppState>()
-        .map(|s| s.focused_label())
-        .unwrap_or_else(|| window::MAIN_LABEL.to_owned());
-
-    if app.get_webview_window(&focused).is_some() {
-        return focused;
-    }
-    if app.get_webview_window(window::MAIN_LABEL).is_some() {
-        return window::MAIN_LABEL.to_owned();
-    }
-
-    let mut labels = app.webview_windows().into_keys().collect::<Vec<_>>();
-    labels.sort_unstable();
-    labels
-        .into_iter()
-        .next()
-        .unwrap_or_else(|| window::MAIN_LABEL.to_owned())
-}
-
-pub fn open_satellite(
-    app: &tauri::AppHandle,
-    state: &state::AppState,
-    paths: Vec<String>,
-    mode: Option<cli::ViewMode>,
-    transfer: Option<u64>,
-    placement: Option<store::WindowState>,
-) -> tauri::Result<String> {
-    let args = cli::CliArgs {
-        paths: paths.iter().map(std::path::PathBuf::from).collect(),
-        mode,
-        ..cli::CliArgs::default()
-    };
-
-    let store = store::StoreData {
-        session: store::Session::default(),
-        ..state.store_snapshot()
-    };
-    let settings = state.settings_snapshot();
-    let preview_theme = themes::find(state.themes_dir(), &settings.values.preview_theme);
-
-    let trace = trace::Trace::start(Instant::now());
-    let mut payload = bootstrap::build(&args, &trace, &store, &settings, preview_theme);
-    payload.role = bootstrap::WindowRole::Satellite;
-    payload.transfer = transfer;
-
-    let label = state.next_window_label();
-    window::create(app, &label, &payload, placement)?;
-
-    // NOTE: 初期ドキュメントは `read_document` を経由しないため、ここで登録しないと相対パスの画像が 403 になる。
-    let roots = payload
-        .document
-        .as_ref()
-        .and_then(|d| {
-            std::path::Path::new(&d.meta.path)
-                .parent()
-                .map(Path::to_path_buf)
-        })
-        .into_iter()
-        .chain(
-            payload
-                .workspace_root
-                .as_ref()
-                .map(std::path::PathBuf::from),
-        );
-
-    for root in roots {
-        state.allow_asset_root(root.clone());
-        let _ = app.asset_protocol_scope().allow_directory(&root, true);
-    }
-
-    Ok(label)
-}
-
-#[derive(Debug, Clone, serde::Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub struct TabArrival {
-    pub paths: Vec<String>,
-    pub transfer: Option<u64>,
-}
-
-impl TabArrival {
-    pub(crate) fn of_transfer(id: u64) -> Self {
-        Self {
-            paths: Vec::new(),
-            transfer: Some(id),
-        }
-    }
-}
-
-pub const EVENT_TAB_ARRIVE: &str = "marxdown://tab-arrive";
-
-pub fn send_tab<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-    target: &str,
-    arrival: &TabArrival,
-) -> bool {
-    if app.get_webview_window(target).is_none() {
-        return false;
-    }
-    // NOTE: サスペンド中の WebView はイベントを受け取ってもスクリプトが動かないため、先に復帰させる。
-    close::bring_forward(app, target);
-    app.emit_to(target, EVENT_TAB_ARRIVE, arrival).is_ok()
-}
-
-/// NOTE: `Resized` はドラッグ中に毎フレーム発火するため、変化したときだけ送る。
-pub const EVENT_WINDOW_MAXIMIZED: &str = "marxdown://window-maximized";
-
-pub const EVENT_TRAY_OPEN: &str = "marxdown://tray-open";
-
-pub const EVENT_TRAY_RESUME: &str = "marxdown://tray-resume";
-
-pub const EVENT_SAVE_AND_QUIT: &str = "marxdown://save-and-quit";
-
-pub const EVENT_SAVE_AND_CLOSE: &str = "marxdown://save-and-close";
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -284,63 +138,13 @@ pub fn run() {
     );
 
     let stdin_file = args.stdin_file.clone();
-    let state = state::AppState::new(
-        args,
-        trace,
-        &payload,
-        store_data,
-        settings_data,
-        state::ConfigPaths {
-            store: store_path,
-            settings: settings_path,
-            themes: themes_dir,
-        },
-    );
-
     let mut builder = tauri::Builder::default();
 
     #[cfg(desktop)]
     {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
-            let forwarded = cli::parse(
-                &argv.into_iter().skip(1).collect::<Vec<_>>(),
-                std::path::Path::new(&cwd),
-            );
-            if forwarded.background {
-                return;
-            }
-
-            let state = app.state::<state::AppState>();
-            let paths = forwarded
-                .paths
-                .iter()
-                .map(|p| p.display().to_string())
-                .collect::<Vec<_>>();
-
-            let request = state.defer_open(paths).map(|paths| OpenRequest {
-                mode: forwarded.mode,
-                trace: forwarded.trace_startup.is_some(),
-                ..open_request(&state, paths)
-            });
-            close::restore(app);
-            let target = target_window(app);
-            if let Some(request) = request {
-                let _ = app.emit_to(target.as_str(), EVENT_OPEN_REQUEST, &request);
-            }
-
-            // 失敗を表示する画面がまだ無いため、標準エラーへ書く。
-            if let Some(file) = forwarded.stdin_file.as_deref() {
-                match stdin::take(file) {
-                    Ok(transfer) => {
-                        let id = state.stash_transfer(transfer);
-                        if let Some(id) = state.defer_transfer(id) {
-                            send_tab(app, &target, &TabArrival::of_transfer(id));
-                        }
-                    }
-                    Err(e) => eprintln!("[marxdown] 標準入力を開けませんでした: {e}"),
-                }
-            }
-        }));
+        builder = builder.plugin(tauri_plugin_single_instance::init(
+            launch::on_second_instance,
+        ));
     }
 
     #[cfg(target_os = "macos")]
@@ -354,86 +158,97 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(state)
+        .manage(args)
+        .manage(trace)
+        .manage(trace::WarmStarts::default())
+        .manage(store::Store::new(store_data, store_path))
+        .manage(settings::SettingsService::new(settings_data, settings_path))
+        .manage(themes::ThemesDir(themes_dir))
+        .manage(scope::AssetScope::default())
+        .manage(launch::LaunchQueue::default())
+        .manage(transfer::Transfers::default())
+        .manage(windows::Windows::default())
+        .manage(tray::Residency::default())
+        .manage(close::QuitPrompt::default())
         .manage(update::Updates::default())
         .manage(tab_drag::TabDrag::default())
         .invoke_handler(tauri::generate_handler![
-            commands::read_document,
-            commands::write_document,
-            commands::resolve_asset,
-            commands::write_asset,
-            commands::list_dir,
-            commands::list_files,
-            commands::list_tree,
-            commands::allow_image_dir,
-            commands::pick_file,
-            commands::pick_folder,
-            commands::pick_save_path,
-            commands::set_dirty,
-            commands::confirm_discard,
-            commands::store_push_recent,
-            commands::store_set_session,
-            commands::store_remove_recent,
-            commands::store_set_zoom,
-            commands::store_set_panes,
-            commands::store_set_split,
-            commands::read_settings,
-            commands::write_settings,
-            commands::open_settings_file,
-            commands::list_user_themes,
-            commands::open_themes_dir,
-            commands::read_marp_themes,
-            commands::watch_path,
-            commands::unwatch_path,
-            commands::window_minimize,
-            commands::window_toggle_maximize,
-            commands::window_close,
-            commands::window_is_maximized,
-            commands::set_snap_layouts_target,
-            commands::open_satellite,
-            commands::stash_transfer,
-            commands::take_transfer,
-            commands::move_tab_to_window,
-            commands::tab_drag_begin,
-            commands::tab_drag_move,
-            commands::tab_drag_end,
-            commands::report_trace,
-            commands::ready,
-            commands::take_deferred_opens,
-            commands::take_deferred_tabs,
-            commands::open_external,
-            commands::open_local_file,
-            commands::reveal_in_file_manager,
-            commands::create_entry,
-            commands::rename_entry,
-            commands::move_entries,
-            commands::copy_entries,
-            commands::trash_entries,
-            commands::import_dropped,
-            commands::open_dropped_folder,
-            commands::watch_tree,
-            commands::confirm_action,
-            commands::startup_trace,
-            commands::warm_done,
-            commands::bench_input_done,
-            commands::app_quit,
-            commands::check_update,
-            commands::install_update,
-            commands::app_info,
-            commands::open_bundled_file,
+            commands::files::read_document,
+            commands::files::write_document,
+            commands::files::resolve_asset,
+            commands::files::write_asset,
+            commands::files::allow_image_dir,
+            commands::files::pick_file,
+            commands::files::pick_save_path,
+            commands::files::store_push_recent,
+            commands::files::store_remove_recent,
+            commands::files::watch_path,
+            commands::files::unwatch_path,
+            commands::files::inline_image,
+            commands::explorer::list_dir,
+            commands::explorer::list_files,
+            commands::explorer::list_tree,
+            commands::explorer::pick_folder,
+            commands::explorer::create_entry,
+            commands::explorer::rename_entry,
+            commands::explorer::move_entries,
+            commands::explorer::copy_entries,
+            commands::explorer::trash_entries,
+            commands::explorer::import_dropped,
+            commands::explorer::open_dropped_folder,
+            commands::explorer::watch_tree,
+            commands::windows::window_minimize,
+            commands::windows::window_toggle_maximize,
+            commands::windows::window_close,
+            commands::windows::window_is_maximized,
+            commands::windows::set_snap_layouts_target,
+            commands::windows::open_satellite,
+            commands::windows::stash_transfer,
+            commands::windows::take_transfer,
+            commands::windows::move_tab_to_window,
+            commands::windows::tab_drag_begin,
+            commands::windows::tab_drag_move,
+            commands::windows::tab_drag_end,
+            commands::windows::take_deferred_tabs,
+            commands::settings::store_set_zoom,
+            commands::settings::store_set_panes,
+            commands::settings::store_set_split,
+            commands::settings::read_settings,
+            commands::settings::write_settings,
+            commands::settings::open_settings_file,
+            commands::settings::list_user_themes,
+            commands::settings::open_themes_dir,
+            commands::settings::read_marp_themes,
+            commands::lifecycle::set_dirty,
+            commands::lifecycle::confirm_discard,
+            commands::lifecycle::store_set_session,
+            commands::lifecycle::report_trace,
+            commands::lifecycle::ready,
+            commands::lifecycle::take_deferred_opens,
+            commands::lifecycle::warm_done,
+            commands::lifecycle::bench_input_done,
+            commands::lifecycle::app_quit,
+            commands::shell::open_external,
+            commands::shell::open_local_file,
+            commands::shell::reveal_in_file_manager,
+            commands::shell::confirm_action,
+            commands::shell::check_update,
+            commands::shell::install_update,
+            commands::shell::app_info,
+            commands::shell::open_bundled_file,
             export::export_html,
             export::export_pdf,
             export::print_dialog,
-            export::inline_image,
         ])
         .setup(move |app| {
-            let state = app.state::<state::AppState>();
-            state.trace.mark("T2b", None);
+            app.state::<trace::Trace>().mark("T2b", None);
 
             // NOTE: `setup` より前に読むと、単一インスタンスの 2 つ目が一時ファイルを消し、転送先が読めない。
             if let Some(file) = stdin_file {
                 match stdin::take(&file) {
-                    Ok(transfer) => payload.transfer = Some(state.stash_transfer(transfer)),
+                    Ok(transfer) => {
+                        payload.transfer = Some(app.state::<transfer::Transfers>().stash(transfer));
+                    }
                     Err(e) => {
                         payload.document_error = Some(bootstrap::BootstrapError {
                             path: "-".to_owned(),
@@ -446,27 +261,23 @@ pub fn run() {
 
             // NOTE: Finder から開いたファイルは、argv ではなく `RunEvent::Opened` でこの `setup` より前に届く。
             #[cfg(target_os = "macos")]
-            let payload = {
-                let opened = state.take_launch_opens();
-                if opened.is_empty() {
-                    payload
-                } else {
-                    launch_payload(&state, opened)
-                }
+            let payload = match app.state::<launch::LaunchQueue>().opens.take() {
+                opened if opened.is_empty() => payload,
+                opened => launch::payload_for_opened(app.handle(), opened),
             };
             #[cfg(target_os = "macos")]
             macos::guard_termination(app.handle());
 
-            // NOTE: 初期ドキュメントは `read_document` を経由しないため、ここで登録しないと相対パスの画像が 403 になる。
-            for root in state.asset_roots() {
-                let _ = app.asset_protocol_scope().allow_directory(root, true);
+            let assets = app.state::<scope::AssetScope>();
+            for dir in payload.readable_dirs() {
+                assets.allow(app.handle(), &dir);
             }
 
             // WebView が送る `watch_path` より前に登録する。
             app.manage(watch::FileWatcher::start(app.handle().clone()));
 
             let main = window::create(app.handle(), window::MAIN_LABEL, &payload, restore_window)?;
-            state.trace.mark("T3", None);
+            app.state::<trace::Trace>().mark("T3", None);
 
             // NOTE: フロントは矩形を 1 度しか送らないことがあるため、受け皿を先に用意する。
             #[cfg(windows)]
@@ -474,67 +285,17 @@ pub fn run() {
             #[cfg(not(windows))]
             let _ = main;
 
-            if let Some(path) = state.settings_path() {
-                app.state::<watch::FileWatcher>()
-                    .watch(path, watch::Role::Settings);
+            let watcher = app.state::<watch::FileWatcher>();
+            if let Ok(path) = app.state::<settings::SettingsService>().path() {
+                watcher.watch(path, watch::Role::Settings);
             }
-            if let Some(path) = state.themes_dir() {
-                app.state::<watch::FileWatcher>()
-                    .watch(path, watch::Role::Themes);
+            if let Some(path) = app.state::<themes::ThemesDir>().0.as_deref() {
+                watcher.watch(path, watch::Role::Themes);
             }
 
             Ok(())
         })
-        .on_window_event(|window, event| {
-            let label = window.label().to_owned();
-
-            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
-                window
-                    .state::<state::AppState>()
-                    .note_drop(&label, paths.clone());
-                return;
-            }
-
-            // NOTE: `emit` は全ウィンドウへ配るため、`emit_to` を使う。
-            if matches!(event, tauri::WindowEvent::Resized(_)) {
-                let now = window.is_maximized().unwrap_or(false);
-                if window
-                    .state::<state::AppState>()
-                    .note_maximized(&label, now)
-                {
-                    let _ = window.emit_to(label.as_str(), EVENT_WINDOW_MAXIMIZED, now);
-                }
-                return;
-            }
-
-            if let tauri::WindowEvent::Focused(true) = event {
-                window.state::<state::AppState>().note_focused(&label);
-                update::on_focus(window.app_handle());
-                return;
-            }
-
-            // 常駐するため、破棄しないと閉じたウィンドウのダーティが終了の確認に影響し続け、監視も増え続ける。
-            if matches!(event, tauri::WindowEvent::Destroyed) {
-                let app = window.app_handle();
-                app.state::<state::AppState>().forget_window(&label);
-                app.state::<watch::FileWatcher>().release_window(&label);
-                #[cfg(windows)]
-                snap_layouts::forget(app, &label);
-                // 表示を消す指示を送るウィンドウがもう無いため、ここで消す。
-                if app.state::<tab_drag::TabDrag>().forget(&label) {
-                    #[cfg(windows)]
-                    let _ = app.run_on_main_thread(drag_ghost::hide);
-                }
-                return;
-            }
-
-            // NOTE: 格納と `Ctrl+Q` ではこのイベントが発火しないため、位置の保存は `close.rs` でも行う（ADR-0007）。
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if close::on_close_requested(window.app_handle(), &label) {
-                    api.prevent_close();
-                }
-            }
-        })
+        .on_window_event(windows::on_event)
         .build(context)
         .expect("error while building tauri application")
         .run(|_app, _event| {
@@ -548,32 +309,4 @@ pub fn run() {
                 _ => {}
             }
         });
-}
-
-#[cfg(target_os = "macos")]
-fn launch_payload(state: &state::AppState, paths: Vec<String>) -> bootstrap::Bootstrap {
-    let args = cli::CliArgs {
-        paths: paths.iter().map(std::path::PathBuf::from).collect(),
-        ..state.args.clone()
-    };
-    let store = state.store_snapshot();
-    let settings = state.settings_snapshot();
-    let preview_theme = themes::find(state.themes_dir(), &settings.values.preview_theme);
-    let payload = bootstrap::build(&args, &state.trace, &store, &settings, preview_theme);
-
-    let roots = payload
-        .document
-        .as_ref()
-        .and_then(|d| Path::new(&d.meta.path).parent().map(Path::to_path_buf))
-        .into_iter()
-        .chain(
-            payload
-                .workspace_root
-                .as_ref()
-                .map(std::path::PathBuf::from),
-        );
-    for root in roots {
-        state.allow_asset_root(root);
-    }
-    payload
 }

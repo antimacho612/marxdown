@@ -3,6 +3,7 @@
 
 mod rules;
 mod schema;
+mod service;
 #[cfg(test)]
 pub(crate) mod table;
 
@@ -14,6 +15,7 @@ use crate::document::atomic;
 use crate::error::CoreResult;
 
 pub use schema::*;
+pub use service::SettingsService;
 
 const FILE_NAME: &str = "settings.json";
 

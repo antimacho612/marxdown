@@ -1,10 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use tauri::{State, WebviewWindow};
+use tauri::WebviewWindow;
 
 use crate::error::{CoreError, CoreResult};
-use crate::scope;
-use crate::state::AppState;
 
 const MAX_IMAGE_BYTES: u64 = 20 * 1024 * 1024;
 
@@ -185,17 +183,15 @@ pub fn print_dialog(window: WebviewWindow) -> CoreResult<()> {
     window.print().map_err(|e| CoreError::Io(e.to_string()))
 }
 
-/// `fetch` で読むには CSP の `connect-src` を広げる必要があるため、Rust 側で変換する（ADR-0006）。
-#[tauri::command]
-pub fn inline_image(state: State<'_, AppState>, path: String) -> CoreResult<String> {
-    let resolved = scope::resolve_within(&state.asset_roots(), Path::new(&path))?;
-    let mime = mime_of(&resolved)
-        .ok_or_else(|| CoreError::InvalidArgument(format!("画像ではない: {path}")))?;
-    let size = std::fs::metadata(&resolved)?.len();
+pub fn data_uri(path: &Path) -> CoreResult<String> {
+    let name = || path.display().to_string();
+    let mime = mime_of(path)
+        .ok_or_else(|| CoreError::InvalidArgument(format!("画像ではない: {}", name())))?;
+    let size = std::fs::metadata(path)?.len();
     if size > MAX_IMAGE_BYTES {
-        return Err(CoreError::TooLarge { path, size });
+        return Err(CoreError::TooLarge { path: name(), size });
     }
-    let bytes = std::fs::read(&resolved)?;
+    let bytes = std::fs::read(path)?;
     Ok(format!("data:{mime};base64,{}", base64(&bytes)))
 }
 
