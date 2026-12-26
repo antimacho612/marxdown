@@ -3,7 +3,7 @@ import { t } from '@/i18n';
 import { getPlatform, type Rgb, type TabArrival, type TabDragGhost } from '@/platform';
 
 import { prepareHandoff, releaseMovedTab, takeTabTransfer, type TabTransfer } from '../new-window';
-import { closeTab, isTabDirty, openInNewTab, openPathsInTabs, tabMeta, tabsStore } from '../tabs.svelte';
+import { closeTab, openInNewTab, openPathsInTabs, tabsStore } from '../tabs.svelte';
 
 /** 移す先が見つからないときにタブを失わないよう、渡してから閉じる。 */
 export async function moveTabToWindow(id: number, target: string): Promise<boolean> {
@@ -31,7 +31,7 @@ export async function receiveTab(arrival: TabArrival): Promise<boolean> {
 
 async function adopt(transfer: TabTransfer): Promise<boolean> {
   const { path } = transfer.meta;
-  const same = path === null ? undefined : tabsStore.tabs.find((tab) => tabMeta(tab).path === path);
+  const same = path === null ? undefined : tabsStore.tabs.find((tab) => tab.meta.path === path);
 
   const opened = await openInNewTab(
     { ...transfer.meta, content: transfer.text },
@@ -43,7 +43,7 @@ async function adopt(transfer: TabTransfer): Promise<boolean> {
   );
   if (!opened) return false;
 
-  if (same !== undefined && !isTabDirty(same)) await closeTab(same.id, { confirm: false, remember: false });
+  if (same !== undefined && !same.isDirty) await closeTab(same.id, { confirm: false, remember: false });
   return true;
 }
 

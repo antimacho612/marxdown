@@ -13,7 +13,7 @@ vi.mock('./open', () => ({
   describeOpenError: String,
 }));
 
-const { markDirty } = await import('./dirty');
+const { markDirty, setDirty } = await import('./dirty');
 const { saveAs, saveCurrent } = await import('./save');
 
 const META: DocumentMeta = {
@@ -38,6 +38,7 @@ function stubPlatform(): void {
       return Promise.resolve(result);
     },
     pickSavePath: () => Promise.resolve(picked),
+    watchPath: () => Promise.resolve(),
   } as unknown as Platform);
 }
 
@@ -48,7 +49,7 @@ beforeEach(() => {
   openPath.mockClear();
   resetDocumentText();
   documentStore.meta = { ...META };
-  documentStore.isDirty = false;
+  setDirty(false);
   documentStore.eolOverride = null;
   documentStore.notice = null;
   documentStore.statusMessage = null;

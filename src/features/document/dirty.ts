@@ -4,21 +4,12 @@ import type { Eol } from '@/platform';
 import { documentStore } from './store.svelte';
 import { markDocumentTextUnsaved, syncDocumentText } from './text';
 
-/** NOTE: 1 つの boolean に統合すると、Undo で本文だけ戻したときに EOL の変更が残っていてもダーティが解除される。 */
-let textDirty = false;
-
 export function isTextDirty(): boolean {
-  return textDirty;
+  return documentStore.session.textDirty;
 }
 
 export function setDirty(dirty: boolean): void {
-  textDirty = dirty;
-  refreshDirty();
-}
-
-export function refreshDirty(): void {
-  // 循環を避けるため、`eol.ts` ではなくストアを参照する。
-  documentStore.isDirty = textDirty || documentStore.eolOverride !== null;
+  documentStore.session.textDirty = dirty;
 }
 
 export function markDirty(): void {
@@ -27,9 +18,8 @@ export function markDirty(): void {
 
 /** NOTE: 基準を更新しないと、保存後に Undo で保存直前の内容へ戻してもダーティのままになる。 */
 export function markClean(): void {
-  textDirty = false;
+  setDirty(false);
   documentStore.eolOverride = null;
-  refreshDirty();
   syncDocumentText();
 }
 

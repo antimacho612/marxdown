@@ -6,6 +6,7 @@ import { t } from '@/i18n';
 import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type DocumentPayload, type FileChange, type Platform } from '@/platform';
 
+import { setDirty } from './dirty';
 import { configureOpener, openPath } from './open';
 import { documentStore } from './store.svelte';
 import { installFileWatch } from './watch';
@@ -83,7 +84,7 @@ beforeEach(() => {
   documentStore.meta = null;
   documentStore.notice = null;
   documentStore.statusMessage = null;
-  documentStore.isDirty = false;
+  setDirty(false);
   recentStore.entries = [];
 
   resetTabs();
@@ -169,7 +170,7 @@ describe('編集中に外部変更が来たとき', () => {
   it('読み直さず、消えない警告で選ばせる', async () => {
     const h = install();
     await openPath('C:/work/a.md');
-    documentStore.isDirty = true;
+    setDirty(true);
     h.readDocument.mockClear();
 
     // NOTE: `notice` にリテラルを代入すると、以降の型が `null` に狭まる。
@@ -184,7 +185,7 @@ describe('編集中に外部変更が来たとき', () => {
   it('「再読み込み」を選ぶと読み直す', async () => {
     const h = install();
     await openPath('C:/work/a.md');
-    documentStore.isDirty = true;
+    setDirty(true);
     h.readDocument.mockClear();
 
     h.emit(changed('C:/work/a.md'));
@@ -198,7 +199,7 @@ describe('編集中に外部変更が来たとき', () => {
   it('「無視」を選んでもダーティのまま残す', async () => {
     const h = install();
     await openPath('C:/work/a.md');
-    documentStore.isDirty = true;
+    setDirty(true);
     h.readDocument.mockClear();
 
     h.emit(changed('C:/work/a.md'));

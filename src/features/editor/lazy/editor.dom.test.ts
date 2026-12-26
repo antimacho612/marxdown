@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { documentStore, markClean, resetDocumentText, setDocumentText } from '@/features/document';
+import { documentStore, markClean, resetDocumentText, setDirty, setDocumentText } from '@/features/document';
 
 import { mountEditor } from './editor';
 import { monaco } from './monaco';
@@ -21,7 +21,7 @@ function type(editor: monaco.editor.IStandaloneCodeEditor, text: string): void {
 
 beforeEach(() => {
   resetDocumentText();
-  documentStore.isDirty = false;
+  setDirty(false);
   document.body.innerHTML = '<div id="mx-editor"></div>';
 
   // NOTE: モジュールの評価時に読まれるものは、ここでは間に合わないため `tests/setup.ts` にある。

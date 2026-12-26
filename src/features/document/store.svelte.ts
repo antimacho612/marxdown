@@ -1,10 +1,9 @@
 /** NOTE: 本文と HTML はここに置かない（ADR-0005）。 */
 import type { OutlineItem } from '@/markdown/plugins/line-map';
 import type { TextStats } from '@/markdown/text-stats';
-import type { DocumentMeta, DocumentPayload, Eol } from '@/platform';
+import type { DocumentPayload, Eol } from '@/platform';
 
-/** `path` が `null` なのは、一度も保存していない文書だけである。 */
-export type StoredMeta = Omit<DocumentMeta, 'path'> & { path: string | null };
+import { emptySession, type DocumentSession, type StoredMeta } from './session.svelte';
 
 export type StoredPayload = Omit<DocumentPayload, 'path'> & { path: string | null };
 
@@ -40,24 +39,39 @@ export interface RenderStats {
 }
 
 class DocumentStore {
-  meta = $state<StoredMeta | null>(null);
-  isDirty = $state(false);
+  /** 表示中の文書。切り替え先を読み込んでいる間は、切り替え元のままである。 */
+  session = $state.raw<DocumentSession>(emptySession());
+
   outline = $state<OutlineItem[]>([]);
   frontMatter = $state<string | null>(null);
   stats = $state<RenderStats | null>(null);
   textStats = $state<TextStats | null>(null);
   cursor = $state<CursorPosition | null>(null);
-  /**
-   * `null` は変換の指定が無いことを表す。
-   * ディスク上の状態を表す `meta` とは分けて持つ。
-   */
-  eolOverride = $state<Eol | null>(null);
-
   notice = $state<Notice | null>(null);
 
   #statusMessage = $state<string | null>(null);
 
   #dismissTimer: ReturnType<typeof setTimeout> | null = null;
+
+  get meta(): StoredMeta | null {
+    return this.session.meta;
+  }
+
+  set meta(meta: StoredMeta | null) {
+    this.session.meta = meta;
+  }
+
+  get eolOverride(): Eol | null {
+    return this.session.eolOverride;
+  }
+
+  set eolOverride(eol: Eol | null) {
+    this.session.eolOverride = eol;
+  }
+
+  get isDirty(): boolean {
+    return this.session.isDirty;
+  }
 
   get statusMessage(): string | null {
     return this.#statusMessage;

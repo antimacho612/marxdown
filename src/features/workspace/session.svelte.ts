@@ -2,7 +2,7 @@
 import { isSatellite } from '@/features/view';
 import { getPlatform } from '@/platform';
 
-import { activateTab, openPathInNewTab, tabMeta, tabsStore } from './tabs.svelte';
+import { activateTab, openPathInNewTab, tabsStore } from './tabs.svelte';
 
 let written = '';
 
@@ -25,7 +25,7 @@ export function watchSession(): () => void {
   return $effect.root(() => {
     $effect(() => {
       const kept = tabsStore.tabs
-        .map((tab) => ({ id: tab.id, path: tabMeta(tab).path }))
+        .map((tab) => ({ id: tab.id, path: tab.meta.path }))
         .filter((entry): entry is { id: number; path: string } => entry.path !== null);
 
       const paths = kept.map((entry) => entry.path);

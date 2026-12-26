@@ -7,6 +7,7 @@ import type { MarkdownParser } from '@/markdown/parser';
 import type { ParseResult } from '@/markdown/protocol';
 import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
 
+import { setDirty } from './dirty';
 import { configureOpener, openDocument, openPath, openViaDialog, reloadCurrent } from './open';
 import { documentStore } from './store.svelte';
 
@@ -74,7 +75,7 @@ beforeEach(() => {
   documentStore.stats = null;
   documentStore.notice = null;
   documentStore.statusMessage = null;
-  documentStore.isDirty = false;
+  setDirty(false);
   recentStore.entries = [];
 
   resetTabs();
@@ -333,7 +334,7 @@ describe('reloadCurrent', () => {
 describe('未保存の変更があるとき', () => {
   it('キャンセルされたら、読み込みにも行かない', async () => {
     const spies = install({ confirmDiscard: () => Promise.resolve('cancel' as const) });
-    documentStore.isDirty = true;
+    setDirty(true);
 
     expect(await openPath('C:/notes/a.md')).toBeNull();
     expect(spies.readDocument).not.toHaveBeenCalled();
@@ -341,7 +342,7 @@ describe('未保存の変更があるとき', () => {
 
   it('「保存しない」なら、そのまま開く', async () => {
     const spies = install({ confirmDiscard: () => Promise.resolve('discard' as const) });
-    documentStore.isDirty = true;
+    setDirty(true);
 
     expect(await openPath('C:/notes/a.md')).not.toBeNull();
     expect(spies.readDocument).toHaveBeenCalledOnce();
@@ -360,7 +361,7 @@ describe('未保存の変更があるとき', () => {
   it('再読み込み（F5）でも確認する', async () => {
     install({ confirmDiscard: () => Promise.resolve('cancel' as const) });
     await openPath('C:/notes/a.md');
-    documentStore.isDirty = true;
+    setDirty(true);
 
     const spies = install({ confirmDiscard: () => Promise.resolve('cancel' as const) });
     await reloadCurrent();

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setDirty } from './dirty';
 import { documentStore, notifyStatus, STATUS_MESSAGE_MS } from './store.svelte';
 
 function stateKeys(): string[] {
@@ -12,7 +13,7 @@ function stateKeys(): string[] {
 
 beforeEach(() => {
   documentStore.meta = null;
-  documentStore.isDirty = false;
+  setDirty(false);
   documentStore.outline = [];
   documentStore.frontMatter = null;
   documentStore.stats = null;
@@ -42,6 +43,7 @@ describe('documentStore', () => {
       'meta',
       'notice',
       'outline',
+      'session',
       'stats',
       'statusMessage',
       'textStats',

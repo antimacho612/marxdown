@@ -27,10 +27,8 @@ export {
 } from './new-window';
 export {
   activateTab,
-  adoptOpened,
   closeTab,
   cycleTab,
-  isTabDirty,
   moveTab,
   openInNewTab,
   openPathInNewTab,
@@ -39,8 +37,6 @@ export {
   reopenClosedTab,
   resetTabs,
   selectTabAt,
-  tabMeta,
-  targetTabKey,
   tabsStore,
   type Tab,
 } from './tabs.svelte';

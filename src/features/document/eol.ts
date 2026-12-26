@@ -1,6 +1,5 @@
 import type { Eol } from '@/platform';
 
-import { refreshDirty } from './dirty';
 import { documentStore } from './store.svelte';
 
 export function effectiveEol(): Eol | null {
@@ -23,5 +22,4 @@ export function toggleEol(): void {
   if (meta === null || next === null) return;
 
   documentStore.eolOverride = next === meta.eol ? null : next;
-  refreshDirty();
 }

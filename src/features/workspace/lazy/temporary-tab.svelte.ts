@@ -1,6 +1,6 @@
 import { documentStore } from '@/features/document';
 
-import { closeTab, openPathInNewTab, tabMeta, tabsStore } from '../tabs.svelte';
+import { closeTab, isShown, openPathInNewTab, tabsStore } from '../tabs.svelte';
 
 let pending: Promise<boolean> = Promise.resolve(true);
 
@@ -19,12 +19,12 @@ export function keepTab(id: number): void {
 /** NOTE: ダブルクリックの前に 2 回の `click` が届き、仮タブを開き始めているため待つ。 */
 export async function keepTabOf(path: string): Promise<void> {
   await pending;
-  const tab = tabsStore.tabs.find((entry) => tabMeta(entry).path === path);
+  const tab = tabsStore.tabs.find((entry) => entry.meta.path === path);
   if (tab !== undefined) keepTab(tab.id);
 }
 
 async function replace(path: string): Promise<boolean> {
-  if (tabsStore.tabs.some((tab) => tabMeta(tab).path === path)) return openPathInNewTab(path);
+  if (tabsStore.tabs.some((tab) => tab.meta.path === path)) return openPathInNewTab(path);
 
   watchEdits();
   const index = tabsStore.tabs.findIndex((tab) => tab.temporary);
@@ -46,7 +46,7 @@ function watchEdits(): void {
     $effect(() => {
       if (!documentStore.isDirty) return;
       const active = tabsStore.active;
-      if (active?.temporary && active.id === tabsStore.loadedId) active.temporary = false;
+      if (active?.temporary && isShown(active)) active.temporary = false;
     });
   });
 }

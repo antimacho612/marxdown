@@ -1,9 +1,9 @@
 import { paint, releasePreviewResources } from '@/features/preview';
 import { getPlatform } from '@/platform';
 
-import { markClean } from './dirty';
 import { cancelLiveRender } from './live';
 import { commitOpen } from './navigation';
+import { emptySession } from './session.svelte';
 import { documentStore } from './store.svelte';
 import { setDocumentText } from './text';
 
@@ -22,7 +22,7 @@ export function closeDocument(): void {
 
   const path = documentStore.meta?.path ?? null;
 
-  documentStore.meta = null;
+  documentStore.session = emptySession();
   documentStore.outline = [];
   documentStore.frontMatter = null;
   documentStore.stats = null;
@@ -31,7 +31,6 @@ export function closeDocument(): void {
 
   // NOTE: エディターを外すと、Monaco とこちら側で本文を二重に持つ。
   setDocumentText('');
-  markClean();
 
   if (path !== null) void getPlatform().unwatchPath(path);
 }

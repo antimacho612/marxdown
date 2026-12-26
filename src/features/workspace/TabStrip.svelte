@@ -8,7 +8,7 @@
 
   import { loadHandoff } from './join-window';
   import { moveTabToSatellite } from './new-window';
-  import { activateTab, closeTab, isTabDirty, moveTab, tabMeta, tabsStore, type Tab } from './tabs.svelte';
+  import { activateTab, closeTab, moveTab, tabsStore, type Tab } from './tabs.svelte';
 
   /** 並べ替えと判断するまでの移動量（px）。 */
   const DRAG_THRESHOLD = 6;
@@ -57,7 +57,7 @@
       away = true;
       const tab = tabsStore.tabs.find((t) => t.id === dragging);
       if (tab === undefined) return;
-      const shown = { name: nameOf(tab), dirty: isTabDirty(tab) };
+      const shown = { name: nameOf(tab), dirty: tab.isDirty };
       void loadHandoff().then((module) => module.trackOutside(shown));
       return;
     }
@@ -166,7 +166,7 @@
   });
 
   function nameOf(tab: Tab): string {
-    const path = tabMeta(tab).path;
+    const path = tab.meta.path;
     return path === null ? t.titlebar.untitled : splitPath(path).name;
   }
 
@@ -221,14 +221,14 @@
         class="mx-tab__label"
         role="tab"
         aria-selected={active}
-        title={tabMeta(tab).path ?? name}
+        title={tab.meta.path ?? name}
         onclick={() => activate(tab)}
         ondblclick={() => (tab.temporary = false)}
         oncontextmenu={(event) => openMenu(event, tab)}
         onpointerdown={(event) => grab(event, tab)}
       >
         <span class="mx-tab__name">{name}</span>
-        {#if isTabDirty(tab)}
+        {#if tab.isDirty}
           <span class="mx-tab__dirty" aria-label={t.save.dirtyLabel}>●</span>
         {/if}
       </button>
