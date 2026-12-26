@@ -3,7 +3,9 @@
 use tauri::{Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::bootstrap::Bootstrap;
+use crate::cli::CliArgs;
 use crate::store::WindowState;
+use crate::trace::Trace;
 
 pub const MAIN_LABEL: &str = "main";
 
@@ -52,9 +54,7 @@ pub fn create(
 
     let restore = restore.filter(|s| is_on_some_monitor(app, s));
     if label == MAIN_LABEL {
-        if let Some(state) = app.try_state::<crate::state::AppState>() {
-            state.trace.mark("T2c", None);
-        }
+        app.state::<Trace>().mark("T2c", None);
     }
 
     match restore {
@@ -73,10 +73,7 @@ pub fn create(
 
     crate::webview::disable_default_context_menu(&window);
 
-    let background = label == MAIN_LABEL
-        && app
-            .try_state::<crate::state::AppState>()
-            .is_some_and(|s| s.args.background);
+    let background = label == MAIN_LABEL && app.state::<CliArgs>().background;
     if !background {
         spawn_show_fallback(app.clone(), label.to_string());
     }

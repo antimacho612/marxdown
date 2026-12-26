@@ -124,7 +124,7 @@ struct SnapTargets(Mutex<HashMap<String, Arc<SnapTarget>>>);
 impl SnapTargets {
     fn get(app: &tauri::AppHandle, label: &str) -> Option<Arc<SnapTarget>> {
         let targets = tauri::Manager::try_state::<SnapTargets>(app)?;
-        let map = targets.0.lock().ok()?;
+        let map = targets.0.lock().unwrap();
         map.get(label).cloned()
     }
 }
@@ -149,9 +149,7 @@ pub fn prepare(app: &tauri::AppHandle, window: &WebviewWindow) {
     let Some(targets) = tauri::Manager::try_state::<SnapTargets>(app) else {
         return;
     };
-    let Ok(mut map) = targets.0.lock() else {
-        return;
-    };
+    let mut map = targets.0.lock().unwrap();
 
     map.entry(window.label().to_owned()).or_insert_with(|| {
         Arc::new(SnapTarget {
@@ -169,9 +167,7 @@ pub fn forget(app: &tauri::AppHandle, label: &str) {
     let Some(targets) = tauri::Manager::try_state::<SnapTargets>(app) else {
         return;
     };
-    let Ok(mut map) = targets.0.lock() else {
-        return;
-    };
+    let mut map = targets.0.lock().unwrap();
     map.remove(label);
 }
 

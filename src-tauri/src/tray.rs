@@ -1,8 +1,12 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
-use crate::state::AppState;
+use crate::store::Store;
+
+pub const EVENT_TRAY_OPEN: &str = "marxdown://tray-open";
 
 pub const TRAY_ID: &str = "marxdown-tray";
 
@@ -12,15 +16,43 @@ const PREFIX_RECENT: &str = "tray:recent:";
 
 const TRAY_RECENT_SHOWN: usize = 5;
 
+/// 格納したウィンドウを戻す手段があるか。
+/// 無い環境で隠すと、見えないプロセスが残る（ADR-0028 §3.4）。
+pub struct Residency(AtomicBool);
+
+impl Default for Residency {
+    fn default() -> Self {
+        Self(AtomicBool::new(cfg!(any(windows, target_os = "macos"))))
+    }
+}
+
+impl Residency {
+    pub fn available(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+
+    fn set(&self, available: bool) {
+        self.0.store(available, Ordering::SeqCst);
+    }
+}
+
+pub fn start<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    app.state::<Residency>().set(detect());
+
+    // トレイを作れない環境では戻す手段が無いため、`✕` を終了の意味に戻す。
+    if let Err(e) = install(app) {
+        eprintln!("[marxdown] トレイアイコンを作れなかった: {e}");
+        app.state::<Residency>().set(cfg!(target_os = "macos"));
+    }
+}
+
 /// macOS では Dock が戻す手段になるため作らない（ADR-0028 §3.4）。
-pub fn install<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+fn install<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     if cfg!(target_os = "macos") {
         return Ok(());
     }
-    if !app
-        .try_state::<AppState>()
-        .is_some_and(|state| state.has_residency())
-    {
+    if !app.state::<Residency>().available() {
         return Ok(());
     }
     if app.tray_by_id(TRAY_ID).is_some() {
@@ -93,10 +125,7 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         None::<&str>,
     )?;
 
-    let recent = app
-        .try_state::<AppState>()
-        .map(|s| s.recent())
-        .unwrap_or_default();
+    let recent = app.state::<Store>().read(|s| s.recent.clone());
 
     let menu = Menu::new(app)?;
     menu.append(&open)?;
@@ -130,16 +159,12 @@ fn on_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
 
     if id == ID_OPEN {
         crate::close::restore(app);
-        let _ = app.emit_to(
-            crate::target_window(app).as_str(),
-            crate::EVENT_TRAY_OPEN,
-            (),
-        );
+        let _ = app.emit_to(crate::windows::target(app).as_str(), EVENT_TRAY_OPEN, ());
         return;
     }
 
     if let Some(path) = id.strip_prefix(PREFIX_RECENT) {
         crate::close::restore(app);
-        crate::forward_open(app, vec![path.to_string()]);
+        crate::launch::forward_open(app, vec![path.to_string()]);
     }
 }

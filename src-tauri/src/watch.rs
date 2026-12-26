@@ -217,10 +217,7 @@ impl FileWatcher {
 
             let mut emitted: Vec<(Role, FileChange)> = Vec::new();
             for path in paths {
-                let decided = for_handler
-                    .lock()
-                    .map(|mut r| r.decide_all(&path))
-                    .unwrap_or_default();
+                let decided = for_handler.lock().unwrap().decide_all(&path);
                 for item in decided {
                     if emitted.contains(&item) {
                         continue;
@@ -262,15 +259,11 @@ impl FileWatcher {
             parent.to_path_buf()
         };
 
-        let Ok(mut debouncer) = self.debouncer.lock() else {
-            return false;
-        };
+        let mut debouncer = self.debouncer.lock().unwrap();
         let Some(debouncer) = debouncer.as_mut() else {
             return false;
         };
-        let Ok(mut registry) = self.registry.lock() else {
-            return false;
-        };
+        let mut registry = self.registry.lock().unwrap();
 
         if let Some(target) = registry.targets.get_mut(&key) {
             if target.role == role && target.root == root {
@@ -318,12 +311,8 @@ impl FileWatcher {
     }
 
     fn unwatch_key(&self, key: &Path) {
-        let Ok(mut debouncer) = self.debouncer.lock() else {
-            return;
-        };
-        let Ok(mut registry) = self.registry.lock() else {
-            return;
-        };
+        let mut debouncer = self.debouncer.lock().unwrap();
+        let mut registry = self.registry.lock().unwrap();
         let Some(target) = registry.targets.remove(key) else {
             return;
         };
@@ -346,19 +335,17 @@ impl FileWatcher {
     pub fn watch_document(&self, label: &str, path: &Path) -> bool {
         let keep = document::canonicalize(path).ok();
 
-        let stale = match self.registry.lock() {
-            Ok(registry) => registry
-                .targets
-                .iter()
-                .filter(|(p, t)| {
-                    t.role == Role::Document
-                        && t.owners.contains(label)
-                        && Some(*p) != keep.as_ref()
-                })
-                .map(|(p, _)| p.clone())
-                .collect::<Vec<_>>(),
-            Err(_) => return false,
-        };
+        let stale = self
+            .registry
+            .lock()
+            .unwrap()
+            .targets
+            .iter()
+            .filter(|(p, t)| {
+                t.role == Role::Document && t.owners.contains(label) && Some(*p) != keep.as_ref()
+            })
+            .map(|(p, _)| p.clone())
+            .collect::<Vec<_>>();
         for path in stale {
             self.release_key(label, &path);
         }
@@ -373,17 +360,15 @@ impl FileWatcher {
             .filter(|dir| dir.is_dir())
             .collect::<Vec<_>>();
 
-        let stale = match self.registry.lock() {
-            Ok(registry) => registry
-                .targets
-                .iter()
-                .filter(|(p, t)| {
-                    t.role == Role::Tree && t.owners.contains(label) && !keep.contains(p)
-                })
-                .map(|(p, _)| p.clone())
-                .collect::<Vec<_>>(),
-            Err(_) => return,
-        };
+        let stale = self
+            .registry
+            .lock()
+            .unwrap()
+            .targets
+            .iter()
+            .filter(|(p, t)| t.role == Role::Tree && t.owners.contains(label) && !keep.contains(p))
+            .map(|(p, _)| p.clone())
+            .collect::<Vec<_>>();
         for path in stale {
             self.release_key(label, &path);
         }
@@ -393,32 +378,29 @@ impl FileWatcher {
     }
 
     pub fn release_window(&self, label: &str) {
-        let owned = match self.registry.lock() {
-            Ok(registry) => registry
-                .targets
-                .iter()
-                .filter(|(_, t)| {
-                    matches!(t.role, Role::Document | Role::Tree) && t.owners.contains(label)
-                })
-                .map(|(p, _)| p.clone())
-                .collect::<Vec<_>>(),
-            Err(_) => return,
-        };
+        let owned = self
+            .registry
+            .lock()
+            .unwrap()
+            .targets
+            .iter()
+            .filter(|(_, t)| {
+                matches!(t.role, Role::Document | Role::Tree) && t.owners.contains(label)
+            })
+            .map(|(p, _)| p.clone())
+            .collect::<Vec<_>>();
         for path in owned {
             self.release_key(label, &path);
         }
     }
 
     fn release_key(&self, label: &str, key: &Path) {
-        let abandoned = match self.registry.lock() {
-            Ok(mut registry) => match registry.targets.get_mut(key) {
-                Some(target) => {
-                    target.owners.remove(label);
-                    target.owners.is_empty()
-                }
-                None => false,
-            },
-            Err(_) => false,
+        let abandoned = match self.registry.lock().unwrap().targets.get_mut(key) {
+            Some(target) => {
+                target.owners.remove(label);
+                target.owners.is_empty()
+            }
+            None => false,
         };
         if abandoned {
             self.unwatch_key(key);
@@ -429,9 +411,7 @@ impl FileWatcher {
         let Ok(key) = document::canonicalize(path) else {
             return;
         };
-        let Ok(mut registry) = self.registry.lock() else {
-            return;
-        };
+        let mut registry = self.registry.lock().unwrap();
         let stamp = stamp_of(&key);
         if let Some(target) = registry.targets.get_mut(&key) {
             target.seen = stamp;

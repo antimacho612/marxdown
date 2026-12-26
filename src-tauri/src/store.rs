@@ -2,10 +2,12 @@
 //! ウィンドウの位置は生成前に要るため、プラグインを使わない。
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
 use crate::document::atomic;
+use crate::fsops::Moved;
 
 pub const STORE_VERSION: u32 = 1;
 
@@ -154,15 +156,9 @@ impl StoreData {
         if self.version != STORE_VERSION {
             return Self::default();
         }
-        if !self.zoom.is_finite() {
-            self.zoom = ZOOM_DEFAULT;
-        }
-        self.zoom = self.zoom.clamp(ZOOM_MIN, ZOOM_MAX);
+        self.set_zoom(self.zoom);
         self.panes = self.panes.sanitized();
-        if !self.split.is_finite() {
-            self.split = SPLIT_DEFAULT;
-        }
-        self.split = self.split.clamp(SPLIT_MIN, SPLIT_MAX);
+        self.set_split(self.split);
         self.recent.truncate(RECENT_LIMIT);
         self.session = std::mem::take(&mut self.session).sanitized();
         if let Some(w) = self.window {
@@ -189,6 +185,75 @@ impl StoreData {
 
     pub fn remove_recent(&mut self, path: &str) {
         self.recent.retain(|e| !same_path(&e.path, path));
+    }
+
+    /// 消えたパスと、その配下を履歴から除く。
+    pub fn forget_recent(&mut self, removed: &[String]) {
+        self.recent.retain(|entry| {
+            !removed
+                .iter()
+                .any(|path| crate::scope::is_within(Path::new(path), Path::new(&entry.path)))
+        });
+    }
+
+    pub fn relocate_recent(&mut self, moves: &[Moved]) {
+        for entry in &mut self.recent {
+            if let Some(to) = moves
+                .iter()
+                .find_map(|m| crate::fsops::relocate(&entry.path, &m.from, &m.to))
+            {
+                entry.path = to;
+            }
+        }
+    }
+
+    pub fn set_zoom(&mut self, zoom: f64) {
+        self.zoom = if zoom.is_finite() {
+            zoom.clamp(ZOOM_MIN, ZOOM_MAX)
+        } else {
+            ZOOM_DEFAULT
+        };
+    }
+
+    pub fn set_split(&mut self, split: f64) {
+        self.split = if split.is_finite() {
+            split.clamp(SPLIT_MIN, SPLIT_MAX)
+        } else {
+            SPLIT_DEFAULT
+        };
+    }
+}
+
+pub struct Store {
+    data: Mutex<StoreData>,
+    path: Option<PathBuf>,
+}
+
+impl Store {
+    pub fn new(data: StoreData, path: Option<PathBuf>) -> Self {
+        Self {
+            data: Mutex::new(data),
+            path,
+        }
+    }
+
+    pub fn read<T>(&self, f: impl FnOnce(&StoreData) -> T) -> T {
+        f(&self.data.lock().unwrap())
+    }
+
+    pub fn snapshot(&self) -> StoreData {
+        self.read(StoreData::clone)
+    }
+
+    /// ロックを保持したままファイル I/O をしない。
+    pub fn update<T>(&self, f: impl FnOnce(&mut StoreData) -> T) -> T {
+        let (result, snapshot) = {
+            let mut data = self.data.lock().unwrap();
+            let result = f(&mut data);
+            (result, data.clone())
+        };
+        save(self.path.as_deref(), &snapshot);
+        result
     }
 }
 

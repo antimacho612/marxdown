@@ -24,6 +24,9 @@ pub struct UserTheme {
     pub declarations: String,
 }
 
+/// `themes/` の場所。決められない環境では `None` になる。
+pub struct ThemesDir(pub Option<PathBuf>);
+
 pub fn themes_dir(identifier: &str) -> Option<PathBuf> {
     Some(crate::store::config_dir(identifier)?.join(DIR_NAME))
 }

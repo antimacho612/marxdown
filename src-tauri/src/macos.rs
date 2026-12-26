@@ -3,7 +3,8 @@ use std::sync::OnceLock;
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Runtime};
 
-use crate::state::AppState;
+use crate::launch::{self, LaunchQueue};
+use crate::windows::Windows;
 
 const ID_QUIT: &str = "app:quit";
 
@@ -16,12 +17,9 @@ pub fn on_opened<R: Runtime>(app: &AppHandle<R>, urls: Vec<tauri::Url>) {
     if paths.is_empty() {
         return;
     }
-    let Some(state) = app.try_state::<AppState>() else {
-        return;
-    };
-    if let Some(paths) = state.defer_open(paths) {
+    if let Some(paths) = app.state::<LaunchQueue>().opens.defer(paths) {
         crate::close::restore(app);
-        crate::forward_open(app, paths);
+        launch::forward_open(app, paths);
     }
 }
 
@@ -153,10 +151,7 @@ extern "C-unwind" fn should_terminate(
     let Some(app) = APP.get() else {
         return TERMINATE_NOW;
     };
-    let dirty = app
-        .try_state::<AppState>()
-        .is_some_and(|state| state.is_dirty());
-    if !dirty {
+    if !app.state::<Windows>().is_dirty() {
         crate::close::save_window_state(app);
         return TERMINATE_NOW;
     }

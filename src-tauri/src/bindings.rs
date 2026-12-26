@@ -48,10 +48,10 @@ fn types() -> String {
         crate::about::AppInfo,
         crate::about::BundledFile,
         crate::bootstrap::Bootstrap,
-        crate::commands::DiscardChoice,
-        crate::commands::EntriesMoved,
-        crate::commands::EntriesRemoved,
-        crate::commands::Position,
+        crate::dialog::DiscardChoice,
+        crate::commands::explorer::EntriesMoved,
+        crate::commands::explorer::EntriesRemoved,
+        crate::commands::windows::Position,
         crate::dir::DirEntry,
         crate::dir::DirTree,
         crate::dir::FileList,
@@ -67,8 +67,8 @@ fn types() -> String {
         crate::update::InstallRefusal,
         crate::update::UpdateInfo,
         crate::watch::FileChange,
-        crate::OpenRequest,
-        crate::TabArrival,
+        crate::launch::OpenRequest,
+        crate::transfer::TabArrival,
     ];
     declarations.into_values().collect::<Vec<_>>().join("\n")
 }

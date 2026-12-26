@@ -1,6 +1,6 @@
 //! WebView の初期化と並行してファイルを読み、IPC 往復ではなく初期化スクリプトで渡す（ADR-0010）。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
@@ -38,6 +38,22 @@ pub struct Bootstrap {
     pub settings_error: Option<SettingsProblem>,
     /// 初回フレームに間に合わせるため、選択中の 1 枚だけを載せる。
     pub preview_theme: Option<UserTheme>,
+}
+
+impl Bootstrap {
+    /// NOTE: 初期ドキュメントは `read_document` を経由しないため、ここで得た範囲を許可しないと相対パスの画像が 403 になる。
+    pub fn readable_dirs(&self) -> Vec<PathBuf> {
+        let beside_document = self
+            .document
+            .as_ref()
+            .and_then(|d| Path::new(&d.meta.path).parent());
+        let root = self.workspace_root.as_ref().map(Path::new);
+        beside_document
+            .into_iter()
+            .chain(root)
+            .map(Path::to_path_buf)
+            .collect()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

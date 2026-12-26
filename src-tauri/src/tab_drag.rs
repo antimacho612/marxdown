@@ -25,11 +25,9 @@ struct Session {
 
 impl TabDrag {
     pub fn begin<R: Runtime>(&self, app: &AppHandle<R>, source: &str) {
-        let stale = self.0.lock().ok().and_then(|mut guard| {
-            guard.replace(Session {
-                source: source.to_owned(),
-                over: None,
-            })
+        let stale = self.0.lock().unwrap().replace(Session {
+            source: source.to_owned(),
+            over: None,
         });
         if let Some(label) = stale.and_then(|session| session.over) {
             notify(app, &label, false);
@@ -43,9 +41,7 @@ impl TabDrag {
         let now = window_under_cursor(app, &source);
 
         let previous = {
-            let Ok(mut guard) = self.0.lock() else {
-                return;
-            };
+            let mut guard = self.0.lock().unwrap();
             let Some(session) = guard.as_mut() else {
                 return;
             };
@@ -65,7 +61,7 @@ impl TabDrag {
 
     /// NOTE: ポインタをすぐ離すと、開始より先に終了が届くことがある。
     pub fn end<R: Runtime>(&self, app: &AppHandle<R>, caller: &str) -> Option<String> {
-        let session = self.0.lock().ok().and_then(|mut guard| guard.take());
+        let session = self.0.lock().unwrap().take();
         let source = match session {
             Some(session) => {
                 if let Some(label) = &session.over {
@@ -79,9 +75,7 @@ impl TabDrag {
     }
 
     pub fn forget(&self, label: &str) -> bool {
-        let Ok(mut guard) = self.0.lock() else {
-            return false;
-        };
+        let mut guard = self.0.lock().unwrap();
         let Some(session) = guard.as_mut() else {
             return false;
         };
@@ -96,7 +90,7 @@ impl TabDrag {
     }
 
     fn source(&self) -> Option<String> {
-        let guard = self.0.lock().ok()?;
+        let guard = self.0.lock().unwrap();
         guard.as_ref().map(|session| session.source.clone())
     }
 }

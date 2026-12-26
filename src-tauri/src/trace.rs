@@ -1,6 +1,8 @@
 //! `Instant` はプロセス間で共有できないため、T0 の UNIX epoch ミリ秒をフロントへ渡して時間軸を揃える。
 
+use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -34,6 +36,26 @@ pub struct TraceDocument {
     pub path: String,
     pub size: u64,
     pub inlined: bool,
+}
+
+/// 常駐中のウィンドウを開き直すまでの時間を測る。
+#[derive(Default)]
+pub struct WarmStarts {
+    started: Mutex<HashMap<u64, Instant>>,
+    issued: AtomicU64,
+}
+
+impl WarmStarts {
+    pub fn begin(&self) -> u64 {
+        let id = self.issued.fetch_add(1, Ordering::Relaxed) + 1;
+        self.started.lock().unwrap().insert(id, Instant::now());
+        id
+    }
+
+    pub fn end(&self, id: u64) -> Option<f64> {
+        let started = self.started.lock().unwrap().remove(&id)?;
+        Some(started.elapsed().as_secs_f64() * 1000.0)
+    }
 }
 
 pub struct Trace {
@@ -84,11 +106,20 @@ impl Trace {
         self.t0_epoch_ms
     }
 
-    pub fn warm_log_path(&self) -> Option<PathBuf> {
-        let out = self.out.as_ref()?;
-        let mut s = out.clone().into_os_string();
-        s.push(".warm.jsonl");
-        Some(PathBuf::from(s))
+    pub fn append_warm(&self, record: &serde_json::Value) {
+        use std::io::Write;
+
+        let Some(out) = self.out.as_ref() else { return };
+        let mut log = out.clone().into_os_string();
+        log.push(".warm.jsonl");
+        let appended = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log)
+            .and_then(|mut f| writeln!(f, "{record}"));
+        if let Err(e) = appended {
+            eprintln!("[marxdown] ウォーム起動ログの追記に失敗: {e}");
+        }
     }
 
     pub fn mark(&self, id: &str, note: Option<String>) {
@@ -96,32 +127,26 @@ impl Trace {
             return;
         }
         let at_ms = self.t0.elapsed().as_secs_f64() * 1000.0;
-        if let Ok(mut m) = self.marks.lock() {
-            m.push(Mark {
-                id: id.to_string(),
-                at_ms,
-                note,
-            });
-        }
+        self.marks.lock().unwrap().push(Mark {
+            id: id.to_string(),
+            at_ms,
+            note,
+        });
     }
 
     pub fn extend(&self, marks: Vec<Mark>) {
         if !self.enabled {
             return;
         }
-        if let Ok(mut m) = self.marks.lock() {
-            m.extend(marks);
-        }
+        self.marks.lock().unwrap().extend(marks);
     }
 
     pub fn set_document(&self, doc: TraceDocument) {
-        if let Ok(mut d) = self.document.lock() {
-            *d = Some(doc);
-        }
+        *self.document.lock().unwrap() = Some(doc);
     }
 
     pub fn report(&self, kind: &str) -> TraceReport {
-        let mut marks = self.marks.lock().map(|m| m.clone()).unwrap_or_default();
+        let mut marks = self.marks.lock().unwrap().clone();
         marks.sort_by(|a, b| {
             a.at_ms
                 .partial_cmp(&b.at_ms)
@@ -132,7 +157,7 @@ impl Trace {
             kind: kind.to_string(),
             t0_epoch_ms: self.t0_epoch_ms,
             marks,
-            document: self.document.lock().ok().and_then(|d| d.clone()),
+            document: self.document.lock().unwrap().clone(),
         }
     }
 
