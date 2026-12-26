@@ -1,22 +1,4 @@
-<!--
-@component
-面ごとの配色を選ぶ（ADR-0014）。
-
-設定 UI の部品でありながら `theme` チャンク側に置いてある。
-`SelectField` と分けたのは選択肢がスキーマの `values` から来ないためで、置き場所を分けたのはここで必ずカタログ（50 枚ぶんの色）を読み込むためである。
-`settings` チャンクに置くと、設定を開いただけで配色の実体まで読み込まれる（`vite.config.ts` の `isThemeOnly`）。
-
-選ばれている配色をこの場で適用するのは、見本のためである。
-エディター側の適用は Monaco がマウントされているときにしか実行されず、Preview のまま設定を開いた場合はどこからも注入されない。
-`applyTheme` は何度呼んでも同じ結果になるため、両方から呼んで差し支えない。
-
-@prop surface
-@prop label
-@prop description
-@prop value
-@prop onChange
-@prop onReset?
--->
+<!-- NOTE: エディターの配色は Monaco のマウント時にしか注入されないため、見本のためにここでも適用する。 -->
 
 <script lang="ts">
   import Field from '@/features/settings/lazy/components/Field.svelte';
@@ -28,14 +10,11 @@
   import type { ThemeSummary } from './preset';
 
   interface Props {
-    /** 適用する面。カタログは共通で、選択だけが面ごとに独立している。 */
     surface: Surface;
     label: string;
     description: string;
-    /** `preview.theme` / `editor.theme` の値。組み込みの id か `themes/` のファイル名、または `default`。 */
     value: string;
     onChange: (value: string) => void;
-    /** リセット時のコールバック。未指定時は「既定に戻す」ボタン自体表示されない。 */
     onReset?: (() => void) | undefined;
   }
 
@@ -44,10 +23,8 @@
   const id = $props.id();
 
   let themes = $state<ThemeSummary[]>([]);
-  /** `themes/` を読み終えたか。読む前は「カタログに無い」と判定できない。 */
   let ready = $state(false);
 
-  // 読み込みは 1 回だけ。`await` より前でリアクティブな値を読んでいないので、再実行されない。
   $effect(() => {
     let live = true;
     void refreshUserThemes().then(() => {
@@ -65,10 +42,6 @@
     applyTheme(surface, value);
   });
 
-  /**
-   * 明暗の別で束ねる。
-   * 50 枚を 1 列に並べると、ライトの配色を探している人が全部を読むことになる。
-   */
   const groups = $derived(
     [
       { label: tSettings.paletteGroups.user, items: pick((theme) => theme.user) },
@@ -81,18 +54,9 @@
     ].filter((group) => group.items.length > 0),
   );
 
-  /**
-   * 設定ファイルに書かれているが、カタログに無い綴り。
-   *
-   * 既定に置き換えないため（ADR-0014）、選択肢として残さないと `<select>` の表示が実際の値とずれる。
-   * カタログを読み込む前も同じ状態になるが、そのあいだは何も出さない（読み込み後に一致する可能性がある）。
-   */
+  /** NOTE: 選択肢に無いと、`<select>` の表示が実際の値とずれる。 */
   const missing = $derived(ready && value !== 'default' && themes.every((theme) => theme.id !== value) ? value : null);
 
-  /**
-   * 束の 1 つを取り出す。
-   * 並びは表示名の昇順にする。定義順（系統ごと）のままだと、50 枚の中から目当ての名前を探せない。
-   */
   function pick(match: (theme: ThemeSummary) => boolean): ThemeSummary[] {
     return themes.filter(match).toSorted((a, b) => a.label.localeCompare(b.label, 'en'));
   }
@@ -114,12 +78,8 @@
   </select>
 </Field>
 
-<!--
-  配色を追加する導線。設定ダイアログの下端ではなく選択肢の隣に置く。
-  ここが「組み込みに無い配色は自分で追加できる」と分かる唯一の場所である。
--->
 <div class="mx-settings__theme-actions">
-  <button type="button" class="mx-settings__file" onclick={() => void getPlatform().openThemesDir()}>
+  <button type="button" class="mx-settings__file" onclick={() => void getPlatform().settings.openThemesDir()}>
     {tSettings.openThemes}
   </button>
 </div>
@@ -149,7 +109,6 @@
     }
   }
 
-  /* 寸法は `settings/lazy/components/SelectField.svelte` と揃える。揃えないと、列の左端がここだけずれる。 */
   .mx-settings__select {
     flex: 1;
     min-inline-size: 0;

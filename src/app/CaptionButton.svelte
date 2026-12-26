@@ -1,31 +1,11 @@
-<!--
-@component
-ウィンドウ操作ボタン 1 つ。
-
-Windows の標準にそのまま合わせる（幅 46px・閉じるのホバーのみ赤 / Principle 5「Familiar Over Novel」）。
-
-角まで押せるよう、内側に余白を作らない。
-最大化中は画面の右上隅がそのまま「閉じる」になり、端まで動かすだけで到達できる（Fitts の法則）。
-
-アイコンは呼び出し側が `children` に置く（`<svg>` ごと渡す）。
--->
-
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
   interface Props {
-    /** 読み上げの名前とツールチップ。表示するのはアイコンだけであるため、両方をここから受け取る。 */
     label: string;
-    /** 閉じるボタン。ホバー時だけ赤くなる（Windows の標準）。 */
     close?: boolean;
-    /**
-     * 外から与えるホバー。
-     *
-     * Snap Layouts の矩形（最大化ボタン）には WebView のマウスイベントが届かないため、`:hover` が動作しない。
-     * Rust 側からの通知を受けて描画する（`app/window.ts` / `snap_layouts.rs`）。
-     */
+    /** NOTE: Snap Layouts の矩形には WebView のマウスイベントが届かず、`:hover` が動作しない。 */
     hovered?: boolean;
-    /** ボタンの実体。Snap Layouts の対象として登録する側だけが受け取る。 */
     element?: HTMLButtonElement | undefined;
     onClick: () => void;
     children: Snippet;
@@ -79,7 +59,6 @@ Windows の標準にそのまま合わせる（幅 46px・閉じるのホバー�
     color: var(--mx-color-caption-close-fg);
   }
 
-  /* キーボードで到達したときは、ホバー時の背景色だけでは現在位置が判別できない。 */
   .mx-caption__button:focus-visible {
     outline: 2px solid var(--mx-color-accent);
     outline-offset: -2px;

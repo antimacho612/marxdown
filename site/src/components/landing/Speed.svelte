@@ -7,7 +7,6 @@
   const m = $derived(ctx.m);
 
   const FILES = ['design.md', 'notes.md', 'todo.md'];
-  /** 3 つのターミナルからウィンドウのタブ列へ向かう線。座標は `.speed__diagram` の論理上の大きさ（560 × 420）に合わせる。 */
   const WIRES = FILES.map((_, index) => {
     const y = 72 + index * 110;
     return `M236 ${y} C 272 ${y}, 268 118, 304 118`;
@@ -26,9 +25,9 @@
           <div class="speed__stat" data-reveal style:--reveal-delay={120 + index * 90}>
             <dt>{stat.label}</dt>
             <dd>
-              <span class="speed__value" data-count={stat.value}>{stat.value}</span><span class="speed__unit"
-                >{stat.unit}</span
-              >
+              <span class="speed__value" data-count={stat.value}>{stat.value}</span><span class="speed__unit">
+                {stat.unit}
+              </span>
             </dd>
           </div>
         {/each}

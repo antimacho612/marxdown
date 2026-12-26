@@ -1,4 +1,3 @@
-/** ヘルプだけが使う英語の文言。キーの構成は `ja/help.ts` に合わせる。 */
 import type { HelpMessages } from '../types';
 
 export const enHelp = {

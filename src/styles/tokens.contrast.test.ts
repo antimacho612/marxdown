@@ -1,10 +1,3 @@
-/**
- * 既定テーマのコントラスト比を機械的に検証する。
- *
- * アクセシビリティの仕様が「コントラスト比 4.5:1 以上（既定テーマ）」と定めているが、色を目視で足すと必ずどこかが下回る。
- *
- * `tokens.css` を読んで実際の値を突き合わせる。JS 側に値を書き写すと二重管理になる（Storybook が `tokens.css` をそのまま読んでいるのと同じ理由）。
- */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -12,15 +5,9 @@ import { describe, expect, it } from 'vitest';
 
 const SOURCE = readFileSync(fileURLToPath(new URL('./tokens.css', import.meta.url)), 'utf8');
 
-/** WCAG 1.4.3 の通常文字。大きな文字の緩和（3:1）は使わない。クロームの文字は 13px 以下である。 */
 const TEXT_MIN = 4.5;
 
-/**
- * 文字色と、その文字が実際に載る面の組。
- *
- * `bg-hover` を含めていないのは、そこだけ `fg-subtle` が 4.5 に届かないため。
- * ホバー中は各コンポーネントが文字色を 1 段上げる（`tokens.css` の文字色のコメント）。
- */
+/** `bg-hover` の上の `fg-subtle` は 4.5 に届かないため、ホバー時は 1 段濃い色を使う。 */
 const TEXT_PAIRS: ReadonlyArray<readonly [fg: string, bg: string]> = [
   ['fg', 'bg'],
   ['fg', 'bg-subtle'],
@@ -40,18 +27,11 @@ const TEXT_PAIRS: ReadonlyArray<readonly [fg: string, bg: string]> = [
   ['warning', 'bg'],
   ['warning', 'bg-subtle'],
   ['warning', 'bg-inset'],
-  // アクセント面に載る文字。ホバーと押し込みでも読めること。
   ['accent-fg', 'accent'],
   ['accent-fg', 'accent-hover'],
   ['accent-fg', 'accent-active'],
 ];
 
-/**
- * テーマごとの宣言ブロック。
- *
- * ライトは `:root`、ダークは `:root[data-theme='dark']`。
- * OS 追従側（`@media`）はダークと同じ値であることを別途確かめる。
- */
 function block(selector: string): string {
   const start = SOURCE.indexOf(selector);
   expect(start, `${selector} が見つからない`).toBeGreaterThanOrEqual(0);
@@ -59,7 +39,6 @@ function block(selector: string): string {
   return SOURCE.slice(open, SOURCE.indexOf('\n}', open));
 }
 
-/** 宣言ブロックから `--mx-color-*` を取り出す。`var()` の別名は解決しない（実体だけを見る）。 */
 function colors(source: string): Map<string, string> {
   const found = new Map<string, string>();
   for (const [, name, value] of source.matchAll(/--mx-color-([\w-]+):\s*(#[0-9a-f]{6})\s*;/gi)) {
@@ -68,11 +47,6 @@ function colors(source: string): Map<string, string> {
   return found;
 }
 
-/**
- * プレビュー面の CSS。
- *
- * GitHub Alerts の 5 色はここが accent から導出するため、`tokens.css` には実体が無い（ADR-0015）。
- */
 const PREVIEW = readFileSync(fileURLToPath(new URL('./preview/preview.css', import.meta.url)), 'utf8');
 
 const LIGHT = colors(block(':root {'));
@@ -84,7 +58,6 @@ function channel(value: number): number {
   return ratio <= 0.040_45 ? ratio / 12.92 : ((ratio + 0.055) / 1.055) ** 2.4;
 }
 
-/** WCAG 2.x の相対輝度。 */
 function luminance(hex: string): number {
   const [red, green, blue] = [1, 3, 5].map((index) => channel(Number.parseInt(hex.slice(index, index + 2), 16)));
   return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
@@ -106,16 +79,11 @@ describe.each([
     expect(background, `--mx-color-${bg} が宣言されていない`).toBeDefined();
 
     const ratio = contrast(foreground!, background!);
-    // 失敗したときに直すべき値が分かるよう、実際の色と比率をメッセージに載せる。
     expect(ratio, `${foreground} on ${background} = ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(TEXT_MIN);
   });
 });
 
-/**
- * `--mx-color-alert-*` の色相。`oklch(from var(--mx-color-accent) l c <色相>)` の形だけを対象にする。
- *
- * `note` は accent そのものなのでここには現れない（TEXT_PAIRS の `accent` on `bg` が見ている）。
- */
+/** `note` は accent そのものなので、`TEXT_PAIRS` で検査する。 */
 function alertHues(): ReadonlyArray<readonly [name: string, hue: number]> {
   const found: Array<readonly [string, number]> = [];
   const pattern = /--mx-color-alert-([\w-]+):\s*oklch\(from var\(--mx-color-accent\) l c (\d+(?:\.\d+)?)\)/g;
@@ -127,7 +95,6 @@ function alertHues(): ReadonlyArray<readonly [name: string, hue: number]> {
 
 const ALERT_HUES = alertHues();
 
-/** sRGB の 16 進表記を OKLCh へ。色相は使わないので返さない。 */
 function toOklch(hex: string): { lightness: number; chroma: number } {
   const [red, green, blue] = [1, 3, 5].map((index) => channel(Number.parseInt(hex.slice(index, index + 2), 16)));
   const long = Math.cbrt(0.412_221_470_8 * red! + 0.536_332_536_3 * green! + 0.051_445_992_9 * blue!);
@@ -140,11 +107,6 @@ function toOklch(hex: string): { lightness: number; chroma: number } {
   return { lightness, chroma: Math.hypot(a, b) };
 }
 
-/**
- * OKLCh を sRGB の 16 進表記へ。
- *
- * 色域外は素直に切り詰める。ブラウザは CSS Color 4 の色域圧縮を行うが、ここで見たいのはコントラスト比であり、既定テーマの 4 色はどちらの方法でも同じ値になることを確かめてある。
- */
 function fromOklch(lightness: number, chroma: number, hue: number): string {
   const radians = (hue * Math.PI) / 180;
   const a = chroma * Math.cos(radians);
@@ -174,7 +136,7 @@ describe.each([
   ['ダーク', DARK],
 ])('%s テーマの GitHub Alerts (ADR-0015)', (_name, theme) => {
   it('preview.css が 4 色の色相を宣言している', () => {
-    // 宣言の形が変わって正規表現が一致しなくなると、以下の検査が 0 件になって失敗せずに通る。
+    // 正規表現が一致しなくなり、検査が 0 件のまま通ることを防ぐ。
     expect(ALERT_HUES.map(([name]) => name).toSorted()).toEqual(['caution', 'important', 'tip', 'warning']);
   });
 
@@ -193,12 +155,10 @@ describe.each([
   });
 });
 
-/** インラインコードの背景で文字色を混ぜる比率。`preview.css` の宣言から読む。 */
 const CHIP = /background: color-mix\(in srgb, var\(--mx-color-code-builtin\) (\d+)%, var\(--mx-color-bg\)\);/u.exec(
   PREVIEW,
 )?.[1];
 
-/** `color-mix(in srgb, a p, b)` と同じ計算。sRGB の符号化された値をそのまま線形に補間する。 */
 function mix(a: string, b: string, ratio: number): string {
   const read = (hex: string): number[] => [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
   const right = read(b);
@@ -221,14 +181,12 @@ describe.each([
 
 describe('テーマの宣言', () => {
   it('OS 追従（@media）が data-theme="dark" と同じ値を宣言する', () => {
-    // 片方だけ直すと「OS はダーク / アプリは未指定」の経路だけが古い色のまま残る。
     expect(Object.fromEntries(SYSTEM_DARK)).toEqual(Object.fromEntries(DARK));
   });
 
   it('ライトで宣言した色はダークでも宣言されている', () => {
-    // caption-close はテーマに追従しない（Windows の閉じるボタンの色）。
+    // Windows の閉じるボタンの色は配色に追従しない。
     const exempt = new Set(['caption-close', 'caption-close-active', 'caption-close-fg']);
-    // `Iterator#filter` は `lib: ES2023` の型定義に無いため、素直に回す。
     const missing: string[] = [];
     for (const name of LIGHT.keys()) {
       if (!exempt.has(name) && !DARK.has(name)) missing.push(name);

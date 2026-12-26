@@ -1,7 +1,3 @@
-<!--
-  保存しても触っていないバイトが変わらないことを、バイト列で見せる（`client/landing/bytes.ts`）。
-  1 文字だけ書き換えて保存し、変わるのがその 1 バイトだけであることを示す。
--->
 <script lang="ts">
   import type { PageContext } from '../../context';
   import type { LandingData } from '../../server/landing';
@@ -44,9 +40,9 @@
             <li>
               {#if index === 0}<span class="bytes__mark bytes__mark--bom">BOM</span>{/if}
               {#if index === target.line}
-                <span>{[...line].slice(0, target.column).join('')}</span><span class="bytes__target" data-bytes-char
-                  >{t.edit.from}</span
-                ><span>{[...line].slice(target.column + 1).join('')}</span>
+                <span>{[...line].slice(0, target.column).join('')}</span><span class="bytes__target" data-bytes-char>
+                  {t.edit.from}
+                </span><span>{[...line].slice(target.column + 1).join('')}</span>
               {:else}
                 <span>{line}</span>
               {/if}

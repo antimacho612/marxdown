@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { render, renderChunks, slugifyHeading } from './pipeline';
+import { render, renderBlocks, slugifyHeading } from './pipeline';
 import { splitFrontMatter } from './plugins/front-matter';
 import { LINE_HEAD } from './protocol';
 
@@ -27,7 +27,6 @@ describe('CommonMark / GFM', () => {
   });
 
   it('既定では単独の改行を <br> にしない', () => {
-    // CommonMark 準拠。`preview.softBreak` を true にすると LLM 生成の折り返しが全部改行になる。
     expect(render('a\nb').html).not.toContain('<br>');
   });
 
@@ -43,9 +42,9 @@ describe('CommonMark / GFM', () => {
 describe('data-line 行マッピング', () => {
   it('ブロック要素に開始行を付ける', () => {
     const { html } = render('# h\n\npara\n\n- item\n');
-    expect(html).toContain('data-line="0"'); // 見出し
-    expect(html).toContain('data-line="2"'); // 段落
-    expect(html).toContain('data-line="4"'); // リスト
+    expect(html).toContain('data-line="0"');
+    expect(html).toContain('data-line="2"');
+    expect(html).toContain('data-line="4"');
   });
 
   it('コードフェンスにも付ける', () => {
@@ -55,13 +54,12 @@ describe('data-line 行マッピング', () => {
 
   it('Front Matter があっても元テキストの行番号を指す', () => {
     const { html } = render('---\ntitle: x\n---\n# 見出し\n');
-    // Front Matter は 0..2 行目。見出しは元テキストの 3 行目。
     expect(html).toContain('data-line="3"');
   });
 
   it('インライン要素には付けない（数が爆発するため）', () => {
     const { html } = render('**a** *b* `c`\n');
-    expect(html.match(/data-line=/g)).toHaveLength(1); // 段落の 1 つだけ
+    expect(html.match(/data-line=/g)).toHaveLength(1);
   });
 });
 
@@ -104,7 +102,6 @@ describe('Front Matter の分離 (F-VIEW-09)', () => {
   });
 
   it('閉じられていない --- は Front Matter 扱いしない', () => {
-    // LLM の出力が途中で切れたケース。本文が丸ごと消えるほうが害が大きい。
     const text = '---\ntitle: x\n\n# 本文\n';
     const r = splitFrontMatter(text);
     expect(r.frontMatter).toBeNull();
@@ -128,64 +125,41 @@ describe('Front Matter の分離 (F-VIEW-09)', () => {
   });
 });
 
-describe('段階的描画のチャンク分割 (N-PERF-04)', () => {
-  const many = Array.from({ length: 120 }, (_, i) => `## 見出し ${i}\n\n段落 ${i}\n`).join('\n');
-
-  it('最初のチャンクが指定ブロック数で切れる', () => {
-    const { chunks } = renderChunks(many, 10, 50);
-    expect(chunks.length).toBeGreaterThan(1);
-  });
-
-  it('チャンクを連結すると分割なしの結果と一致する', () => {
-    // 要素の途中で切れていないことの検証。ここが崩れると HTML が壊れる。
-    const joined = renderChunks(many, 10, 50).chunks.join('');
-    expect(joined).toBe(render(many).html);
-  });
-
-  it('小さいドキュメントは 1 チャンクに収まる', () => {
-    expect(renderChunks('# a\n\nb\n', 40, 200).chunks).toHaveLength(1);
-  });
-
-  it('空のドキュメントでも落ちない', () => {
-    expect(renderChunks('', 40, 200).chunks.join('')).toBe('');
-  });
-
-  it('チャンク分割してもアウトラインは全体ぶん返る', () => {
-    expect(renderChunks(many, 10, 50).outline).toHaveLength(120);
-  });
-});
-
-describe('差分更新の単位 (#159)', () => {
+describe('描画の単位 (#159 / N-PERF-04)', () => {
   it('連結すると分割なしの結果と一致する', () => {
     const text = '# a\n\nb\n\n```js\nc\n```\n\n- d\n- e\n\n> [!NOTE]\n> f\n';
-    const { blocks } = renderChunks(text, 1, 1);
+    const { blocks } = renderBlocks(text);
     expect(blocks).toHaveLength(5);
     expect(blocks.join('')).toBe(render(text).html);
   });
 
   it('どのブロックも data-line を持つ要素で始まる', () => {
-    const { blocks } = renderChunks('# a\n\n```js\nb\n```\n\n$$\nc\n$$\n\n---\n', 1, 1);
+    const { blocks } = renderBlocks('# a\n\n```js\nb\n```\n\n$$\nc\n$$\n\n---\n');
     expect(blocks.every((block) => LINE_HEAD.test(block))).toBe(true);
   });
 
   it('data-line を持たないブロック（生の HTML・脚注）は直前に連結する', () => {
     const text = 'a[^1]\n\n<div>raw</div>\n\nb\n\n[^1]: note\n';
-    const { blocks } = renderChunks(text, 1, 1);
+    const { blocks } = renderBlocks(text);
     expect(blocks).toHaveLength(2);
     expect(blocks[0]).toContain('<div>raw</div>');
     expect(blocks[1]).toContain('<section class="footnotes">');
     expect(blocks.join('')).toBe(render(text).html);
   });
 
+  it('空のドキュメントでは空になる', () => {
+    expect(renderBlocks('').blocks).toEqual([]);
+  });
+
   it('先頭が生の HTML なら、それが先頭のブロックになる', () => {
-    const { blocks } = renderChunks('<div>raw</div>\n\na\n', 1, 1);
+    const { blocks } = renderBlocks('<div>raw</div>\n\na\n');
     expect(blocks).toHaveLength(2);
     expect(LINE_HEAD.test(blocks[0] ?? '')).toBe(false);
   });
 
   it('行番号がずれても、data-line を除けば同じ文字列になる', () => {
-    const before = renderChunks('a\n\nb\n', 1, 1).blocks;
-    const after = renderChunks('a\n\n\n\nb\n', 1, 1).blocks;
+    const before = renderBlocks('a\n\nb\n').blocks;
+    const after = renderBlocks('a\n\n\n\nb\n').blocks;
     const strip = (html: string | undefined): string => (html ?? '').replaceAll(/data-line="\d+"/g, '');
     expect(after[1]).not.toBe(before[1]);
     expect(strip(after[1])).toBe(strip(before[1]));
@@ -220,8 +194,6 @@ describe('GitHub 由来の拡張記法（Alerts / 脚注 / タスクリスト）
   });
 
   it('Alerts にも data-line が付く（スクロール同期の基盤）', () => {
-    // `alert_open` は `blockquote_open` を書き換えて作られるうえ、レンダラがトークンの属性を見ない。
-    // ここで `data-line` が欠けると、Split の同期がアラートの上で位置を失う（plugins/line-map.ts）。
     const { html } = render('段落\n\n> [!NOTE]\n> 本文\n');
     expect(html).toContain('<div data-line="2" class="markdown-alert');
   });
@@ -241,7 +213,6 @@ describe('GitHub 由来の拡張記法（Alerts / 脚注 / タスクリスト）
   });
 
   it('チェックボックスに input を使わない', () => {
-    // 生 HTML を書いたドキュメントが本文へ操作可能なフォーム部品を持ち込む経路を塞いである。
     expect(render('- [x] 完了\n').html).not.toContain('<input');
   });
 
@@ -263,7 +234,6 @@ describe('GitHub 由来の拡張記法（Alerts / 脚注 / タスクリスト）
 
   it('タスクの形をしていない項目には出さない', () => {
     expect(render('- 普通の項目\n').html).not.toContain('mx-task');
-    // 記号の直後に空白が無いものは GFM でもタスクではない
     expect(render('- [x]空白なし\n').html).not.toContain('mx-task');
   });
 
@@ -272,34 +242,31 @@ describe('GitHub 由来の拡張記法（Alerts / 脚注 / タスクリスト）
   });
 
   it('タスクリストの li にも data-line が残る', () => {
-    // プラグインは `list_item_open` の class を書き換える。data-line まで書き換えていないことを検証する。
     expect(render('- [ ] a\n').html).toContain('data-line="0"');
   });
 });
 
-describe('脚注があってもチャンク分割が壊れない (N-PERF-04)', () => {
+describe('脚注があっても分割が壊れない (N-PERF-04)', () => {
   const withFootnotes = [
     ...Array.from({ length: 40 }, (_, i) => `## 見出し ${i}\n\n段落 ${i}[^${i}]\n`),
     ...Array.from({ length: 40 }, (_, i) => `[^${i}]: 脚注 ${i}`),
   ].join('\n');
 
-  it('チャンクを連結すると分割なしの結果と一致する', () => {
-    const joined = renderChunks(withFootnotes, 5, 10).chunks.join('');
+  it('ブロックを連結すると分割なしの結果と一致する', () => {
+    const joined = renderBlocks(withFootnotes).blocks.join('');
     expect(joined).toBe(render(withFootnotes).html);
   });
 
   it('脚注ブロックの途中で切らない', () => {
-    // `footnote_anchor` は level 0 / nesting 0 で「ブロックの終端」に見える。
-    // ここで切ると <section class="footnotes"> が閉じないまま次のチャンクへ渡る。
-    const chunks = renderChunks(withFootnotes, 5, 10).chunks;
-    const withSection = chunks.filter((c) => c.includes('<section class="footnotes">'));
+    const blocks = renderBlocks(withFootnotes).blocks;
+    const withSection = blocks.filter((c) => c.includes('<section class="footnotes">'));
     expect(withSection).toHaveLength(1);
     expect(withSection[0]).toContain('</section>');
   });
 
-  it('脚注だけのドキュメントでも 1 チャンクに収まる', () => {
-    const { chunks } = renderChunks('a[^1]\n\n[^1]: b\n', 1, 1);
-    expect(chunks.join('')).toBe(render('a[^1]\n\n[^1]: b\n').html);
+  it('脚注だけのドキュメントでも落とさない', () => {
+    const { blocks } = renderBlocks('a[^1]\n\n[^1]: b\n');
+    expect(blocks.join('')).toBe(render('a[^1]\n\n[^1]: b\n').html);
   });
 });
 
@@ -319,7 +286,6 @@ describe('数式のプレースホルダ (F-VIEW-13)', () => {
   });
 
   it('段落の中の $$ は span のまま出す', () => {
-    // `<p>` の内側に `<div>` を出すと、ブラウザが段落を閉じて data-line の対応が崩れる。
     const { html } = render('文中に $$x^2$$ を書く。');
     expect(html).toContain('<span class="mx-math" data-mx-math="inline-display">x^2</span>');
   });
@@ -329,7 +295,6 @@ describe('数式のプレースホルダ (F-VIEW-13)', () => {
   });
 
   it('通貨の表記を数式にしない', () => {
-    // 終了記号の直前が空白であるか、直後が数字であるものを除外する。
     expect(render('$5 と $10 です').html).not.toContain('mx-math');
     expect(render('$5$10').html).not.toContain('mx-math');
   });
@@ -349,7 +314,6 @@ describe('数式のプレースホルダ (F-VIEW-13)', () => {
   });
 
   it('閉じていない $$ は本文のまま残す', () => {
-    // 末尾まで取り込む実装にすると、記号を 1 つ書き損なっただけで以降の本文が消える。
     const { html } = render('$$\na = b\n\n次の段落\n');
     expect(html).not.toContain('mx-math');
     expect(html).toContain('次の段落');
@@ -361,10 +325,10 @@ describe('数式のプレースホルダ (F-VIEW-13)', () => {
     expect(html).not.toContain('mx-math');
   });
 
-  it('数式ブロックがチャンク分割の境界になる', () => {
-    const { chunks } = renderChunks('# h\n\n$$\na\n$$\n\npara\n', 1, 1);
-    expect(chunks.length).toBe(3);
-    expect(chunks[1]).toContain('data-mx-math="block"');
+  it('数式ブロックが分割の境界になる', () => {
+    const { blocks } = renderBlocks('# h\n\n$$\na\n$$\n\npara\n');
+    expect(blocks.length).toBe(3);
+    expect(blocks[1]).toContain('data-mx-math="block"');
   });
 });
 
@@ -394,9 +358,9 @@ describe('Mermaid のプレースホルダ (F-VIEW-12)', () => {
     expect(html).toContain('&lt;img');
   });
 
-  it('図がチャンク分割の境界になる', () => {
-    const { chunks } = renderChunks('# h\n\n```mermaid\ngraph TD;\n```\n\npara\n', 1, 1);
-    expect(chunks.length).toBe(3);
-    expect(chunks[1]).toContain('mx-mermaid');
+  it('図が分割の境界になる', () => {
+    const { blocks } = renderBlocks('# h\n\n```mermaid\ngraph TD;\n```\n\npara\n');
+    expect(blocks.length).toBe(3);
+    expect(blocks[1]).toContain('mx-mermaid');
   });
 });

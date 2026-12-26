@@ -1,31 +1,16 @@
-/**
- * 紹介ページのウィンドウに表示する文書。
- *
- * どれもビルド時にアプリの Markdown パイプラインで表示用の HTML にする。
- */
 import type { Locale } from '../routes';
 
 export interface Samples {
-  /** ヒーローで最初に開く設計書。対応している記法を 1 画面に収める。 */
   architecture: string;
-  /** ヒーローで 2 つ目のタブに開く、AI がまとめた調査メモ。 */
   research: string;
-  /** 読む・書く・探すの紹介と、配色の見本に使う設計メモ。 */
   design: string;
-  /** Split で打ち込む 1 行。`design` の末尾のタスクリストに足す。 */
   typed: string;
-  /** 書式の紹介で太字にする語。`design` の本文に含まれていること。 */
   boldTarget: string;
-  /** 列幅を揃える前の表。等幅で揃って見えるよう ASCII だけで書く。 */
   messyTable: string;
   alignedTable: string;
-  /** 本文幅と行間の見本。 */
   typography: string;
-  /** バイト列の見本。CRLF で保存されている想定の 4 行。`bytes.edit.from` を含む行が 1 つある。 */
   bytes: string[];
-  /** エクスプローラーに並べるファイル。`/` で終わるものはフォルダー。 */
   tree: string[];
-  /** ファイルへ移動で一致させるファイル。 */
   quickOpen: { name: string; folder: string }[];
 }
 

@@ -1,4 +1,3 @@
-<!-- VS Code と並べて、Marxdown が受け持つ場面を示す。優劣ではなく役割の違いとして書く。 -->
 <script lang="ts">
   import type { PageContext } from '../../context';
   import Icon from '../Icon.svelte';

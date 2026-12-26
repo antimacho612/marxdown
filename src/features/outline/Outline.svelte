@@ -1,77 +1,46 @@
-<!--
-  アウトライン（F-VIEW-02）。
-  データは `documentStore.outline` に既に入っており（`markdown/plugins/line-map.ts`）、ここは UI と追従だけを持つ。
-
-  `<ul>` の入れ子にはせず平らな 1 枚のリストにし、段差はインデントで描く（見出し数百個の文書で入れ子にすると 1 項目あたりの DOM が増えるため）。
-  階層は `role="tree"` + `aria-level` で伝わるので支援技術から見た構造は失われない。
--->
+<!-- 見出しが多い文書で DOM を増やさないよう、入れ子にせず `aria-level` で階層を伝える。 -->
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { documentStore, refreshOutlineOnOpen } from '@/features/document';
+  import { previewSurface } from '@/features/preview';
   import { settingsStore } from '@/features/settings';
   import { viewStore } from '@/features/view';
+  import { liveRender, shown } from '@/features/workspace';
   import { t } from '@/i18n';
   import ChevronIcon from '@/lib/ChevronIcon.svelte';
-  import { registerOutlineRefresher, setOutlineOnScreen } from '@/lib/refresh';
+  import { previewElement } from '@/lib/preview-element';
   import type { OutlineItem } from '@/markdown/plugins/line-map';
 
   import { followHeadings, headingAtLine } from './follow';
   import { jumpToHeading } from './jump';
-  import { registerOutlineFocus } from './show';
+  import { outlineFocus } from './show';
 
-  /** アウトラインの 1 項目。元の `items` 上の位置と、インデント用の相対深さを添える。 */
   interface Row {
     item: OutlineItem;
     index: number;
     depth: number;
   }
 
-  const PREVIEW_SELECTOR = '#mx-preview';
-
-  /**
-   * これ以下の見出し数では自動的に折りたたむ（Defaults Matter）。
-   *
-   * 見出しが 2 個の目次では、本文を 1 画面スクロールすれば得られる以上の情報がない。
-   * 領域は占有させないが、開く手段は残す。
-   */
   const AUTO_COLLAPSE_MAX = 2;
 
-  const items = $derived(documentStore.outline);
+  const items = $derived(shown.outline);
   const depths = $derived(toDepths(items));
 
-  /**
-   * 表示する見出しの最大階層（設定 `outline.maxDepth`）。
-   *
-   * `depths` ではなく `item.level`（`h1`〜`h6`）で比較する。
-   * `depths` は文書ごとに最浅見出しを 0 とする相対値であり、同じ設定値でも文書によって切れる位置が変わってしまう。
-   */
+  /** `depths` は最も浅い見出しを 0 とする相対値のため、設定とは `item.level` で比較する。 */
   const maxDepth = $derived(settingsStore.values['outline.maxDepth']);
 
-  /** 深さで絞った後の行。インデントは絞り込み前の `depths` をそのまま使う（絞るたびに詰め直さない）。 */
   const rows = $derived(
     items
       .map((item, index): Row => ({ item, index, depth: depths[index] ?? 0 }))
       .filter((row) => row.item.level <= maxDepth),
   );
 
-  /**
-   * 追従する対象がプレビューではなくエディターか。
-   *
-   * Edit では本文の面が `display: none` になっている。
-   * 非表示の要素では交差が発生しないため、`IntersectionObserver` から現在位置を得られない（`rootBounds` も `boundingClientRect` もすべて 0 で届き、すべての見出しが通過済みと判定される）。
-   * 表示されているのはエディター側であるため、そちらのカーソル行から求める。
-   */
+  /** NOTE: 非表示の要素では交差が発生しないため、Edit ではカーソル行から求める。 */
   const followsCursor = $derived(viewStore.mode === 'edit');
 
-  /** 現在位置（`items` の添字）。本文のスクロールに追従する。 */
   let activeIndex = $state(-1);
 
-  /**
-   * 手で開閉したときの選択。`null` は「自動判断に任せる」。
-   *
-   * 別のドキュメントを開いたら破棄する。見出しの数が変われば、折りたたむべきかどうかの判断も変わる。
-   */
+  /** `null` は自動の判断に従うことを表す。 */
   let manualExpanded = $state<boolean | null>(null);
 
   const expanded = $derived(manualExpanded ?? rows.length > AUTO_COLLAPSE_MAX);
@@ -79,19 +48,10 @@
   let list: HTMLElement | null = $state(null);
   let section: HTMLElement | null = $state(null);
 
-  /** 最後に見たファイル。開き直し（`F5`）で手動の開閉を破棄しないための目印。 */
   let seenPath: string | null = null;
 
-  /**
-   * Tab の順路に置く 1 項目（roving tabindex / WAI-ARIA の tree）。
-   *
-   * 全項目を順路に置くと、見出しが数百個ある文書ではペインから抜けられなくなる。
-   * 上下キーで動ける以上、順路に置くのは 1 つでよい。
-   * `null` の間は現在位置（無ければ先頭）を使う。
-   */
   let tabStop = $state<number | null>(null);
 
-  /** フォーカスが移ったら順路もそこへ移す。次に Tab で戻ったとき、離れた場所へ移動しない。 */
   function onFocusIn(event: FocusEvent): void {
     const buttons = [...(list?.querySelectorAll<HTMLElement>('button') ?? [])];
     const index = buttons.indexOf(event.target as HTMLElement);
@@ -99,90 +59,60 @@
   }
 
   $effect(() => {
-    const path = documentStore.meta?.path ?? null;
+    const path = shown.session.meta?.path ?? null;
     if (path === seenPath) return;
     seenPath = path;
     manualExpanded = null;
     tabStop = null;
   });
 
-  /**
-   * 本文のスクロールへの追従（N-PERF-05）。
-   *
-   * ペインを閉じるとこのコンポーネント自体が破棄されるため、観測も同時に停止する。
-   * 閉じている間のコストは発生しない。
-   */
   $effect(() => {
-    // `items` を読むこと自体が依存の宣言になる。別の本文になったら登録し直す。
     const total = items.length;
-    // Edit ではプレビューが非表示であり、観測しても正しい結果が得られない。
     if (followsCursor) return;
 
     activeIndex = -1;
-    const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
-    // 見出しが 1 つも無ければ追従対象が存在しないため、観測を開始しない
+    const container = previewElement();
     if (!container || total === 0) return;
 
     const follower = followHeadings(container, (index) => {
       activeIndex = index;
     });
 
-    // 段階的描画で後から入るチャンクの見出しを観測対象に加える（`open.ts` が呼ぶ）。
-    registerOutlineRefresher(follower.refresh);
+    const unsubscribe = previewSurface.onRendered(follower.refresh);
 
     return () => {
-      registerOutlineRefresher(null);
+      unsubscribe();
       follower.stop();
     };
   });
 
-  /**
-   * Edit での現在位置。カーソルのある行を含む見出しを示す（VS Code のアウトラインと同じ）。
-   *
-   * カーソル位置は既にストアへ反映されている（`features/editor/lazy/cursor.ts` が rAF で間引いて設定する / ADR-0005）。
-   * 購読を追加せずに済むため、ペインを閉じてもエディター側に解除漏れが残らない。
-   */
   $effect(() => {
     if (!followsCursor) return;
-    // 1 始まり。`OutlineItem.line` は 0 始まり（`line-map.ts`）。
-    const line = documentStore.cursor?.line ?? 1;
+    // カーソルは 1 始まり、`OutlineItem.line` は 0 始まりである。
+    const line = shown.cursor?.line ?? 1;
     activeIndex = headingAtLine(items, line);
   });
 
-  /**
-   * アウトラインが表示されていることを登録する（`lib/refresh.ts`）。
-   *
-   * Edit では、表示されている間だけ見出しを取り直すためのパースが実行される。
-   * 開いた時点の見出しは打鍵の回数だけ古くなっているため、1 回取り直してから開始する。
-   */
   $effect(() => {
-    setOutlineOnScreen(true);
-    // `untrack` を外さないこと。
-    // この先で `viewStore.mode` を読むため、そのまま呼ぶとモードを切り替えるたびにこの effect が再登録される（変化していない見出しのためにパースが 1 回実行されることになる）。
-    untrack(() => void refreshOutlineOnOpen());
-    return () => setOutlineOnScreen(false);
+    liveRender.outlineOnScreen = true;
+    // NOTE: `viewStore.mode` を追跡すると、モードを切り替えるたびにパースが実行される。
+    untrack(() => void liveRender.refreshOutlineOnOpen());
+    return () => {
+      liveRender.outlineOnScreen = false;
+    };
   });
 
-  /** `Ctrl+Shift+U` のフォーカス先。現在位置があればそこ、無ければ先頭。 */
-  $effect(() => {
-    registerOutlineFocus(() => {
+  $effect(() =>
+    outlineFocus.attach(() => {
       const target = list?.querySelector<HTMLElement>('[aria-current="true"]') ?? list?.querySelector('button');
       if (target) target.focus();
-      // 見出しが 1 つも無い / 折りたたまれている場合は、見出し行にフォーカスする。
-      // フォーカスが `<body>` へ移ると、キーボードだけの人が現在地を見失う。
       else section?.focus();
-    });
-    return () => registerOutlineFocus(null);
-  });
+    }),
+  );
 
-  /**
-   * 現在位置に対応する行。深さで絞られて非表示になっている場合は、直近の可視な祖先を代わりに示す（VS Code のアウトラインで折りたたんだ節の親がハイライトされるのと同じ扱い）。
-   *
-   * `rows` は文書の並び順を保っているので、`activeIndex` 以前で最後に見つかった行が祖先にあたる。
-   */
+  /** `rows` は文書順のため、`activeIndex` 以前の最後の行が祖先にあたる。 */
   const highlightIndex = $derived(nearestVisibleIndex(rows, activeIndex));
 
-  /** 実際に順路へ置く位置（`rows` 上の添字）。深さの設定で行が減っても範囲から出ないようにする。 */
   const stopAt = $derived(
     rows.length === 0
       ? 0
@@ -206,18 +136,12 @@
     return found;
   }
 
-  /** 現在位置が動いたら、ペインの中でも見える位置までスクロールする。 */
   $effect(() => {
     if (highlightIndex < 0 || !expanded) return;
     const position = rows.findIndex((row) => row.index === highlightIndex);
     list?.querySelectorAll('button')[position]?.scrollIntoView({ block: 'nearest' });
   });
 
-  /**
-   * 深さに変換する。文書内で最も浅い見出しを 0 とする。
-   *
-   * `h2` から始まる文書（Front Matter に題を書く書き方）で、全体が 1 段下がって表示されるのを避ける。
-   */
   function toDepths(list: OutlineItem[]): number[] {
     if (list.length === 0) return [];
     let min = 6;
@@ -225,12 +149,6 @@
     return list.map((item) => Math.min(item.level - min, 5));
   }
 
-  /**
-   * 上下キーで項目を移動する。
-   *
-   * `role="tree"` に対して WAI-ARIA が定めている操作である。
-   * Tab で 1 項目ずつ移動させると、見出しが数百個ある文書ではペインから抜けられなくなる。
-   */
   function onKeyDown(event: KeyboardEvent): void {
     const buttons = [...(list?.querySelectorAll<HTMLElement>('button') ?? [])];
     const current = buttons.indexOf(document.activeElement as HTMLElement);
@@ -254,10 +172,6 @@
 </script>
 
 <section class="mx-outline" bind:this={section} tabindex="-1" aria-label={t.outline.title}>
-  <!--
-    見出し行。見出しが 1 つも無いときは操作可能にしない（折りたたむ対象が無いため）。
-    Principle 3「押せないものを並べない」。
-  -->
   <div class="mx-outline__head">
     {#if items.length === 0}
       <span class="mx-outline__title">{t.outline.title}</span>
@@ -277,21 +191,13 @@
   </div>
 
   {#if items.length === 0}
-    <!--
-      「見出しが 1 つも無いドキュメントでは、ペインを開いていても空であることを明示する」。
-      空白のままにすると「壊れている / まだ読み込んでいる」と読めてしまう。
-    -->
     <p class="mx-outline__empty">
       {t.outline.empty}
       <span class="mx-outline__hint">{t.outline.emptyHint}</span>
     </p>
   {:else if expanded && rows.length === 0}
-    <!-- 見出しはあるが、設定した深さより浅いものが 1 つも無い（例: 本文が h2 以下から始まる文書に「h1 まで」を指定した）。 -->
     <p class="mx-outline__empty">{t.outline.filtered}</p>
   {:else if expanded}
-    <!--
-      `tabindex="-1"`: ツリー自身は Tab の順路に入らない。フォーカスが移るのは現在位置の項目（`registerOutlineFocus`）で、そこから上下キーで動く。
-    -->
     <div
       class="mx-outline__list"
       bind:this={list}
@@ -332,10 +238,6 @@
     outline-offset: -2px;
   }
 
-  /*
-   * 見出し行。ペインの中の「章題」であって、本文ではない。
-   * 画面構成の図に合わせて全角ではなく小さく詰めた大文字扱いにする。
-   */
   .mx-outline__head {
     display: flex;
     flex: none;
@@ -366,7 +268,6 @@
     background: var(--mx-color-bg-inset);
   }
 
-  /* ホバー中の面（`bg-hover`）では subtle が 4.5:1 に届かない。1 段上げる。 */
   .mx-outline__toggle:hover .mx-outline__count {
     color: var(--mx-color-fg-muted);
   }
@@ -432,12 +333,8 @@
     cursor: pointer;
 
     /*
-     * 見えていない項目のレイアウトと描画を省略する。
-     *
-     * `huge.md`（2MB / 見出し 1249 個）でペインを開いたときの強制レイアウトが約 25〜43ms から 10〜16ms に短縮される。
-     * 仮想スクロールを持ち込まずに長いリストを扱うための、CSS 1 行の代替である（本文で仮想スクロールを採用しないのと同じ判断）。
-     *
-     * `contain-intrinsic-size` は実際の行高（約 19px）。これが無いとスクロールバーの長さが伸び縮みする。
+     * 長いリストの描画を省く。
+     * `contain-intrinsic-size` が無いと、スクロールバーの長さが変わる。
      */
     content-visibility: auto;
     contain-intrinsic-size: auto 19px;
@@ -457,10 +354,6 @@
     outline-offset: -2px;
   }
 
-  /*
-   * 現在位置は背景色ではなく左端の線で示す。
-   * 本文と同じ背景の上で背景色を使うと、ペイン全体の見た目が煩雑になる（Principle 2 / 情報密度は高く、静かに）。
-   */
   .mx-outline__list button[aria-current='true'] {
     box-shadow: var(--mx-current-marker);
     background: var(--mx-color-bg-inset);

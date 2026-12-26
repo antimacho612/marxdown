@@ -1,10 +1,4 @@
-//! 原子的な書き込み（N-REL-01）。
-//!
-//! 一時ファイルへ書いてから置き換える手順をそのまま実装する。
-//! 同一ディレクトリに一時ファイルを作成して書き込み + fsync し、元ファイルのパーミッション/属性を引き継いだ後、rename で置き換える（同一ボリューム内なので原子的）。
-//!
-//! 一時ファイルを同じディレクトリに作るのは、`rename` の原子性がボリューム内でしか保証されないためである。
-//! `std::env::temp_dir()` を使ってはいけない。
+//! NOTE: `rename` の原子性はボリューム内でしか保証されないため、一時ファイルを同じディレクトリに作る。
 
 use std::fs;
 use std::io::Write;
@@ -12,9 +6,6 @@ use std::path::Path;
 
 use crate::error::{CoreError, CoreResult};
 
-/// 一時ファイル経由で `path` を置き換える。
-///
-/// 失敗した場合、元のファイルは一切変更されていないことが保証される。
 pub fn write(path: &Path, bytes: &[u8]) -> CoreResult<()> {
     let dir = path.parent().ok_or_else(|| {
         CoreError::InvalidArgument(format!("親ディレクトリがない: {}", path.display()))
@@ -28,20 +19,17 @@ pub fn write(path: &Path, bytes: &[u8]) -> CoreResult<()> {
 
     let tmp = unique_temp_path(dir, file_name);
 
-    // スコープを切って、rename の前に確実にハンドルを閉じる（Windows では必須）
+    // Windows では、`rename` の前にハンドルを閉じる必要がある。
     {
         let mut f = fs::File::create(&tmp)?;
         f.write_all(bytes)?;
         f.flush()?;
-        // 電源断でも中途半端なファイルが残らないようにする
         f.sync_all()?;
     }
 
     if let Some(perms) = original_permissions {
-        // 引き継ぎに失敗しても保存自体は続行する（読み取り専用属性の付け替え等）
         let _ = fs::set_permissions(&tmp, perms);
     }
-    // 権限と同じ扱いで、失敗しても保存は続ける。
     #[cfg(target_os = "macos")]
     copy_extended_attributes(path, &tmp);
 
@@ -54,10 +42,7 @@ pub fn write(path: &Path, bytes: &[u8]) -> CoreResult<()> {
     }
 }
 
-/// 元のファイルの拡張属性（Finder のタグ・ラベルなど）を一時ファイルへ写す（M10 §4.7）。
-///
-/// `rename` で置き換えると、拡張属性は一時ファイルのもの（空）になる。
-/// 元のファイルが無い（新規作成）ときは何もしない。
+/// NOTE: `rename` で置き換えると、拡張属性（Finder のタグなど）が一時ファイルのもの（空）になる。
 #[cfg(target_os = "macos")]
 fn copy_extended_attributes(from: &Path, to: &Path) {
     use std::os::unix::ffi::OsStrExt;
@@ -69,7 +54,6 @@ fn copy_extended_attributes(from: &Path, to: &Path) {
         return;
     };
     // SAFETY: 2 つのパスは NUL 終端の文字列で、呼び出しの間生きている。
-    // 状態は渡さない。
     let _ = unsafe {
         libc::copyfile(
             from.as_ptr(),
@@ -80,10 +64,6 @@ fn copy_extended_attributes(from: &Path, to: &Path) {
     };
 }
 
-/// 同一ディレクトリ内で衝突しない一時ファイル名を作る。
-///
-/// 乱数への依存を避け、プロセス ID と単調増加カウンタで組み立てる。
-/// 同一プロセス内の並行保存と、他プロセスとの衝突の両方を避けられる。
 fn unique_temp_path(dir: &Path, file_name: &str) -> std::path::PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -141,7 +121,6 @@ mod tests {
 
     #[test]
     fn writes_bytes_verbatim_including_crlf_and_bom() {
-        // N-CMP-03: バイト列をそのまま書けること
         let dir = temp_dir("verbatim");
         let path = dir.join("d.md");
         let bytes = [0xEFu8, 0xBB, 0xBF, b'a', b'\r', b'\n', b'b'];

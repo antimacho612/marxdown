@@ -1,14 +1,5 @@
-//! 標準入力からの読み込み（F-OPEN-10）。
-//!
-//! `-` を受けたプロセスは stdin を一時ファイルへ書き出し、`--stdin-file` を付けて自分自身を起動し直してすぐ終了する。
-//! シムは stdin を渡すために exe をフォアグラウンドで実行するため、そのプロセスが常駐するとシェルが返らない（旧 OQ-32）。
-//! 起動し直した先は、単一インスタンスへの転送も含めて通常の起動と同じ経路を通る。
-//!
-//! 一時ファイルは読んだ直後に消す。
-//! そのため `--stdin-file` には一時ディレクトリ直下のファイルしか渡せないようにしてある（ADR-0006）。
-//!
-//! 置き場所は利用者ごとの場所にする。
-//! Linux の `std::env::temp_dir()` は全利用者に見える `/tmp` であり、他の利用者が先に同じ名前のディレクトリを作っておける（M10 §4.3）。
+//! シムがフォアグラウンドで待つため、読んだ内容を一時ファイルに置いて起動し直す。
+//! NOTE: ファイルは読んだ後に消すため、一時ディレクトリ直下のものしか受け付けない（ADR-0006）。
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -17,21 +8,14 @@ use std::time::{Duration, SystemTime};
 use crate::document::{self, MAX_READ_BYTES};
 use crate::error::{CoreError, CoreResult};
 
-/// 読む前にプロセスが落ちて残った一時ファイルを消すまでの猶予。
 const STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// 一時ファイルの置き場所。
-///
-/// Windows（`%TEMP%`）と macOS（`$TMPDIR`）の一時ディレクトリは利用者ごとにある。
 #[cfg(not(all(unix, not(target_os = "macos"))))]
 fn spool_dir() -> PathBuf {
     std::env::temp_dir().join("marxdown-stdin")
 }
 
-/// 一時ファイルの置き場所（Linux）。
-///
-/// `XDG_RUNTIME_DIR` は利用者ごとに `0700` で用意される。
-/// 無い環境では `~/.cache` の下に置く。
+/// NOTE: `/tmp` は全利用者に見え、他の利用者が先に同じ名前のディレクトリを作れるため使わない。
 #[cfg(all(unix, not(target_os = "macos")))]
 fn spool_dir() -> PathBuf {
     let absolute = |key: &str| {
@@ -48,10 +32,6 @@ fn spool_dir() -> PathBuf {
         .join("marxdown-stdin")
 }
 
-/// 置き場所を作る。
-/// Unix では自分だけが読み書きできることを確かめる。
-///
-/// 他の利用者が作っておいたディレクトリへ書くと、標準入力の内容がその利用者に読まれる。
 fn prepare_spool(dir: &Path) -> CoreResult<()> {
     #[cfg(unix)]
     {
@@ -81,11 +61,6 @@ fn prepare_spool(dir: &Path) -> CoreResult<()> {
     }
 }
 
-/// `-` を受けたプロセスの処理。stdin を書き出して起動し直し、終了コードを返す。
-///
-/// `argv` は実行ファイル名を含まない実引数である。
-/// stdin が端末のときは読まない。
-/// GUI サブシステムの exe が端末からの入力を待つと、利用者からは固まったように見えるためである。
 pub fn run(argv: &[String]) -> i32 {
     use std::io::IsTerminal;
 
@@ -113,10 +88,7 @@ pub fn run(argv: &[String]) -> i32 {
     }
 }
 
-/// 起動し直すときの引数。`-` を取り除き、`--stdin-file` を先頭に置く。
-///
-/// 末尾に足さないのは、`--` より後ろに置くとパスとして解釈されるためである。
-/// `--` より後ろの `-` はファイル名なので残す（`cli::parse` と同じ規則）。
+/// NOTE: `--` より後ろはパスとして解釈されるため、前に挿入する。
 fn relaunch_args(argv: &[String], file: &Path) -> Vec<String> {
     let mut out = vec!["--stdin-file".to_owned(), file.display().to_string()];
     let mut only_paths = false;
@@ -132,10 +104,7 @@ fn relaunch_args(argv: &[String], file: &Path) -> Vec<String> {
     out
 }
 
-/// 読み切った内容を一時ファイルへ書き出し、そのパスを返す。
-///
-/// 上限は開くときと同じ [`MAX_READ_BYTES`] である。
-/// 超えた分まで読むとメモリを使い切るおそれがあるため、上限 + 1 バイトで読むのをやめる。
+/// メモリを使い切らないよう、上限 + 1 バイトで読むのをやめる。
 fn spool(reader: impl Read) -> CoreResult<PathBuf> {
     let mut bytes = Vec::new();
     reader.take(MAX_READ_BYTES + 1).read_to_end(&mut bytes)?;
@@ -159,10 +128,6 @@ fn spool(reader: impl Read) -> CoreResult<PathBuf> {
     Ok(file)
 }
 
-/// 古い一時ファイルを消す。失敗しても続ける。
-///
-/// 呼ぶのは標準入力を受け取ったときだけである。
-/// 常駐中に定期的に掃除することはしない（タイマーを持たない）。
 fn sweep(dir: &Path, now: SystemTime) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -180,12 +145,6 @@ fn sweep(dir: &Path, now: SystemTime) {
     }
 }
 
-/// `--stdin-file` の一時ファイルを読み、消してから、タブの受け渡し箱に入れる JSON を返す。
-///
-/// 返す JSON はフロントの `TabTransfer`（`src/features/workspace/new-window.ts`）と同じ形で、パスを持たない無題の文書になる。
-/// 未保存の印は付けない。受け取った内容から変更していないためである。
-///
-/// 一時ディレクトリ直下以外のファイルは読まずに `OutOfScope` を返す。
 pub fn take(file: &Path) -> CoreResult<String> {
     take_in(file, &spool_dir())
 }
@@ -267,7 +226,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// 読んだ後に消すため、置き場所の外を受け付けると任意のファイルを消せる経路になる。
     #[test]
     fn take_refuses_files_outside_the_spool() {
         let dir = temp_dir("scope");
@@ -282,7 +240,6 @@ mod tests {
         ));
         assert!(outside.exists(), "置き場所の外のファイルは消さない");
 
-        // `..` で戻る形も、正規化した後に比べるので通らない。
         let sneaky = spool.join("..").join("secret.md");
         assert!(matches!(
             take_in(&sneaky, &spool),
@@ -308,7 +265,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// 他の利用者が読めるディレクトリには書かない。
     #[cfg(unix)]
     #[test]
     fn the_spool_must_be_private() {

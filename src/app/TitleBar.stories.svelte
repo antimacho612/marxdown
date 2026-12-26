@@ -1,20 +1,8 @@
-<!--
-  カスタムタイトルバー。
-
-  Tauri を起動せずにクロームの状態を並べるための場所。
-  ここでしか確認できないものが 2 つある。
-
-  - 最大化中のアイコン（`□` / `❐`）。実アプリでは実際に最大化しないと見られない
-  - 中央領域を差し込んだときの姿。実アプリではタブストリップが常に入るため、アプリ名だけの姿と並べて見られない
-
-  ウィンドウ操作ボタンは押せるが、ブラウザでは何も起きない（Platform の web 実装が何もしない）。
-  ここで見たいのは押したときの挙動ではなく、寸法とホバーの色。
--->
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
-  import { documentStore } from '@/features/document';
   import { viewStore } from '@/features/view';
+  import { shown } from '@/features/workspace';
   import type { DocumentMeta } from '@/platform';
 
   import TitleBar from './TitleBar.svelte';
@@ -35,28 +23,18 @@
     readonly: false,
   };
 
-  /** ストアはモジュールの singleton なので、story ごとに入れ直す（StatusBar と同じ）。 */
   function seed(meta: DocumentMeta | null, maximized = false) {
     return () => {
-      documentStore.meta = meta;
+      shown.session.meta = meta;
       viewStore.maximized = maximized;
     };
   }
 </script>
 
-<!--
-  何も開いていないとき（`center` を渡さない唯一の場面）。アプリ名だけが出る。
-  1 枚でも開いていれば中央領域はタブストリップになる（`app/App.svelte`）。
--->
 <Story name="ファイル未オープン" loaders={[seed(null)]} />
 
-<!-- 最大化中は「元のサイズに戻す」。アイコンも読み上げ名も入れ替わる。 -->
 <Story name="最大化中" loaders={[seed(null, true)]} />
 
-<!--
-  中央領域を差し込んだところ。ここで渡しているのは見た目だけの偽物で、差し込み口（`center`）がタイトルバーを作り直さずに使えることの確認が目的である。
-  本物のタブストリップの見た目は `ワークスペース/タブストリップ` にある。
--->
 <Story name="タブを差し込んだところ" loaders={[seed(BASE)]} asChild>
   <TitleBar center={fakeTabs} />
 </Story>
@@ -70,7 +48,6 @@
 {/snippet}
 
 <style>
-  /* story 専用の見せかけ。本物は `features/workspace/TabStrip.svelte`。 */
   .sb-tabs {
     display: flex;
     align-items: stretch;

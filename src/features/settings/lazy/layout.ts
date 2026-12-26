@@ -1,30 +1,8 @@
-/**
- * 設定 UI の並べ方（F-CONF-05 / ADR-0011）。
- *
- * キーの定義は持たない。`platform/settings-schema.ts` の `SETTINGS_SCHEMA` を参照するだけである。
- * 定義とグループ分けを同じ構造にまとめると「同じキーが 2 つのカテゴリに出ていないか」を検査する義務が生まれるが、それは定義の問題ではなく並べ方の問題なので分けてある。
- *
- * 部品の種類はスキーマの `kind` と型で結ばれている。
- * 真偽値の項目に `<select>` を割り当てたり、選択肢のラベルを 1 つ書き忘れたりすると型が通らない。
- * 網羅と重複は `layout.test.ts` が実行時に検証する（型で表現するとエラーの内容が読み取りにくくなる）。
- *
- * このファイルは遅延チャンク（`lazy/` の中）にあるため、クリティカルパスからは参照しない。
- */
 import { tSettings } from '@/i18n/settings';
 import type { SettingKey, SettingKind, Settings } from '@/platform';
 
-/** 選択肢のラベル表。キーはスキーマの `values` と過不足なく一致する必要がある。 */
 type Labels<K extends SettingKey> = Readonly<Record<Settings[K] & string, string>>;
 
-/**
- * キーに割り当てられる部品。スキーマの `kind` から決まる。
- *
- * 並び（`ruler[]` / `string[]`）は入力欄の文字列と値が 1:1 でないため `list` になる。
- * 打っている途中の文字列を保持するのは `ListField.svelte` で、値としての解釈はダイアログ側が持つ。
- *
- * 文字列だけ 2 択にしてある。
- * 配色（ADR-0014）は値としては文字列だが、選択肢は組み込みと `themes/` の合成であり、`values` を持たないため `select` では扱えない（`theme`）。
- */
 type WidgetFor<K extends SettingKey> =
   SettingKind<K> extends 'enum'
     ? { widget: 'radio' | 'select'; labels: Labels<K> }
@@ -41,50 +19,31 @@ type FieldOf<K extends SettingKey> = {
   key: K;
   label: string;
   description?: string;
-  /** 表示する条件。通常は省略し、他の項目の値に依存するものだけが指定する。 */
   visibleWhen?: (values: Settings) => boolean;
 } & WidgetFor<K>;
 
-/** 設定 1 項目の並べ方。キーごとに割り当てられる部品が型で決まる。 */
 export type FieldEntry = { [K in SettingKey]: FieldOf<K> }[SettingKey];
 
-/** エディターの中の節。項目が多いため、見出し無しでは探せない。 */
 interface SectionEntry {
   kind: 'section';
   label: string;
 }
 
-/**
- * 見本（ADR-0011）。モーダルにしたことで背後の本文が見えないため、その場で確認できるようにする。
- * 表示できるのはフォントまわりだけで、本文幅や折り返しは再現しない。
- */
 interface SampleEntry {
   kind: 'sample';
   sample: 'content' | 'editor';
 }
 
-/** カテゴリの中に並ぶ要素。項目・節の見出し・見本の 3 種類がある。 */
 export type Entry = FieldEntry | SectionEntry | SampleEntry;
 
-/** 左に並べるカテゴリ 1 つ。 */
 export interface Category {
   id: string;
   label: string;
   entries: readonly Entry[];
 }
 
-/** 左のカテゴリの ID。`buildLayout` に書いた綴りがそのまま型になる。 */
 export type CategoryId = ReturnType<typeof buildLayout>[number]['id'];
 
-/**
- * 追加記法の項目。
- *
- * 7 つとも同じ形（トグル 1 つ）なので、名前を書き下さずに文言の側から作る。
- * 書き下すと、キーと文言の組み合わせを取り違えても型では気づけない。
- *
- * ここで作る `key` は `markdown.<名前>` であり、`SettingKey` に無い名前があれば `buildLayout` の `satisfies` が型エラーにする。
- * `markdown/plugins/syntax.ts` の `SYNTAX_NAMES` との一致は `features/settings/syntax.test.ts` が検証する。
- */
 function syntaxFields() {
   return (Object.keys(tSettings.markdown) as (keyof typeof tSettings.markdown)[]).map((name) => ({
     kind: 'field' as const,
@@ -99,17 +58,12 @@ function wraps(values: Settings): boolean {
   return values['editor.wordWrap'] !== 'off';
 }
 
-/** 折り返し桁は、折り返しの設定が桁を見る 2 つの値のときだけ意味を持つ。 */
 function wrapsByColumn(values: Settings): boolean {
   const wrap = values['editor.wordWrap'];
   return wrap === 'wordWrapColumn' || wrap === 'bounded';
 }
 
-/**
- * 左のカテゴリ（ADR-0011）。並び順は使用頻度ではなく、設定が影響する範囲の大きさに従う。
- *
- * NOTE: 定数ではなく関数にしてあるのは、モジュールの評価時点では文言（`tSettings`）がまだ空であるためである（ADR-0026）。
- */
+/** NOTE: モジュールの評価時点では `tSettings` が空のため、定数にできない（ADR-0026）。 */
 export function buildLayout() {
   return [
     {
@@ -345,6 +299,12 @@ export function buildLayout() {
         },
         {
           kind: 'field',
+          key: 'editor.find.showMatchesInScrollbar',
+          widget: 'toggle',
+          label: tSettings.editor.findMatchesInScrollbar,
+        },
+        {
+          kind: 'field',
           key: 'editor.rulers',
           widget: 'list',
           placeholder: tSettings.editor.rulers.placeholder,
@@ -383,6 +343,14 @@ export function buildLayout() {
           widget: 'toggle',
           label: tSettings.editor.wordWrapIndicator.label,
           description: tSettings.editor.wordWrapIndicator.description,
+          visibleWhen: wraps,
+        },
+        {
+          kind: 'field',
+          key: 'editor.wrappingIndent',
+          widget: 'select',
+          label: tSettings.editor.wrappingIndent,
+          labels: tSettings.editor.wrappingIndentOptions,
           visibleWhen: wraps,
         },
         {
@@ -454,15 +422,8 @@ export function buildLayout() {
       ],
     },
     {
-      /*
-       * 追加記法。どれも既定 OFF である。
-       *
-       * カテゴリを分けているのは、プレビューの中に混ぜると「見た目の調整」と「本文の解釈が変わる設定」が同じ並びに来るためである。
-       * 後者は押した結果が本文そのものに出る。
-       */
       id: 'markdown',
       label: tSettings.categories.markdown,
-      // 節の見出しは置かない。カテゴリ自体が「記法」であり、7 項目に見出しを足しても分かれ目が増えるだけである。
       entries: [
         ...syntaxFields(),
         {

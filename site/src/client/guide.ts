@@ -1,7 +1,6 @@
 import { initCommon } from './common';
 import { observeMermaid } from './mermaid';
 
-/** 一覧の絞り込み。空白で区切った語をすべて含む項目だけを残す。 */
 function initFilter(): void {
   const input = document.querySelector<HTMLInputElement>('[data-filter]');
   if (!input) return;
@@ -9,7 +8,6 @@ function initFilter(): void {
   const groups = [...document.querySelectorAll<HTMLElement>('[data-filter-group]')];
   const count = document.querySelector('[data-filter-count]');
   const empty = document.querySelector<HTMLElement>('[data-filter-empty]');
-  // `Ctrl + P` と `Ctrl+P` のどちらで打っても一致させる。
   const normalize = (text: string) =>
     text
       .normalize('NFKC')
@@ -42,7 +40,6 @@ function initFilter(): void {
   });
 }
 
-/** 「このページの内容」で、いま読んでいる節に印を付ける。 */
 function initToc(): void {
   const links = new Map(
     [...document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]')].map((link) => [

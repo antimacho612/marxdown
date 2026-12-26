@@ -1,13 +1,10 @@
-/** ファイルツリーのファイル操作だけが使う日本語の文言。`core.ts` と分けてある理由は `../explorer.ts` にある。 */
 export const jaExplorer = {
   newFile: '新しいファイル',
   newFolder: '新しいフォルダー',
   refresh: '最新の情報に更新',
   collapseAll: 'すべて折りたたむ',
   nameInput: '名前',
-  /** 仮タブを通常のタブにする、タブの右クリックメニューの項目（ADR-0025）。仮タブはファイルツリーからしか作られない。 */
   keepTab: '保持',
-  /** 行内の入力欄に出す、名前を確定できない理由。 */
   nameProblem: {
     empty: '名前を入力してください',
     chars: '使えない文字が含まれています（\\ / : * ? " < > |）',
@@ -34,7 +31,6 @@ export const jaExplorer = {
     rename: '名前の変更…',
     delete: '削除',
   },
-  /** 削除の確認。件数と名前を出し、未保存のタブが含まれればそれも書く。 */
   confirmTrash: (names: string[], dirty: boolean) =>
     `${names.length === 1 ? `「${names[0] ?? ''}」` : `${names.length} 件の項目`}をゴミ箱へ移動しますか？` +
     (dirty ? '\n未保存の変更があるタブが含まれています。タブは開いたまま残ります。' : ''),
@@ -48,7 +44,6 @@ export const jaExplorer = {
   hiddenCreated: (name: string) => `「${name}」を作成しました。名前が . で始まる項目はエクスプローラーに表示されません`,
   linkCopied: 'Markdown リンクをコピーしました',
   treeCopied: 'ディレクトリ構造をコピーしました',
-  /** 深さ・件数の上限で打ち切った場合（`src-tauri/src/dir.rs`）。貼り付けた木が一部であることを伝える。 */
   treeCopiedPartial: 'ディレクトリ構造をコピーしました（大きいため一部だけです）',
   treeCopyFailed: 'ディレクトリ構造をコピーできませんでした',
   operationFailed: (detail: string) => `ファイル操作に失敗しました: ${detail}`,

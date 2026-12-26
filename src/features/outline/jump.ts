@@ -1,33 +1,18 @@
-/**
- * アウトラインから本文の見出しへ移動する（F-VIEW-02）。
- *
- * `id`（`markdown-it-anchor`）は記号だけの見出しで空になりうるうえ重複連番が Markdown 側の都合で変わるため、行に 1 ブロックしか始まらず一意な `data-line`（`line-map.ts`）を優先し、`id` は保険として後ろに置く。
- */
-import { jumpToEditorLine } from '@/features/view';
+/** NOTE: `id` は記号だけの見出しで空になりうるため、`data-line` を優先する。 */
+import { scrollSync } from '@/features/view';
+import { previewElement } from '@/lib/preview-element';
 import type { OutlineItem } from '@/markdown/plugins/line-map';
 
-const PREVIEW_SELECTOR = '#mx-preview';
 const HEADINGS = 'h1, h2, h3, h4, h5, h6';
 
-/**
- * 見出しへスクロールする。見つからなければ何もしない。
- *
- * 段階的描画の途中では、まだ DOM に無い見出しがある。押しても動かないのは通知するほどのことではない（数百 ms 後には入っている）。
- */
 export function jumpToHeading(item: OutlineItem): void {
-  // Split では両方の面が該当する見出しへ移動する。
-  // エディターがマウントされていなければ何も起きない。
-  //
-  // フォーカスは移さない。移すと続けて次の見出しを選べなくなる。
-  // `item.line` は 0 始まり（`line-map.ts`）で、エディターは 1 始まりである。
-  jumpToEditorLine(item.line + 1, { focus: false });
+  // `item.line` は 0 始まり、エディターは 1 始まりである。
+  scrollSync.jumpToEditorLine(item.line + 1, { focus: false });
 
-  const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
+  const container = previewElement();
   const target = findHeading(container, item);
   if (!target) return;
 
-  // モーションの規則「スクロールジャンプ 200ms / `prefers-reduced-motion` で無効」。
-  // 位置の変化が大きいほど、移動先が本文のどこなのか分からなくなる。
   target.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 }
 
@@ -45,7 +30,7 @@ function prefersReducedMotion(): boolean {
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 }
 
-/** `CSS.escape` は WebView2 にあるが、テスト環境（jsdom）に無い場合がある（`links.ts` と同じ）。 */
+/** NOTE: jsdom には `CSS.escape` が無い場合がある。 */
 function cssEscape(value: string): string {
   return typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
     ? CSS.escape(value)

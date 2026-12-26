@@ -1,16 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { viewStore } from '@/features/view';
-import {
-  DEFAULT_PANES,
-  DEFAULT_SETTINGS,
-  getPlatform,
-  setPlatform,
-  type Bootstrap,
-  type Panes,
-  type Platform,
-} from '@/platform';
+import { DEFAULT_PANES, DEFAULT_SETTINGS, type Bootstrap, type Panes, type Platform } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import {
   clampPaneWidth,
   initPanes,
@@ -24,9 +17,7 @@ import {
   toggleRightPane,
 } from './panes';
 
-const original = getPlatform();
-
-let setPanes: ReturnType<typeof vi.fn>;
+let setPanes: Mock<Platform['settings']['setPanes']>;
 
 function bootstrapWith(panes: Panes): Bootstrap {
   return {
@@ -56,20 +47,16 @@ function bootstrapWith(panes: Panes): Bootstrap {
 
 beforeEach(() => {
   setPanes = vi.fn(() => Promise.resolve());
-  setPlatform({ ...original, setPanes } as Platform);
+  stubPlatform({ settings: { setPanes } });
   viewStore.panes = { left: { ...DEFAULT_PANES.left }, right: { ...DEFAULT_PANES.right } };
   vi.useFakeTimers();
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  setPlatform(original);
 });
 
 describe('ペインの開閉と幅', () => {
-  /**
-   * F-NAV-04 の「既定は非表示」は初回起動の話であり、一度開いた人がそれを維持できることと両立する。
-   */
   it('記録が無ければ閉じた状態で出る', () => {
     initPanes(null);
 
@@ -173,7 +160,6 @@ describe('レフトペイン (F-NAV-04)', () => {
     vi.advanceTimersByTime(1000);
     setPanes.mockClear();
 
-    // 既に開いているものを開いても、`state.json` は書き換えない。
     openLeftPane();
     vi.advanceTimersByTime(1000);
 

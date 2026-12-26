@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { resetShortcuts } from '@/lib/shortcuts';
-
 import { closeSearch, isOpen, openSearch } from './search';
 
 let container: HTMLElement;
 
-/** jsdom には CSS Custom Highlight API が無い。登録内容だけ観測できるようにする。 */
+/** NOTE: jsdom には CSS Custom Highlight API が無い。 */
 const highlights = new Map<string, unknown[]>();
 
 function panel(): HTMLElement {
@@ -51,13 +49,12 @@ beforeEach(() => {
 
   document.body.innerHTML = '<div id="mx-preview"></div>';
   container = document.querySelector('#mx-preview') as HTMLElement;
-  // Range.getBoundingClientRect / scrollIntoView は jsdom に無い
+  // NOTE: jsdom には `Range.getBoundingClientRect` と `scrollIntoView` が無い。
   Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
 });
 
 afterEach(() => {
   closeSearch();
-  resetShortcuts();
   vi.unstubAllGlobals();
 });
 
@@ -89,7 +86,6 @@ describe('プレビュー内検索 (F-VIEW-10)', () => {
   });
 
   it('要素をまたぐ一致も拾う', () => {
-    // `<em>` で割れていても、本文としては 1 つの語
     container.innerHTML = '<p>Mar<em>xd</em>own</p>';
     openSearch(container);
 
@@ -149,7 +145,6 @@ describe('プレビュー内検索 (F-VIEW-10)', () => {
     press('Enter');
     expect(counter()).toBe('3 / 3');
 
-    // 末尾の次は先頭へ回る
     press('Enter');
     expect(counter()).toBe('1 / 3');
 
@@ -205,7 +200,6 @@ describe('プレビュー内検索 (F-VIEW-10)', () => {
     container.innerHTML = '<p>検索</p>';
     openSearch(container);
 
-    // プレースホルダにも「検索」という語がある
     type('検索');
 
     expect(counter()).toBe('1 / 1');

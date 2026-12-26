@@ -1,9 +1,9 @@
-/**
- * 表示中の文書を HTML / PDF に書き出す（F-VIEW-18）。
- */
-import { describeOpenError, documentStore } from '@/features/document';
+import { shown } from '@/features/workspace';
 import { t } from '@/i18n';
+import { describeOpenError } from '@/i18n/describe-error';
+import { noticeStore } from '@/lib/notices.svelte';
 import { dirOf, splitPath } from '@/lib/path';
+import { previewElement } from '@/lib/preview-element';
 import { getPlatform } from '@/platform';
 
 import type { ExportFormat } from '..';
@@ -11,31 +11,26 @@ import { buildHtml } from './html';
 import { printToPdf } from './print';
 import { render } from './render';
 
-const SURFACE_SELECTOR = '#mx-preview';
-
-/** 書き出す。結果は通知バーで知らせる。取り消されたら何も出さない。 */
 export async function exportDocument(format: ExportFormat): Promise<void> {
-  const meta = documentStore.meta;
-  const surface = document.querySelector<HTMLElement>(SURFACE_SELECTOR);
+  const meta = shown.session.meta;
+  const surface = previewElement();
   if (!meta || !surface) return;
 
   try {
     const body = await render({ light: format === 'pdf', baseDir: dirOf(meta.path ?? '') });
-    if (!body) return;
-
     const saved =
       format === 'html'
-        ? await getPlatform().exportHtml(await buildHtml({ body, surface, title: titleOf(meta.path) }), meta.path)
+        ? await getPlatform().files.exportHtml(await buildHtml({ body, surface, title: titleOf(meta.path) }), meta.path)
         : await printToPdf(body, surface, meta.path);
     if (saved === null) return;
 
-    documentStore.notice = {
+    noticeStore.current = {
       level: 'info',
       message: t.export.done(saved),
-      actions: [{ label: t.export.reveal, run: () => void getPlatform().revealInFileManager(saved) }],
+      actions: [{ label: t.export.reveal, run: () => void getPlatform().shell.revealInFileManager(saved) }],
     };
   } catch (e) {
-    documentStore.notice = { level: 'error', message: t.export.failed(describeOpenError(e, '')) };
+    noticeStore.current = { level: 'error', message: t.export.failed(describeOpenError(e, '')) };
   }
 }
 

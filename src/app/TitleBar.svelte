@@ -1,10 +1,3 @@
-<!--
-  カスタムタイトルバー。
-  `decorations: false`（`src-tauri/src/window.rs`）により、この 1 行が OS タイトルバーの代わりになる。
-  中央領域は `center` スニペットとして外部に公開してあり、タブストリップはここへ差し込む（`shell.css` の grid は変更不要）。
-  `data-tauri-drag-region="deep"` により、掴めばネイティブドラッグ、ダブルクリックで最大化になる（`<button>` は自動的に除外される）。
-  ボタン以外の要素を含む開いたメニューパネルは `MenuButton.svelte` 側でドラッグ領域から除外している。
--->
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
@@ -15,13 +8,6 @@
   import WindowControls from './WindowControls.svelte';
 
   interface Props {
-    /**
-     * 中央領域。タブストリップ（`features/workspace/TabStrip.svelte`）が入る。
-     * 1 枚でも差し込むため、渡されないのは 1 つも開いていないときだけである。
-     * そのときはアプリ名を表示する。
-     *
-     * `undefined` を明示的に渡せる形にしてある。差し込む側は「1 枚でもあるか」で切り替えるため、省略ではなく `undefined` の代入になる（`exactOptionalPropertyTypes`）。
-     */
     center?: Snippet | undefined;
   }
 
@@ -29,10 +15,6 @@
 </script>
 
 <header class="mx-titlebar" data-tauri-drag-region="deep">
-  <!--
-    サテライトにはハンバーガーメニューを置かない（F-OPEN-06 / ADR-0016 §3）。
-    並ぶ項目の多くがサテライトでは意味を持たず（フォルダを開く / ペインの開閉）、残りはキーとコマンドパレットから到達できる。
-  -->
   {#if !isSatellite()}
     <MenuButton />
   {/if}
@@ -49,13 +31,7 @@
 </header>
 
 <style>
-  /*
-   * 領域は名前で指定する（`shell.css` の `grid-template-areas`）。
-   * 本文が DOM 上で先に来る（クロームのマウントを待たずに描画できる）ため、DOM 順とレイアウト順は一致しない。
-   *
-   * `z-index` はメニューのパネルのために指定する。
-   * パネル側ではなくここに置くことで、タイトルバーから開くものを本文より手前に表示する指定が 1 か所にまとまる。
-   */
+  /* NOTE: 本文が DOM 上で先に来るため、メニューのパネルを手前に表示するにはここで `z-index` を指定する。 */
   .mx-titlebar {
     grid-area: titlebar;
     position: relative;
@@ -68,11 +44,7 @@
     min-width: 0;
   }
 
-  /*
-   * 中央領域。1 枚でも開いていればタブストリップに置き換わる。
-   *
-   * `min-width: 0` が必要である。これが無いと、タブが縮まずにウィンドウ操作ボタンを画面外へ押し出す。
-   */
+  /* NOTE: 無いとタブが縮まず、ウィンドウ操作ボタンを画面外へ押し出す。 */
   .mx-titlebar__center {
     flex: 1;
     min-width: 0;

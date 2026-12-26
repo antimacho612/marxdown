@@ -1,6 +1,6 @@
 [package]
 name = "marxdown"
-version = "0.4.1"
+version = "0.5.0-beta.1"
 description = "Markdown を見る・書くなら、これ。"
 authors = ["antimacho612"]
 license = "MIT"
@@ -18,52 +18,36 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-# protocol-asset: ローカル画像を asset URL 経由で表示する（F-VIEW-08 / N-SEC-05）
-# tray-icon: タスクトレイ常駐（F-OS-08 / ADR-0007）。
-#   `tauri-plugin-autostart` は入れない。
 tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-opener = "2"
-# ファイル選択ダイアログ（F-OPEN-07）。
-# JS 側の `@tauri-apps/plugin-dialog` は入れない。`opener` と同じく Rust から呼び、自作コマンドで包む。フロントの依存もクリティカルパスの重さも増えない。
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# 開いているファイルの変更監視（F-EDIT-16 / N-REL-02）。
-# デバウンス込みの `notify-debouncer-full` を通して使う。
-# イベント駆動であり、アイドル時のポーリングを増やさないことが採用の前提。
-notify = "8"
-notify-debouncer-full = "0.7"
+# アイドル時のポーリングを増やさないよう、イベント駆動のものを使う。
+notify = "9"
+notify-debouncer-full = "0.8"
 
-# 自動更新（F-OS-06 / ADR-0024）。`dialog` と同じく Rust 側だけに入れ、JS の `@tauri-apps/plugin-updater` は入れない。
-# TLS は OS のもの（Windows は SChannel、macOS は Secure Transport）を使う。rustls より配布物が小さく、社内のプロキシが差し込むルート証明書も OS の証明書ストアから信頼される。
-# `zip` は要らない。NSIS の成果物は展開せず、macOS の `.app.tar.gz` は `zip` に関係なく展開される（M10 §4.10）。
 [target.'cfg(not(all(unix, not(target_os = "macos"))))'.dependencies]
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "system-proxy"] }
 
-# Linux の `native-tls` は OpenSSL を動的に読み、配布先の `libssl` の版に依存する。Linux だけ rustls にする（M10 §4.10）。
+# `native-tls` は配布先の OpenSSL の版に依存するため、Linux だけ rustls にする。
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
-# タスクトレイを出せる環境かの判定（`tray.rs` / ADR-0028 §3.4）。single-instance プラグインと同じ版である。
 zbus = "5"
-# PDF の書き出し（`export.rs` / F-VIEW-18）。Tauri と同じ版である。
 gtk = "0.18"
 webkit2gtk = "2.0"
 
-# 自分自身を端末から切り離す `setsid`（`detach.rs`）と、macOS の拡張属性の引き継ぎ（`document/atomic.rs`）。
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-# ゴミ箱（F-NAV-11 / ADR-0020 §3.3）。Windows は `SHFileOperationW` を直接呼ぶ。
 [target.'cfg(not(windows))'.dependencies]
 trash = "5.2"
 
-# Finder からの起動・Dock・アプリのメニュー・表示言語・OS の版（`macos.rs`）。tao と同じ版である。
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = "0.3"
 objc2-app-kit = "0.3"
 
-# 単一インスタンス化と argv 転送（ADR-0004 / F-OPEN-05）
 [target.'cfg(any(target_os = "windows", target_os = "macos", all(unix, not(target_os = "macos"))))'.dependencies]
 tauri-plugin-single-instance = "2"
 
@@ -73,18 +57,14 @@ tauri-plugin-single-instance = "2"
 [target.'cfg(windows)'.dependencies.webview2-com]
 version = "0.39.1"
 
-# Snap Layouts（`src/snap_layouts.rs`）。
-# カスタムタイトルバーでは、最大化ボタンの位置を Windows へ自分で答える必要がある。
-# tao が同じ 0.61 を既に依存に持っているため、新しい依存ツリーは増えない。
+# tao が依存する版に合わせる。
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62"
 features = [
   "Win32_Foundation",
-  # `--help` の言語を OS の表示言語に合わせる（`src/cli.rs` / ADR-0026）。
   "Win32_Globalization",
   "Win32_Graphics_Gdi",
   "Win32_System_LibraryLoader",
-  # ユーザーの PATH の登録と解除（`src/path_env.rs` / F-OS-02）。
   "Win32_System_Registry",
   "Win32_UI_HiDpi",
   "Win32_UI_Input_KeyboardAndMouse",
@@ -92,7 +72,6 @@ features = [
   "Win32_UI_WindowsAndMessaging",
 ]
 
-# エンコーディングの推定と変換
 [dependencies.encoding_rs]
 version = "0.8"
 
@@ -105,8 +84,15 @@ version = "1"
 [dependencies.thiserror]
 version = "2"
 
+[dependencies.similar]
+version = "2.7"
+default-features = false
+
+# 型の出力はテストでだけ行い、配布物には含めない。
+[dev-dependencies]
+ts-rs = "12"
+
 [profile.release]
-# 配布物のサイズ予算
 codegen-units = 1
 lto = true
 opt-level = "s"

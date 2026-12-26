@@ -1,16 +1,15 @@
 name: CI
 
-# 性能予算のうち、全 PR とコミットで検証するものだけをここに置く。
-# 起動時間とメモリは環境ノイズが大きく CI での自動判定に向かないため、手動計測とする。
-
 on:
   push:
-    branches: [main, develop]
+    # PR が読めるキャッシュは、向き先のブランチと既定のブランチで作ったものだけである。
+    branches: [main, develop, 'release/**']
   pull_request:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # NOTE: push の実行を取り消したり待たせたりすると、PR が共有するキャッシュの保存が遅れるため、コミットごとに分ける。
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,106 +27,112 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Lint (ESLint)
-        run: pnpm exec eslint .
+      - parallel:
+          - name: Lint (ESLint)
+            run: pnpm exec eslint .
 
-      - name: Format (Prettier)
-        run: pnpm exec prettier --check .
+          - name: Format (Prettier)
+            run: pnpm exec prettier --check .
 
-      - name: 型チェック
-        run: pnpm exec tsc --noEmit
+          - name: 型チェック
+            run: pnpm exec tsc --noEmit
 
-      # `.svelte` は tsc が読まない。型の網を通すにはこちらが要る。
-      - name: 型チェック (Svelte)
-        run: pnpm exec svelte-check --threshold error
+          - name: 型チェック (Svelte)
+            run: pnpm exec svelte-check --threshold error
 
-      - name: テスト
-        run: pnpm exec vitest run
+          - name: テスト
+            run: pnpm exec vitest run
 
-      - name: ビルド
-        run: pnpm exec vite build
+          # ランナーに入っている Chrome を使う。
+          - name: テスト (Chrome)
+            run: pnpm test:browser
 
-      # 紹介サイトは main へのマージで公開される（pages.yml）。壊れたまま main に入らないよう、ここでも作る。
-      - name: ビルド (紹介サイト)
-        run: pnpm site:build
+          - name: ビルド (紹介サイト)
+            run: pnpm site:build
 
-      # 依存を増やしたのに一覧を作り直していないと落ちる。
-      # クレートのライセンス文を読むため、先にソースを取得しておく。
-      - name: 第三者ライセンスの一覧
-        run: |
-          cargo fetch --locked --manifest-path src-tauri/Cargo.toml
-          node scripts/gen-third-party-notices.mjs --check
-
-      # 予算超過はビルドを失敗させる。
-      # 超えたときに上限を引き上げてはいけない。
-      # 何かを遅延チャンクに追い出すか、依存を減らすか、機能を諦める。
-      - name: バンドル予算
-        run: pnpm exec size-limit
+          # ライセンスの一覧とバンドル予算は、ビルドの出力を読む。クレートのライセンス文のため、ソースも取得する。
+          # NOTE: 予算を超えたときは上限を引き上げず、遅延チャンクへの移動か依存の削減で対応する。
+          - name: ビルド・第三者ライセンスの一覧・バンドル予算
+            run: |
+              pnpm exec vite build
+              pnpm exec size-limit
+              cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+              node scripts/gen-third-party-notices.mjs --check
 
   rust:
-    name: Rust Core
-    runs-on: windows-latest # Windows 第一優先（Design Brief §12）
-    steps:
-      - uses: actions/checkout@v7.0.1
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - uses: Swatinem/rust-cache@v2.9.3
-        with:
-          workspaces: src-tauri
-
-      - name: 整形
-        working-directory: src-tauri
-        run: cargo fmt --all -- --check
-
-      - name: Clippy
-        working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
-
-      - name: テスト
-        working-directory: src-tauri
-        run: cargo test
-
-  # macOS / Linux のコンパイルとテスト（ADR-0028）。
-  # OS ごとの分岐（`cfg`）が他のプラットフォームのビルドを壊していないかを、毎回確かめる。
-  rust-other-platforms:
-    name: Rust Core (${{ matrix.os }})
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        include:
+          # Windows 第一優先（Design Brief §12）
+          - name: Rust Core
+            os: windows-latest
+          - name: Rust Core (ubuntu-latest)
+            os: ubuntu-latest
     runs-on: ${{ matrix.os }}
-    steps:
+    env: &rust-env # デバッグ情報は CI では使わず、ビルドとキャッシュの展開を遅くする。
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
+    steps: &rust-steps
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
 
-      # Tauri が Linux で要求するシステムライブラリ（WebKitGTK、トレイ、ダイアログ）。
+      # NOTE: ジョブごと省くと matrix の名前が展開されず、必須チェックが届かないため、ステップを省く。
+      - name: Rust の検査が要るか
+        id: scope
+        shell: bash
+        run: node scripts/needs-rust.mjs
+
       - name: 依存ライブラリ (Linux)
-        if: runner.os == 'Linux'
+        if: steps.scope.outputs.rust == 'true' && runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
+      # イメージの stable が固定した版と同じなら、同じ版を取得し直さずに使う。
+      - name: Rust
+        if: steps.scope.outputs.rust == 'true'
+        shell: bash
+        run: |
+          pinned=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          if [[ "$(rustc +stable --version)" == "rustc $pinned "* ]]; then
+            rustup override set stable
+          else
+            rustup toolchain install
+          fi
 
+      # NOTE: PR で保存したキャッシュは他の PR から読めず、上限の 10 GB を使い切って共有分を追い出す。
       - uses: Swatinem/rust-cache@v2.9.3
+        if: steps.scope.outputs.rust == 'true'
         with:
           workspaces: src-tauri
+          save-if: ${{ github.event_name == 'push' }}
+
+      - name: 整形
+        if: steps.scope.outputs.rust == 'true' && runner.os == 'Windows'
+        working-directory: src-tauri
+        run: cargo fmt --all -- --check
 
       - name: Clippy
+        if: steps.scope.outputs.rust == 'true'
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
 
       - name: テスト
+        if: steps.scope.outputs.rust == 'true'
         working-directory: src-tauri
         run: cargo test
 
-  # 配布物を作れるか（M10 §4.11）。
-  # macOS のランナーは単価が高いため、手動実行と版上げの PR（`release/*`）のときだけ走らせる。
-  # 作るだけで、署名も公開もしない。
+  # NOTE: macOS のランナーは割り当てられずに失敗することがあるため、必須チェックになる main 以外への PR では動かさない。
+  rust-macos:
+    name: Rust Core (macos-latest)
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: macos-latest
+    env: *rust-env
+    steps: *rust-steps
+
   bundle:
     name: 配布物 (${{ matrix.os }})
     if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')
@@ -155,7 +160,8 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust
+        run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2.9.3
         with:

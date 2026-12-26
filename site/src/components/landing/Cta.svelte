@@ -18,14 +18,18 @@
         class="button button--primary"
         href={LINKS.releases}
         data-goatcounter-click="download-install"
-        data-goatcounter-title="Download (install)"><Icon name="download" />{m.cta.download}</a
+        data-goatcounter-title="Download (install)"
       >
+        <Icon name="download" />{m.cta.download}
+      </a>
       <a
         class="button button--ghost"
         href={LINKS.repository}
         data-goatcounter-click="github-cta"
-        data-goatcounter-title="GitHub (cta)"><Icon name="github" />{m.cta.github}</a
+        data-goatcounter-title="GitHub (cta)"
       >
+        <Icon name="github" />{m.cta.github}
+      </a>
     </div>
     <p class="hero__meta">{m.hero.downloadMeta(ctx.version)}</p>
   </div>

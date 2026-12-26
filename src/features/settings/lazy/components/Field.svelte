@@ -1,18 +1,3 @@
-<!--
-@component
-設定項目
-
-入力欄そのものは持たない。
-ここにあるのはラベルと補足と枠だけで、中身は呼び出し側が `children` に置く。
-
-@prop children
-@prop label
-@prop labelFor
-@prop tooltip
-@prop description
-@prop onReset?
--->
-
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
@@ -24,7 +9,6 @@
     labelFor: string;
     tooltip: string;
     description: string;
-    /** リセット時のコールバック。未指定時は「既定に戻す」ボタン自体表示されない。 */
     onReset?: (() => void) | undefined;
   }
 
@@ -38,10 +22,6 @@
   </label>
 
   <div class="mx-settings__control">
-    <!--
-      「既定に戻す」の場所は、ボタンが無い項目でも空けておく。
-      詰めると、リセットのある項目と無い項目でコントロールの左端がずれる。
-    -->
     {#if onReset}
       <ResetButton onClick={onReset} />
     {:else}
@@ -56,10 +36,6 @@
     flex: none;
     min-inline-size: 0;
     display: grid;
-    /*
-     * コントロール列の幅を固定する。
-     * 部品の自然幅に任せると、select(224px) / 入力(154px) / 数値(88px) / トグル(40px) で左端が 180px の幅にわたってずれ、上から下へ読むときに揃える辺が無くなる。
-     */
     grid-template-columns: 1fr var(--mx-control-column);
     align-items: start;
     gap: var(--mx-space-1) var(--mx-space-3);
@@ -72,13 +48,11 @@
   .mx-settings__label {
     display: flex;
     flex-direction: column;
-    /* ラベルと説明は 1 つの項目なので、項目どうしの間隔（20px）よりはっきり近づける。 */
     gap: var(--mx-space-1);
     color: var(--mx-color-fg);
     font-weight: 600;
   }
 
-  /* 11px で 1.35 は詰まりすぎる。2 行に折り返す説明が多い。 */
   .mx-settings__description {
     margin: 0;
     color: var(--mx-color-fg-subtle);

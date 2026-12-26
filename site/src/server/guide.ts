@@ -1,6 +1,3 @@
-/**
- * ガイドの各ページの中身を、ビルド時に作る。
- */
 import startEn from '../content/guide/start.en.md?raw';
 import startJa from '../content/guide/start.ja.md?raw';
 import { sourceOf, SYNTAX } from '../content/syntax';
@@ -19,9 +16,7 @@ export interface RenderedExample {
   id: string;
   title: string;
   body: string;
-  /** 色付けしたソースの行。 */
   source: string[];
-  /** コピー用の元の文字列。 */
   raw: string;
   html: string;
   frontMatterHtml: string | null;
@@ -44,14 +39,8 @@ export type GuideData =
 
 const START: Record<Locale, string> = { ja: startJa, en: startEn };
 
-/** 見本の画像。書き方には `mark.svg` と書き、表示ではサイトに置いたファイルを指す。 */
 const SAMPLE_IMAGE = /src="mark\.svg"/g;
 
-/**
- * Marp の見本を、スライドの形に並べる。
- *
- * アプリは Marp の描画を別の経路（`markdown/marp.ts`）で行う。ここではテーマを当てず、スライドの区切りだけを再現する。
- */
 async function renderSlides(source: string): Promise<string> {
   const slides = source.split(/^---$/m).slice(2);
   const html = await Promise.all(slides.map(async (slide) => renderMarkdown(slide.trim())));

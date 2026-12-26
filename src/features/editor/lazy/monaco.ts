@@ -1,13 +1,6 @@
 /**
- * Monaco から何を取るかの一覧（`editor` チャンク / ADR-0009）。
- *
- * Monaco は予算の対象外だが無審査に増やしてよい訳ではない（`import 'monaco-editor'` は全言語 + LSP で 3,142.7KB gzip）。
- * 追加するときは Design Brief §15 のどの価値に貢献するかを説明できること。
- * 補完系・言語サービス系・`links`（ナビゲーション禁止と衝突）・`format`（N-CMP-03）・`quickCommand`（コマンドパレットはアプリ側）・`minimap`（既定 OFF）は採らない。
- * `stickyScroll` は長い文書でいま読んでいる箇所の見出しを示すために採る（Reading/Writing Experience / `folding.ts`）。
- *
- * `./nls` は `localize()` を呼ぶモジュールより先に評価されないと効果が無い（`nls.ts`）。
- * 並び順に意味があるため import 順の lint ルールはこのファイルだけ外してある。
+ * NOTE: `import 'monaco-editor'` は全言語を含むため、使うものだけを列挙する（ADR-0009）。
+ * `./nls` は `localize()` を呼ぶモジュールより先に評価する必要があり、並び順を変えてはいけない。
  */
 import './nls';
 import 'monaco-editor/languages/definitions/markdown/register.js';
@@ -34,8 +27,6 @@ import 'monaco-editor/features/wordOperations/register.js';
 import 'monaco-editor/features/wordPartOperations/register.js';
 import '@/styles/editor/monaco.css';
 
-// 名前空間そのもの。NLS の直後に置く（モジュール冒頭のコメントを参照）。
 export * as monaco from 'monaco-editor/editor/editor.api.js';
 
-/** モデルに付ける言語 ID。Monarch の定義と揃える。 */
 export const MARKDOWN_LANGUAGE_ID = 'markdown';

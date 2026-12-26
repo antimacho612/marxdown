@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * `Ctrl+F` / `Ctrl+H` の振り分け（F-VIEW-10 / F-EDIT-05）。
- *
- * 検証するのは「どちらが開くか」だけである。
- * 検索そのもの（プレビューの `Range` 探索 / Monaco の find ウィジェット）の実体は読み込まず、開く / 閉じるの呼び出し回数をモックで数える。
- * Split の判定はフォーカスに依るので、`#mx-editor` を本物の DOM として置く。
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { viewStore } from '@/features/view';
@@ -24,9 +17,10 @@ vi.mock('@/features/preview', () => ({
   openSearchLazily: () => openSearchLazily(),
 }));
 
-const { closePreviewFind, openFind, openReplace, resetFind } = await import('./find');
+const { Find } = await import('./find');
 
-/** エディターの中の入力欄にフォーカスを置く（Monaco のテキストエリアの代わり）。 */
+let find = new Find();
+
 function focusEditor(): void {
   document.querySelector<HTMLInputElement>('#mx-editor input')?.focus();
 }
@@ -36,27 +30,27 @@ beforeEach(() => {
   closeEditorSearchLazily.mockClear();
   openSearchLazily.mockClear();
   closePreview.mockClear();
-  resetFind();
+  find = new Find();
   document.body.innerHTML = '<div id="mx-preview"></div><div id="mx-editor"><input /></div>';
   viewStore.mode = 'preview';
 });
 
 describe('片面のとき', () => {
   it('Preview では本文検索が開く', async () => {
-    await openFind();
+    await find.open();
     expect(openSearchLazily).toHaveBeenCalled();
     expect(openEditorSearchLazily).not.toHaveBeenCalled();
   });
 
   it('Edit ではエディター検索が開く', async () => {
     viewStore.mode = 'edit';
-    await openFind();
+    await find.open();
     expect(openEditorSearchLazily).toHaveBeenCalledWith(false);
     expect(openSearchLazily).not.toHaveBeenCalled();
   });
 
   it('Preview の Ctrl+H は何も開かない', async () => {
-    await openReplace();
+    await find.openReplace();
     expect(openEditorSearchLazily).not.toHaveBeenCalled();
     expect(openSearchLazily).not.toHaveBeenCalled();
   });
@@ -69,19 +63,19 @@ describe('Split ではフォーカスで決まる', () => {
 
   it('エディターにフォーカスがあればエディター検索', async () => {
     focusEditor();
-    await openFind();
+    await find.open();
     expect(openEditorSearchLazily).toHaveBeenCalledWith(false);
     expect(openSearchLazily).not.toHaveBeenCalled();
   });
 
   it('エディターの外にフォーカスがあれば本文検索', async () => {
-    await openFind();
+    await find.open();
     expect(openSearchLazily).toHaveBeenCalled();
     expect(openEditorSearchLazily).not.toHaveBeenCalled();
   });
 
   it('置換はフォーカスに関わらずエディター', async () => {
-    await openReplace();
+    await find.openReplace();
     expect(openEditorSearchLazily).toHaveBeenCalledWith(true);
   });
 });
@@ -92,40 +86,37 @@ describe('2 つの検索を同時に開かない', () => {
   });
 
   it('本文検索 → エディター検索で、本文検索が閉じる', async () => {
-    await openFind();
+    await find.open();
     focusEditor();
-    await openFind();
+    await find.open();
     expect(closePreview).toHaveBeenCalled();
   });
 
   it('エディター検索 → 本文検索で、エディター検索が閉じる', async () => {
     focusEditor();
-    await openFind();
+    await find.open();
     document.querySelector<HTMLElement>('#mx-editor input')?.blur();
-    await openFind();
+    await find.open();
     expect(closeEditorSearchLazily).toHaveBeenCalled();
   });
 
   it('エディター検索を一度も開いていなければ、閉じにいかない', async () => {
-    // `editor` チャンクを読み込ませないための確認。
-    // Preview だけで表示している起動の初回 `Ctrl+F` でここを通ると、動的 import が実行されてエディターが読み込まれる。
-    await openFind();
+    await find.open();
     expect(closeEditorSearchLazily).not.toHaveBeenCalled();
   });
 });
 
 describe('Preview を離れるとき', () => {
   it('開いていた本文検索を閉じる', async () => {
-    await openFind();
-    closePreviewFind();
+    await find.open();
+    find.closePreview();
     expect(closePreview).toHaveBeenCalledTimes(1);
 
-    // 2 回目は閉じる対象が無い。
-    closePreviewFind();
+    find.closePreview();
     expect(closePreview).toHaveBeenCalledTimes(1);
   });
 
   it('一度も開いていなければ何も起きない', () => {
-    expect(() => closePreviewFind()).not.toThrow();
+    expect(() => find.closePreview()).not.toThrow();
   });
 });

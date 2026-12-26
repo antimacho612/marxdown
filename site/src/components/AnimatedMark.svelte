@@ -1,7 +1,3 @@
-<!--
-  動きを付けたブランドマーク。形は `src/lib/Mark.svelte`（マスターは `src-tauri/icons/source.svg`）と同じ座標である。
-  線を描き終えてから 2 つの玉（鈴）が載り、その後はゆっくり揺れる。動きは CSS（`landing.css` の `.amark`）が持つ。
--->
 <script lang="ts">
   const { size = 72, label }: { size?: number; label?: string } = $props();
   const uid = $props.id();

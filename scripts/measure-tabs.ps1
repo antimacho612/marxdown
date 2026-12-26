@@ -16,23 +16,18 @@
   同じファイルを 10 枚のタブでは開けない（開いているファイルはタブが増えずに切り替わる）ため、作業用のコピーを 10 個作る。
 
 .EXAMPLE
-  # 既定（10 枚 × 3 周）
   pwsh scripts/measure-tabs.ps1
 
 .EXAMPLE
-  # huge.md を 1 往復。閉じた後にメモリが戻るかを測る
   pwsh scripts/measure-tabs.ps1 -Scenario huge
 
 .EXAMPLE
-  # トレイへ格納したときに実際に減るか（TrySuspend / ADR-0007）
   pwsh scripts/measure-tabs.ps1 -Scenario suspend
-#>
 param(
   [ValidateSet('tabs', 'huge', 'suspend')]
   [string]$Scenario = 'tabs',
   [int]$Tabs = 10,
   [int]$Rounds = 3,
-  # GC の猶予。
   [int]$SettleSeconds = 60
 )
 
@@ -45,8 +40,6 @@ $work = Join-Path $root 'bench\.tabs'
 if (-not (Test-Path $app)) { throw "実行ファイルが無い: $app（先に pnpm build:app）" }
 if (-not (Test-Path (Join-Path $fixtures 'readme.md'))) { throw '基準ファイルが無い（先に pnpm fixtures）' }
 
-# 前面に出す / 閉じる要求を送る。
-# SendKeys は前面のウィンドウにしか届かず、`✕`（トレイへ格納）はカスタム描画なのでクリックできない。
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -76,7 +69,6 @@ function Measure-Now([string]$label) {
   return $m.TotalMB
 }
 
-# argv 転送で開く（ADR-0004）。転送側は待たない（OQ-32: シェルを保持したまま終わらない）。
 function Open-Doc([string]$path, [int]$waitMs = 1500) {
   Start-Process -FilePath $app -ArgumentList $path | Out-Null
   Start-Sleep -Milliseconds $waitMs
@@ -90,7 +82,6 @@ function Close-Tabs([int]$count) {
   }
 }
 
-# 作業用のコピー。同じファイルは 2 枚のタブにならない（開いていれば切り替わる）。
 function New-Copies([string]$source, [int]$count) {
   New-Item -ItemType Directory -Force $work | Out-Null
   Get-ChildItem $work -Filter '*.md' | Remove-Item -Force
@@ -125,13 +116,11 @@ switch ($Scenario) {
     }
   }
   'huge' {
-    # 開いて閉じる（= readme.md へ戻す）だけを 1 往復。
     Open-Doc (Join-Path $fixtures 'huge.md') 12000
     Measure-Now '開いた直後 (huge.md)' | Out-Null
     Close-Tabs 1
   }
   'suspend' {
-    # `✕` と同じ経路（close.rs）。hide() + TrySuspend が走る（ADR-0007 論点 7）。
     $proc = Get-App
     [void][Win]::SendMessage($proc.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
   }

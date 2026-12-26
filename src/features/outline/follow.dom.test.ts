@@ -3,19 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { followHeadings, headingAtLine } from './follow';
 
-/**
- * jsdom に `IntersectionObserver` は無い。
- *
- * 検証するのは「渡された交差情報から現在位置をどう決めるか」であり、ブラウザが交差を検出できるかどうかではない。
- * 交差の情報はテストから直接渡す。
- */
+/** NOTE: jsdom に `IntersectionObserver` は無い。 */
 interface FakeEntry {
   target: Element;
-  /** 見出しの上端（root 座標系）。 */
   top: number;
 }
 
-/** 検出線。`follow.ts` の `DETECTION_LINE`（15%）× コンテナ高 400px。 */
 const LINE = 60;
 
 class FakeObserver {
@@ -46,12 +39,10 @@ class FakeObserver {
     return [];
   }
 
-  /** ブラウザの代わりに交差の情報を渡す。 */
   emit(entries: FakeEntry[]): void {
     const payload = entries.map((entry) => ({
       target: entry.target,
       boundingClientRect: { top: entry.top } as DOMRectReadOnly,
-      // 帯（root を下方向に縮めたもの）。下端が検出線。
       rootBounds: { top: 0, bottom: LINE } as DOMRectReadOnly,
       isIntersecting: entry.top >= 0 && entry.top <= LINE,
       intersectionRatio: 0,
@@ -65,7 +56,6 @@ class FakeObserver {
 let container: HTMLElement;
 let active: number[];
 
-/** 見出しを n 個並べた本文を作る。 */
 function seed(count: number): HTMLElement[] {
   container.innerHTML = `<div class="mx-content">${Array.from(
     { length: count },
@@ -92,10 +82,8 @@ describe('アウトラインのスクロール追従 (N-PERF-05)', () => {
 
     const follower = followHeadings(container, (i) => active.push(i));
 
-    // UX 仕様が明示的に求めている。タイマーを 1 つも追加しない
     expect(vi.getTimerCount()).toBe(0);
     expect(FakeObserver.latest?.observed).toHaveLength(3);
-    // 本文のスクロールコンテナを root にしないと、ウィンドウ基準で判定してしまう
     expect(FakeObserver.latest?.options?.root).toBe(container);
 
     follower.stop();
@@ -107,7 +95,6 @@ describe('アウトラインのスクロール追従 (N-PERF-05)', () => {
     followHeadings(container, (i) => active.push(i));
     const observer = FakeObserver.latest;
 
-    // 先頭にいる状態。1 つ目だけが帯の中にいる
     observer?.emit([
       { target: headings[0] as Element, top: 10 },
       { target: headings[1] as Element, top: 300 },
@@ -115,11 +102,9 @@ describe('アウトラインのスクロール追従 (N-PERF-05)', () => {
     ]);
     expect(active.at(-1)).toBe(0);
 
-    // 2 つ目が線を越えた
     observer?.emit([{ target: headings[1] as Element, top: 40 }]);
     expect(active.at(-1)).toBe(1);
 
-    // 3 つ目も越えた。最後に越えたものが現在位置
     observer?.emit([{ target: headings[2] as Element, top: -20 }]);
     expect(active.at(-1)).toBe(2);
   });
@@ -135,7 +120,6 @@ describe('アウトラインのスクロール追従 (N-PERF-05)', () => {
     ]);
     expect(active.at(-1)).toBe(1);
 
-    // 2 つ目が線より下へ戻った
     observer?.emit([{ target: headings[1] as Element, top: 200 }]);
     expect(active.at(-1)).toBe(0);
   });
@@ -152,10 +136,6 @@ describe('アウトラインのスクロール追従 (N-PERF-05)', () => {
     expect(active).toEqual([0]);
   });
 
-  /**
-   * 段階的描画。
-   * 後から入ったチャンクの見出しを観測しないと、後半で追従が止まる。
-   */
   it('後から増えた見出しを refresh で拾い、現在位置を先頭へ跳ね返さない', () => {
     const headings = seed(2);
     const follower = followHeadings(container, (i) => active.push(i));
@@ -166,13 +146,11 @@ describe('アウトラインのスクロール追従 (N-PERF-05)', () => {
     ]);
     expect(active.at(-1)).toBe(1);
 
-    // 残りのチャンクが入った
     const content = container.querySelector('.mx-content') as HTMLElement;
     content.insertAdjacentHTML('beforeend', '<h2 data-line="9">後から来た見出し</h2>');
     follower.refresh();
 
     expect(FakeObserver.latest?.observed).toHaveLength(3);
-    // 観測し直しただけで現在位置は動かない
     expect(active.at(-1)).toBe(1);
   });
 
@@ -190,14 +168,11 @@ describe('アウトラインのスクロール追従 (N-PERF-05)', () => {
     followHeadings(container, (i) => active.push(i));
 
     expect(FakeObserver.latest?.observed).toHaveLength(400);
-    // 観測者は 1 つ。
-    // 見出しごとに作ると、その数だけコールバックが実行される
     expect(FakeObserver.latest?.disconnectCount).toBe(1);
   });
 });
 
 describe('Edit の現在位置（カーソル行）', () => {
-  /** `## a` が 3 行目、`## b` が 10 行目、`## c` が 20 行目（`line` は 0 始まり）。 */
   const items = [
     { line: 2, level: 2, text: 'a', slug: 'a' },
     { line: 9, level: 2, text: 'b', slug: 'b' },
