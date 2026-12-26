@@ -77,6 +77,7 @@ describe('ハンバーガーメニューの項目', () => {
       'move-to-new-window',
       'mode',
       'split',
+      'wysiwyg',
       'outline',
       'jump',
       'zoom',

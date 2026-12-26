@@ -29,9 +29,26 @@ body {
 
 .mx-content > .mx-editor {
   display: block;
+  margin-block-end: var(--mx-space-6);
+  border-radius: 1px;
+  outline: 1px solid var(--mx-color-border);
+  outline-offset: var(--mx-space-2);
+
+  /* NOTE: プレビューの組版の指定を継承すると、折り返しと文字の位置が Monaco の計算と一致しなくなる。 */
+  line-break: auto;
+  overflow-wrap: normal;
+  text-spacing-trim: initial;
 }
 
-.mx-content > [data-mx-covered] {
+:root[data-mx-mode='wysiwyg'] .mx-content {
+  cursor: text;
+
+  a {
+    cursor: text;
+  }
+}
+
+.mx-preview [data-mx-covered] {
   display: none;
 }
 

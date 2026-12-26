@@ -65,6 +65,10 @@ export const COMMAND_CATALOG: Record<ListedId, CommandEntry> = {
     label: () => (viewStore.mode === 'split' ? t.menu.fromSplit : t.menu.toSplit),
     keywords: 'toggle split view mode',
   },
+  'view.toggleWysiwyg': {
+    label: () => (viewStore.mode === 'wysiwyg' ? t.menu.toPreview : t.menu.toWysiwyg),
+    keywords: 'toggle wysiwyg live preview edit view mode',
+  },
   'view.cycleMode': { label: t.menu.cycleMode, keywords: 'cycle view mode' },
   'view.toggleScrollSync': { label: t.menu.toggleScrollSync, keywords: 'toggle scroll sync' },
 

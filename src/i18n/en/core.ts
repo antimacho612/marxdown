@@ -91,6 +91,7 @@ export const en = {
     toPreview: 'Back to Preview',
     toSplit: 'Show Side by Side',
     fromSplit: 'Stop Showing Side by Side',
+    toWysiwyg: 'Edit in WYSIWYG',
     settings: 'Settings',
     recent: 'Recent Files',
     noRecent: 'Nothing opened yet',
@@ -239,7 +240,8 @@ export const en = {
   },
 
   status: {
-    mode: { preview: 'Preview', edit: 'Edit', split: 'Split' },
+    mode: { preview: 'Preview', edit: 'Edit', split: 'Split', wysiwyg: 'WYSIWYG' },
+    slidesNotEditable: 'Slides cannot be edited in WYSIWYG. Use Edit or Split',
     chars: (n: number) => count(n, 'character', 'characters'),
     readingTime: (minutes: number) => `${minutes} min read`,
     cursor: (line: number, column: number) => `Ln ${line}, Col ${column}`,

@@ -103,6 +103,7 @@ llm "設計案を出して" | marxdown -        # コマンドの出力を、整
 ### 必要なときに書く
 
 - **読むから書くまで、キー 1 つ。** Preview / Edit / Split を切り替えられます
+- **読んでいる場所で、そのまま直せる。** WYSIWYG では、段落や表をクリックすると、その部分だけがエディターに変わります
 - **保存しても、変えたところしか変わらない。** 改行コード・BOM・末尾の改行も、開いたときのまま保ちます
 - **ファイルの変化に追従する。** ほかのアプリ（や AI エージェント）がファイルを書き換えると、自動で再読み込みします
 
@@ -149,7 +150,7 @@ Markdown は、一瞬見るだけではなく、何分、何十分と読むこ�
 | --- | --- | --- | --- | --- |
 | 中心にあるもの | Markdown ファイルを読むこと（と、ちょっとした編集） | コードを書いてデバッグすること | Markdown を書くこと（WYSIWYG） | リンクでつながるノートの知識ベース |
 | ファイル 1 つをそのまま開く | ✓ | ✓ | ✓ | ファイルは保管庫（Vault）に置く |
-| 編集の方式 | ソースのエディター（Monaco）と Preview / Split | ソースのエディターとプレビューの区画 | WYSIWYG | ライブプレビュー・ソース・閲覧の表示 |
+| 編集の方式 | ソースのエディター（Monaco）と Preview / Split、段落や表ごとの WYSIWYG | ソースのエディターとプレビューの区画 | WYSIWYG | ライブプレビュー・ソース・閲覧の表示 |
 | 対応 OS | Windows（macOS・Linux はプレビュー） | Windows・macOS・Linux | Windows・macOS・Linux | Windows・macOS・Linux・モバイル |
 | 価格 | 無料・オープンソース（MIT） | 無料 | 有料（買い切り。試用期間あり） | 無料（商用ライセンスは任意） |
 
@@ -274,7 +275,7 @@ ln -sf "$PWD/Marxdown_<バージョン>_amd64.AppImage" ~/.local/bin/marxdown
 marxdown README.md                 # ファイルを開く
 marxdown README.md CHANGELOG.md    # 複数のファイルをタブで開く
 marxdown docs/                     # フォルダーをファイル一覧と一緒に開く
-marxdown -m split notes.md         # 表示モードを指定して開く: preview | edit | split
+marxdown -m split notes.md         # 表示モードを指定して開く: preview | edit | split | wysiwyg
 llm "設計案を出して" | marxdown -   # 標準入力の内容を無題の文書として開く
 marxdown --help
 ```

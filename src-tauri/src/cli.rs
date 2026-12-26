@@ -9,6 +9,7 @@ pub enum ViewMode {
     Preview,
     Edit,
     Split,
+    Wysiwyg,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +50,7 @@ marxdown — Markdown ビューアー＆エディター
     -                      標準入力の内容を無題の文書として開く
 
 オプション:
-    -m, --mode <モード>    表示モードを指定して開く: preview | edit | split
+    -m, --mode <モード>    表示モードを指定して開く: preview | edit | split | wysiwyg
         --background       ウィンドウを表示せず、タスクトレイで起動する
     -h, --help             このヘルプを表示する
     -V, --version          バージョンを表示する
@@ -66,7 +67,7 @@ Arguments:
     -                      Open standard input as an untitled document
 
 Options:
-    -m, --mode <mode>      Open in the given view mode: preview | edit | split
+    -m, --mode <mode>      Open in the given view mode: preview | edit | split | wysiwyg
         --background       Start in the system tray without showing a window
     -h, --help             Show this help
     -V, --version          Show the version
@@ -124,6 +125,7 @@ pub fn parse(argv: &[String], cwd: &Path) -> CliArgs {
                         "preview" => args.mode = Some(ViewMode::Preview),
                         "edit" => args.mode = Some(ViewMode::Edit),
                         "split" => args.mode = Some(ViewMode::Split),
+                        "wysiwyg" => args.mode = Some(ViewMode::Wysiwyg),
                         other => args.unknown.push(format!("--mode {other}")),
                     }
                 }
@@ -245,13 +247,14 @@ mod tests {
     #[test]
     fn parses_mode() {
         assert_eq!(args(&["--mode", "split"]).mode, Some(ViewMode::Split));
+        assert_eq!(args(&["--mode", "wysiwyg"]).mode, Some(ViewMode::Wysiwyg));
         assert_eq!(args(&["--mode=edit"]).mode, Some(ViewMode::Edit));
         assert_eq!(args(&["-m", "preview"]).mode, Some(ViewMode::Preview));
     }
 
     #[test]
     fn invalid_mode_goes_to_unknown() {
-        let a = args(&["--mode", "wysiwyg"]);
+        let a = args(&["--mode", "slides"]);
         assert_eq!(a.mode, None);
         assert_eq!(a.unknown.len(), 1);
     }

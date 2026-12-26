@@ -5,6 +5,7 @@
 import { closeEditorSearchLazily, openEditorSearchLazily } from '@/features/editor';
 import { openSearchLazily } from '@/features/preview';
 import { viewStore } from '@/features/view';
+import { wysiwyg } from '@/features/wysiwyg';
 
 const EDITOR_SELECTOR = '#mx-editor';
 
@@ -17,6 +18,8 @@ export class Find {
   async open(): Promise<void> {
     if (targetOf() === 'preview') {
       if (this.#editorSearchOpened) await closeEditorSearchLazily();
+      // 編集中のブロックは描画していないため、描画した表示に戻してから検索する。
+      await wysiwyg.leave();
       this.#closePreview = await openSearchLazily();
       return;
     }
@@ -24,7 +27,7 @@ export class Find {
   }
 
   async openReplace(): Promise<void> {
-    if (viewStore.mode === 'preview') return;
+    if (viewStore.mode === 'preview' || viewStore.mode === 'wysiwyg') return;
     await this.#openInEditor(true);
   }
 
@@ -49,7 +52,7 @@ function editorHasFocus(): boolean {
 }
 
 function targetOf(): 'preview' | 'editor' {
-  if (viewStore.mode === 'preview') return 'preview';
+  if (viewStore.mode === 'preview' || viewStore.mode === 'wysiwyg') return 'preview';
   if (viewStore.mode === 'edit') return 'editor';
   return editorHasFocus() ? 'editor' : 'preview';
 }

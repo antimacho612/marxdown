@@ -22,6 +22,14 @@ export interface Held {
   onEvicted: () => void;
 }
 
+/** 描画したブロック 1 つ分。生の HTML が複数のブロックを包む場合は、まとめて 1 つになる。 */
+export interface RenderedBlock {
+  /** 0 始まりの行番号。先頭のブロックが行番号の無い HTML で始まる場合は `null`。 */
+  line: number | null;
+  /** 次のブロックの `head` の手前までが、このブロックのノードである。 */
+  head: ChildNode;
+}
+
 /** 描画したブロックと DOM の対応を持ち、変わったブロックだけを差し替える。 */
 export class BlockView {
   readonly container: HTMLElement;
@@ -36,13 +44,18 @@ export class BlockView {
     this.container = container;
   }
 
-  /** 描画したブロックが無ければ `false` を返す。 */
-  hold(held: Held): boolean {
+  get blocks(): RenderedBlock[] {
+    return this.#placed.map(({ blocks, head }) => ({ line: firstLineOf(blocks), head }));
+  }
+
+  /** 描画したブロックが無ければ、空の本文の中に置く。 */
+  hold(held: Held): void {
     this.release();
-    if (this.#content === null) return false;
+    // 残したままにすると、`#settle` が元の場所との間にあるブロックをすべて動かす。
+    held.element.remove();
+    this.#ensureContent();
     this.#held = held;
     this.#settle();
-    return true;
   }
 
   /** `element` は移動しない。 */
@@ -87,8 +100,8 @@ export class BlockView {
       this.#append(blocks);
       if (this.container.scrollTop !== scrollTop) this.container.scrollTop = scrollTop;
     }
-    this.#settle();
     this.#syncFrontMatter(frontMatterHtml);
+    this.#settle();
     return patched ? 'patched' : 'repainted';
   }
 
@@ -113,13 +126,16 @@ export class BlockView {
     const { start, end } = held.lines();
     for (const element of this.#covered) element.removeAttribute(COVERED);
     this.#covered = [];
+    const frontMatter = start === 0 ? (this.#frontMatter?.element ?? null) : null;
+    if (frontMatter !== null) this.#covered.push(frontMatter);
     let target: ChildNode | null = null;
     for (const [index, { blocks, head }] of this.#placed.entries()) {
-      const line = lineOf(blocks);
-      if (line === null || line < start) continue;
-      target ??= head;
+      const line = firstLineOf(blocks) ?? (frontMatter === null ? 0 : end + 1);
+      if (line >= start) target ??= head;
       if (line > end) break;
-      for (const node of this.#nodesOf(index)) if (node instanceof Element) this.#covered.push(node);
+      const next = this.#placed[index + 1];
+      if (next !== undefined && (firstLineOf(next.blocks) ?? 0) <= start) continue;
+      this.#covered.push(...this.#elementsIn(index, start, end));
     }
     for (const element of this.#covered) element.setAttribute(COVERED, '');
 
@@ -140,17 +156,32 @@ export class BlockView {
     element.after(...between);
   }
 
-  #append(blocks: readonly string[]): void {
-    if (blocks.length === 0) return;
+  /** 範囲の外の行も含むブロックでは、範囲の中の行を描画した要素だけを返す。 */
+  #elementsIn(index: number, start: number, end: number): Element[] {
+    const isInside = (line: number): boolean => line >= start && line <= end;
+    const elements = this.#nodesOf(index).filter((node) => node instanceof Element);
+    if (linesOf(this.#placed[index]?.blocks ?? []).every(isInside)) return elements;
+    return elements
+      .flatMap((element) => [element, ...element.querySelectorAll('[data-line]')])
+      .filter((element) => element.hasAttribute('data-line') && isInside(Number(element.getAttribute('data-line'))));
+  }
+
+  #ensureContent(): HTMLElement {
     if (this.#content === null) {
       // `ch` をここでだけ計算し、見出しの文字サイズで列幅が変わらないようにする。
       this.#content = document.createElement('div');
       this.#content.className = 'mx-content';
       this.container.append(this.#content);
     }
+    return this.#content;
+  }
+
+  #append(blocks: readonly string[]): void {
+    if (blocks.length === 0) return;
+    const content = this.#ensureContent();
     const fragment = toFragment(blocks.join(''));
     this.#placed = [...this.#placed, ...place(fragment, blocks)];
-    this.#content.append(fragment);
+    content.append(fragment);
   }
 
   #appendInIdle(blocks: readonly string[], from: number): Promise<boolean> {
@@ -268,12 +299,13 @@ const COVERED = 'data-mx-covered';
 const LINE_ATTR = /(\sdata-line=")(\d+)"/g;
 const HEAD_LINE = /\sdata-line="(\d+)"/;
 
-function lineOf(blocks: readonly string[]): number | null {
-  for (const block of blocks) {
-    const line = HEAD_LINE.exec(block)?.[1];
-    if (line !== undefined) return Number(line);
-  }
-  return null;
+/** 先頭の要素に行番号が無ければ `null` を返す。 */
+function firstLineOf([first = '']: readonly string[]): number | null {
+  return LINE_HEAD.test(first) ? Number(HEAD_LINE.exec(first)?.[1]) : null;
+}
+
+function linesOf(blocks: readonly string[]): number[] {
+  return blocks.flatMap((block) => Array.from(block.matchAll(LINE_ATTR), (match) => Number(match[2])));
 }
 
 function withoutLines(html: string): string {

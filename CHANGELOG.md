@@ -11,6 +11,7 @@ Marxdown の利用者に見える変更を記録する。
 
 - エディターで検索したとき、一致した位置をスクロールバーに表示するようにした。設定 `editor.find.showMatchesInScrollbar` で OFF にできる
 - エディターで折り返した行の字下げを選ぶ設定 `editor.wrappingIndent`
+- 表示モード WYSIWYG。プレビューの中の段落や表をクリックすると、その部分だけがエディターに変わり、その場で編集できる。メニュー、コマンドパレット、`marxdown --mode wysiwyg` から選べる
 
 ### 変更
 

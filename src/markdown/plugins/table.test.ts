@@ -6,14 +6,14 @@ describe('表（F-VIEW-01 / plugins/table.ts）', () => {
   it('表を .mx-table で包む', () => {
     const { html } = render('| a | b |\n| --- | --- |\n| 1 | x |\n');
 
-    expect(html).toContain('<div class="mx-table"><table');
+    expect(html).toContain('class="mx-table"><table');
     expect(html).toContain('</table>\n</div>');
   });
 
-  it('data-line は包む要素ではなく表に付く（スクロール同期の基準を変えない）', () => {
+  it('data-line は表を包む要素に付く（表を 1 つのブロックとして編集できるようにする）', () => {
     const { html } = render('| a |\n| --- |\n| 1 |\n');
 
-    expect(html).toMatch(/<div class="mx-table"><table data-line="0">/);
+    expect(html).toMatch(/^<div data-line="0" class="mx-table"><table>/);
   });
 
   it('揃えの指定を style から data-mx-align へ移す', () => {
@@ -60,7 +60,7 @@ describe('表（F-VIEW-01 / plugins/table.ts）', () => {
   it('表が 2 つあっても、それぞれ独立して判定する', () => {
     const { html } = render('| a |\n| --- |\n| 1 |\n\n| b |\n| --- |\n| x |\n');
 
-    expect(html.match(/<div class="mx-table">/g)).toHaveLength(2);
+    expect(html.match(/<div data-line="\d+" class="mx-table">/g)).toHaveLength(2);
     expect(html.match(/data-mx-num/g)).toHaveLength(2);
   });
 });

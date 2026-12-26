@@ -226,6 +226,9 @@ export default defineConfig(({ mode }) => ({
           const isHelp = /[\\/]src[\\/]features[\\/]help[\\/]lazy[\\/]/.test(chunk.facadeModuleId ?? '');
           if (isHelp) return 'assets/help-[hash].js';
 
+          const isWysiwyg = /[\\/]src[\\/]features[\\/]wysiwyg[\\/]lazy[\\/]/.test(chunk.facadeModuleId ?? '');
+          if (isWysiwyg) return 'assets/wysiwyg-[hash].js';
+
           const isEditor = /[\\/]src[\\/]features[\\/]editor[\\/]/.test(chunk.facadeModuleId ?? '');
           if (isEditor) return 'assets/editor-[hash].js';
 

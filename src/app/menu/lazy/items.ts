@@ -101,6 +101,7 @@ const MENU: { id: string; entries: MenuEntry[] }[] = [
     entries: [
       { id: 'mode', command: 'view.togglePreview' },
       { id: 'split', command: 'view.toggleSplit' },
+      { id: 'wysiwyg', command: 'view.toggleWysiwyg' },
       { id: 'outline', command: 'pane.toggleRight' },
       { id: 'jump', command: 'outline.jump' },
       { id: 'zoom', zoom: true },

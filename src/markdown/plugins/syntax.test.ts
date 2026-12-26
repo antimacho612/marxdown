@@ -15,7 +15,7 @@ const SAMPLES: Record<SyntaxName, { source: string; expected: string | RegExp }>
     source: '*[HTML]: HyperText Markup Language\n\nHTML を書く\n',
     expected: '<abbr title="HyperText Markup Language">HTML</abbr>',
   },
-  definitionLists: { source: '用語\n: 説明\n', expected: '<dl>' },
+  definitionLists: { source: '用語\n: 説明\n', expected: '<dl data-line=' },
   insertions: { source: '++挿入++', expected: '<ins>挿入</ins>' },
   marks: { source: '==強調==', expected: '<mark>強調</mark>' },
   multilineTables: { source: MULTILINE_TABLE, expected: /<td>\s*<p[^>]*>失効させる。\n実装が簡単。<\/p>/ },
@@ -34,7 +34,7 @@ describe('既定では 1 つも効かない', () => {
   });
 
   it('定義リストにならない', () => {
-    expect(render('用語\n: 説明\n').html).not.toContain('<dl>');
+    expect(render('用語\n: 説明\n').html).not.toContain('<dl');
   });
 
   it('行末の \\ で次の行とセルをまとめない', () => {

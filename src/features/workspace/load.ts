@@ -93,7 +93,13 @@ export async function openDocument(
     traceMark(options, 'T7', `${first.blocks.length} blocks, parse=${first.parseMs.toFixed(1)}ms`);
 
     const baseDir = dirOf(payload.path ?? '');
-    let rendered = await previewSurface.render(first, { mode: 'replace', owner: session, baseDir, landing });
+    let rendered = await previewSurface.render(first, {
+      mode: 'replace',
+      owner: session,
+      baseDir,
+      landing,
+      isPartial: head !== null,
+    });
     if (!isShown()) return 'superseded';
     // `null` は、待つ間の編集が先に描画されたことを表す。文書は開けているため、残りの手順は続ける。
     const paintMs = (rendered?.paintedAt ?? performance.now()) - startedAt;
