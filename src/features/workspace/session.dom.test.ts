@@ -8,7 +8,7 @@ import { getPlatform, setPlatform, type DocumentPayload, type Platform, type Rec
 
 import { workspaceOpenerHooks } from './opened';
 import { resetSessionWatch, restoreSession, watchSession } from './session.svelte';
-import { openUntitledTab, resetTabs, tabsStore } from './tabs.svelte';
+import { activateTab, openUntitledTab, resetTabs, tabsStore } from './tabs.svelte';
 
 const original = getPlatform();
 
@@ -82,31 +82,33 @@ describe('復元', () => {
   it('表示していたタブ以外を元の位置へ開き直す', async () => {
     await openPath('C:/work/b.md');
 
-    await restoreSession(['C:/work/a.md', 'C:/work/b.md', 'C:/work/c.md'], 1);
+    restoreSession(['C:/work/a.md', 'C:/work/b.md', 'C:/work/c.md'], 1);
 
     expect(tabPaths()).toEqual(['C:/work/a.md', 'C:/work/b.md', 'C:/work/c.md']);
     expect(tabsStore.active?.meta.path).toBe('C:/work/b.md');
   });
 
-  it('手前のタブが開けなくても、残りは元の並びで開き、表示していたタブへ戻る', async () => {
-    setPlatform({
-      ...getPlatform(),
-      readDocument: (path: string) =>
-        path === 'C:/work/a.md' ? Promise.reject(new Error('not found')) : Promise.resolve(payload(path)),
-    } as Platform);
-    await openPath('C:/work/c.md');
+  it('表示していたタブ以外は、表示するまで読み込まない', async () => {
+    const readDocument = vi.fn((path: string) => Promise.resolve(payload(path)));
+    setPlatform({ ...getPlatform(), readDocument } as Platform);
+    await openPath('C:/work/b.md');
+    readDocument.mockClear();
 
-    await restoreSession(['C:/work/a.md', 'C:/work/b.md', 'C:/work/c.md', 'C:/work/d.md'], 2);
+    restoreSession(['C:/work/a.md', 'C:/work/b.md'], 1);
+    expect(readDocument).not.toHaveBeenCalled();
 
-    expect(tabPaths()).toEqual(['C:/work/b.md', 'C:/work/c.md', 'C:/work/d.md']);
-    expect(tabsStore.active?.meta.path).toBe('C:/work/c.md');
+    const restored = tabsStore.tabs[0];
+    if (restored === undefined) throw new Error('タブが無い');
+    await activateTab(restored.id);
+    expect(readDocument).toHaveBeenCalledTimes(1);
+    expect(documentStore.meta?.path).toBe('C:/work/a.md');
   });
 
   it('最近開いたファイルには積み直さない', async () => {
     await openPath('C:/work/b.md');
     pushRecent.mockClear();
 
-    await restoreSession(['C:/work/a.md', 'C:/work/b.md'], 1);
+    restoreSession(['C:/work/a.md', 'C:/work/b.md'], 1);
 
     expect(pushRecent).not.toHaveBeenCalled();
   });
@@ -116,7 +118,7 @@ describe('記録', () => {
   it('タブが増えると、並び順と表示中の位置を書く', async () => {
     stopWatch = watchSession();
     await openPath('C:/work/a.md');
-    await restoreSession(['C:/work/a.md', 'C:/work/b.md'], 0);
+    restoreSession(['C:/work/a.md', 'C:/work/b.md'], 0);
     flushSync();
 
     expect(setSession).toHaveBeenLastCalledWith(['C:/work/a.md', 'C:/work/b.md'], 0);

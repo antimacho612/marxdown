@@ -39,7 +39,7 @@ pub struct AppState {
     drops: Mutex<HashMap<String, Vec<PathBuf>>>,
     /// 戻す手段の無い環境でウィンドウを隠すと、見えないプロセスが残る（ADR-0028 §3.4）。
     residency: AtomicBool,
-    /// `ready` より前に送ったイベントは、フロントが購読する前に失われる。
+    /// フロントが購読する前に送ったイベントは失われるため、`take_deferred_opens` が呼ばれるまで溜める。
     opened: Mutex<Option<Vec<String>>>,
     asking_quit: AtomicBool,
 }
@@ -463,7 +463,7 @@ mod tests {
     }
 
     #[test]
-    fn opens_are_deferred_until_ready_and_then_forwarded() {
+    fn opens_are_deferred_until_taken_and_then_forwarded() {
         let d = temp_dir("opened");
         let state = state_with_settings(&d.join("settings.json"));
 

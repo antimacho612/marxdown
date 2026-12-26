@@ -2,21 +2,15 @@
 import { isSatellite } from '@/features/view';
 import { getPlatform } from '@/platform';
 
-import { activateTab, openPathInNewTab, tabMeta, tabsStore } from './tabs.svelte';
+import { insertUnloadedTab, tabMeta, tabsStore } from './tabs.svelte';
 
 let written = '';
 
-export async function restoreSession(paths: readonly string[], active: number): Promise<void> {
-  const shownId = tabsStore.activeId;
-  let missing = 0;
+/** 表示中のタブ以外は、枠だけを並べて読み込まない。読み込むと表示が一時的に移り、その間に開いたファイルと競合する。 */
+export function restoreSession(paths: readonly string[], active: number): void {
   for (const [index, path] of paths.entries()) {
-    if (index === active) continue;
-    // eslint-disable-next-line no-await-in-loop -- 添字の挿入が前の 1 枚の完了に依存する（並行にすると並びが崩れる）
-    const opened = await openPathInNewTab(path, { index: index - missing, remember: false });
-    if (!opened) missing += 1;
+    if (index !== active) insertUnloadedTab(path, index);
   }
-  // NOTE: 開けないファイルがあると位置がずれるため、ID で戻す。
-  if (shownId !== null) await activateTab(shownId);
 }
 
 export function watchSession(): () => void {

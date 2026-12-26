@@ -326,8 +326,7 @@ export interface Platform {
   onWindowMaximizedChanged(handler: (maximized: boolean) => void): () => void;
   setSnapLayoutsTarget(rect: { x: number; y: number; width: number; height: number }): Promise<void>;
   onMaximizeHoverChanged(handler: (hovered: boolean) => void): () => void;
-  /** 主ウィンドウでは、`onOpenRequest` の購読より前に OS から届いたパスを返す。 */
-  ready(): Promise<string[]>;
+  ready(): Promise<void>;
   reportTrace(marks: TraceMark[]): Promise<void>;
   warmDone(requestId: number, path: string, detail: string, kind?: WarmKind): Promise<number | null>;
   benchInputDone(json: string): Promise<void>;
@@ -343,5 +342,6 @@ export interface Platform {
   openBundledFile(file: BundledFile): Promise<void>;
   openLocalFile(path: string): Promise<void>;
   revealInFileManager(path: string): Promise<void>;
+  /** 主ウィンドウでは、購読より前に届いていた要求も `handler` へ渡す。 */
   onOpenRequest(handler: (req: OpenRequest) => void): () => void;
 }
