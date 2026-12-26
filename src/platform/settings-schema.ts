@@ -76,6 +76,7 @@ export const SETTINGS_SCHEMA = defineSettingsSchema({
     default: 'line',
   },
   'editor.cursorSurroundingLines': { kind: 'number', default: 0, min: 0, max: 30 },
+  'editor.find.showMatchesInScrollbar': { kind: 'boolean', default: true },
   /** 空文字は `tokens.css` のコード用フォントを表す。 */
   'editor.fontFamily': { kind: 'string', default: '' },
   'editor.fontLigatures': { kind: 'boolean', default: true },
@@ -115,6 +116,7 @@ export const SETTINGS_SCHEMA = defineSettingsSchema({
   },
   'editor.wordWrapColumn': { kind: 'number', default: 80, min: 20, max: 500 },
   'editor.wordWrapIndicator': { kind: 'boolean', default: false },
+  'editor.wrappingIndent': { kind: 'enum', values: ['none', 'same', 'indent', 'deepIndent'], default: 'same' },
 
   'explorer.exclude': { kind: 'string[]', default: [], maxLength: 64, maxItemLength: 256 },
   'explorer.temporaryTab': { kind: 'boolean', default: true },

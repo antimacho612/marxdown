@@ -315,6 +315,7 @@ export interface Platform {
   stashTransfer(payload: string): Promise<number>;
   takeTransfer(id: number): Promise<string | null>;
   sendTabToWindow(target: string, handoff: { paths?: string[]; transfer?: number }): Promise<void>;
+  /** 主ウィンドウでは、購読より前に届いていた標準入力も `handler` へ渡す。 */
   onTabArrive(handler: (arrival: TabArrival) => void): () => void;
   beginTabDrag(ghost: TabDragGhost): Promise<void>;
   moveTabDrag(): Promise<void>;

@@ -41,4 +41,10 @@ if (typeof document !== 'undefined') {
       addEventListener: () => {},
       removeEventListener: () => {},
     }) as unknown as MediaQueryList) as typeof globalThis.matchMedia;
+
+  // NOTE: jsdom の canvas は描画コンテキストを返さず、Monaco がスクロールバーの印を描画するときに例外になる。
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
+    if (!this.classList.contains('decorationsOverviewRuler')) return null;
+    return { clearRect: () => {}, fillRect: () => {} };
+  } as unknown as typeof HTMLCanvasElement.prototype.getContext;
 }

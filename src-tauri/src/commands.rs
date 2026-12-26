@@ -657,6 +657,19 @@ pub fn take_deferred_opens(
     (!paths.is_empty()).then(|| crate::open_request(&state, paths))
 }
 
+/// `take_deferred_opens` と同じ理由で、購読より前に届いた標準入力を返り値で渡す。
+#[tauri::command]
+pub fn take_deferred_tabs(window: Window, state: State<'_, AppState>) -> Vec<crate::TabArrival> {
+    if window.label() != crate::window::MAIN_LABEL {
+        return Vec::new();
+    }
+    state
+        .finish_deferred_transfers()
+        .into_iter()
+        .map(crate::TabArrival::of_transfer)
+        .collect()
+}
+
 #[tauri::command]
 pub fn open_external(app: tauri::AppHandle, url: String) -> CoreResult<()> {
     let allowed =

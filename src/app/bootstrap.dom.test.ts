@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { documentStore } from '@/features/document';
+import { documentStore, getDocumentText } from '@/features/document';
 import type * as editor from '@/features/editor';
 import { settingsStore } from '@/features/settings';
 import { workspace } from '@/features/workspace';
@@ -170,6 +170,39 @@ describe('2 枚目以降のタブ', () => {
         'C:/notes/late.md',
       ]);
       expect(documentStore.meta?.path).toBe('C:/notes/late.md');
+    });
+  });
+
+  it('起動の途中に届いた標準入力は、引数の 2 枚目以降を開いた後に表示される', async () => {
+    const bootstrap = bootstrapWith({ document: documentAt('C:/notes/a.md'), pendingPaths: ['C:/notes/b.md'] });
+    const transfers = new Map(
+      ['one', 'two'].map((text, id) => [
+        id,
+        JSON.stringify({
+          meta: { ...documentAt(''), path: null },
+          text,
+          dirty: false,
+          eolOverride: null,
+          scrollTop: 0,
+        }),
+      ]),
+    );
+    setPlatform({
+      ...getPlatform(),
+      getBootstrap: () => bootstrap,
+      takeTransfer: (id: number) => Promise.resolve(transfers.get(id) ?? null),
+      onTabArrive: (handler) => {
+        for (const transfer of transfers.keys()) handler({ paths: [], transfer });
+        return () => {};
+      },
+    } as Platform);
+
+    await startup(() => {});
+
+    await vi.waitFor(() => {
+      expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md', null, null]);
+      expect(getDocumentText()).toBe('two');
+      expect(tabsStore.tabs[2]?.text).toBe('one');
     });
   });
 });

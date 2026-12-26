@@ -34,7 +34,10 @@ pub struct AppState {
     dirty: Mutex<HashMap<String, bool>>,
     focused: Mutex<String>,
     window_counter: AtomicU64,
-    transfer: Mutex<Option<(u64, String)>>,
+    /// 続けて届いた分が受け取りの前に上書きされないよう、ID ごとに持つ。
+    transfers: Mutex<HashMap<u64, String>>,
+    /// 購読の前に届いた標準入力の ID。扱いは `opened` と同じである。
+    deferred_transfers: Mutex<Option<Vec<u64>>>,
     transfer_counter: AtomicU64,
     drops: Mutex<HashMap<String, Vec<PathBuf>>>,
     /// 戻す手段の無い環境でウィンドウを隠すと、見えないプロセスが残る（ADR-0028 §3.4）。
@@ -76,7 +79,8 @@ impl AppState {
             dirty: Mutex::new(HashMap::new()),
             focused: Mutex::new(crate::window::MAIN_LABEL.to_owned()),
             window_counter: AtomicU64::new(1),
-            transfer: Mutex::new(None),
+            transfers: Mutex::new(HashMap::new()),
+            deferred_transfers: Mutex::new(Some(Vec::new())),
             transfer_counter: AtomicU64::new(1),
             drops: Mutex::new(HashMap::new()),
             residency: AtomicBool::new(cfg!(any(windows, target_os = "macos"))),
@@ -132,18 +136,36 @@ impl AppState {
 
     pub fn stash_transfer(&self, payload: String) -> u64 {
         let id = self.transfer_counter.fetch_add(1, Ordering::Relaxed);
-        if let Ok(mut slot) = self.transfer.lock() {
-            *slot = Some((id, payload));
+        if let Ok(mut transfers) = self.transfers.lock() {
+            transfers.insert(id, payload);
         }
         id
     }
 
     pub fn take_transfer(&self, id: u64) -> Option<String> {
-        let mut slot = self.transfer.lock().ok()?;
-        if slot.as_ref().is_some_and(|(stored, _)| *stored == id) {
-            return slot.take().map(|(_, payload)| payload);
+        self.transfers.lock().ok()?.remove(&id)
+    }
+
+    /// フロントの購読が済んでいれば、溜めずに `id` を返す。
+    pub fn defer_transfer(&self, id: u64) -> Option<u64> {
+        let Ok(mut deferred) = self.deferred_transfers.lock() else {
+            return Some(id);
+        };
+        match deferred.as_mut() {
+            Some(queue) => {
+                queue.push(id);
+                None
+            }
+            None => Some(id),
         }
-        None
+    }
+
+    pub fn finish_deferred_transfers(&self) -> Vec<u64> {
+        self.deferred_transfers
+            .lock()
+            .ok()
+            .and_then(|mut deferred| deferred.take())
+            .unwrap_or_default()
     }
 
     /// ロックを保持したままファイル I/O をしない。
@@ -639,13 +661,25 @@ mod tests {
     }
 
     #[test]
-    fn a_transfer_is_not_handed_to_the_wrong_window() {
+    fn transfers_waiting_at_the_same_time_are_all_kept() {
         let state = bare_state();
         let first = state.stash_transfer("最初".to_owned());
         let second = state.stash_transfer("次".to_owned());
 
-        assert_eq!(state.take_transfer(first), None, "上書きされた分は取れない");
         assert_eq!(state.take_transfer(second).as_deref(), Some("次"));
+        assert_eq!(state.take_transfer(first).as_deref(), Some("最初"));
+    }
+
+    #[test]
+    fn transfers_are_deferred_until_taken_and_then_forwarded() {
+        let state = bare_state();
+
+        assert_eq!(state.defer_transfer(1), None);
+        assert_eq!(state.defer_transfer(2), None);
+        assert_eq!(state.finish_deferred_transfers(), vec![1, 2]);
+
+        assert_eq!(state.defer_transfer(3), Some(3));
+        assert!(state.finish_deferred_transfers().is_empty());
     }
 
     #[test]
