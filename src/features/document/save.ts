@@ -229,19 +229,6 @@ async function discardAndReload(asked: SaveTicket, path: string): Promise<void> 
   if (outcome !== null && outcome !== 'superseded') notifyStatus(t.open.reloadedExternal);
 }
 
-/** NOTE: 保存に失敗した場合と、保存中の編集が残っている場合は終了しない（N-REL-01）。 */
-export async function saveThenQuit(): Promise<void> {
-  const saved = await saveCurrent();
-  if (!saved || documentStore.isDirty) return;
-  await getPlatform().quitApp();
-}
-
-export async function saveThenCloseWindow(): Promise<void> {
-  const saved = await saveCurrent();
-  if (!saved || documentStore.isDirty) return;
-  await getPlatform().closeWindow();
-}
-
 export async function saveSafely(): Promise<void> {
   try {
     await saveCurrent();

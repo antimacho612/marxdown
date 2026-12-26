@@ -13,6 +13,7 @@ import {
   isTabDirty,
   openPathsInTabs,
   resetTabs,
+  saveThenQuit,
   tabsStore,
   workspaceOpenerHooks,
   type Tab,
@@ -29,7 +30,7 @@ import {
 
 import { setDirty } from './dirty';
 import { configureOpener, reloadCurrent } from './open';
-import { saveAs, saveCurrent, saveThenQuit } from './save';
+import { saveAs, saveCurrent } from './save';
 import { documentStore } from './store.svelte';
 import { getDocumentText } from './text';
 import { installFileWatch } from './watch';

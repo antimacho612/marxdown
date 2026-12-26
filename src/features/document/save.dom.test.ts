@@ -13,8 +13,8 @@ vi.mock('./open', () => ({
   describeOpenError: String,
 }));
 
-const { markClean, markDirty } = await import('./dirty');
-const { saveAs, saveCurrent, saveThenQuit } = await import('./save');
+const { markDirty } = await import('./dirty');
+const { saveAs, saveCurrent } = await import('./save');
 
 const META: DocumentMeta = {
   path: 'C:/notes/a.md',
@@ -28,9 +28,7 @@ const META: DocumentMeta = {
 
 let writes: WriteRequest[] = [];
 let result: SaveResult;
-let dirtyReports: boolean[] = [];
 let picked: string | null = null;
-const quitApp = vi.fn(() => Promise.resolve());
 
 function stubPlatform(): void {
   setPlatform({
@@ -39,22 +37,15 @@ function stubPlatform(): void {
       writes.push(req);
       return Promise.resolve(result);
     },
-    setDirty: (dirty: boolean) => {
-      dirtyReports.push(dirty);
-      return Promise.resolve();
-    },
     pickSavePath: () => Promise.resolve(picked),
-    quitApp,
   } as unknown as Platform);
 }
 
 beforeEach(() => {
   writes = [];
-  dirtyReports = [];
   picked = null;
   result = { status: 'saved', mtimeMs: 2000, size: 20 };
   openPath.mockClear();
-  quitApp.mockClear();
   resetDocumentText();
   documentStore.meta = { ...META };
   documentStore.isDirty = false;
@@ -171,19 +162,6 @@ describe('衝突したとき (N-REL-02)', () => {
   });
 });
 
-describe('ダーティ状態の通知 (F-EDIT-03)', () => {
-  it('変わり目だけ Rust へ知らせる', async () => {
-    markDirty();
-    markDirty();
-    markDirty();
-    expect(dirtyReports).toEqual([true]);
-
-    markClean();
-    markClean();
-    expect(dirtyReports).toEqual([true, false]);
-  });
-});
-
 describe('名前を付けて保存 (F-EDIT-02)', () => {
   it('取り消したら何もしない', async () => {
     picked = null;
@@ -238,18 +216,5 @@ describe('名前を付けて保存 (F-EDIT-02)', () => {
 
     expect(writes).toHaveLength(0);
     expect(documentStore.meta?.path).toBeNull();
-  });
-});
-
-describe('保存して終了 (F-EDIT-03)', () => {
-  it('保存できたら終了する', async () => {
-    await saveThenQuit();
-    expect(quitApp).toHaveBeenCalledTimes(1);
-  });
-
-  it('保存できなければ終了しない（N-REL-01）', async () => {
-    result = { status: 'conflict', diskMtimeMs: 1 };
-    await saveThenQuit();
-    expect(quitApp).not.toHaveBeenCalled();
   });
 });

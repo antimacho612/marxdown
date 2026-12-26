@@ -15,6 +15,7 @@ export {
   treeDropHandler,
 } from './show-explorer';
 export { resetSessionWatch, restoreSession, watchSession } from './session.svelte';
+export { saveThenCloseWindow, saveThenQuit, watchUnsaved } from './unsaved.svelte';
 export { default as TabStrip } from './TabStrip.svelte';
 export { moveCurrentTabToMainLazily, receiveTabLazily } from './join-window';
 export {
