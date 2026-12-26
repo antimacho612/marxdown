@@ -35,3 +35,9 @@ export function processInIdle<T>(items: readonly T[], step: (item: T) => void): 
     requestIdle(run);
   });
 }
+
+export function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+}

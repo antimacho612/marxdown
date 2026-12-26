@@ -19,7 +19,9 @@ import {
 } from '@/platform';
 
 import { setDirty } from './dirty';
-import { configureOpener, reloadCurrent } from './open';
+import { renderNow } from './live';
+import { reloadCurrent } from './open';
+import { configureOpener } from './opener';
 import { saveAs, saveCurrent } from './save';
 import { documentStore } from './store.svelte';
 import { getDocumentText } from './text';
@@ -81,8 +83,6 @@ const parser: MarkdownParser = {
   parse: async (text) => {
     await parses.get(text)?.passed;
     return {
-      id: 1,
-      chunks: [text],
       blocks: [text],
       outline: [],
       frontMatter: null,
@@ -390,6 +390,47 @@ describe('切り替え先の読み込みを待つ間の操作', () => {
 
     expect(tab('c').text).toBe('edit c');
     expect(preview()).toBe('disk b');
+  });
+
+  it('切り替え先の描画を待つ間にさらに離れても、前の文書の位置を控えに入れない', async () => {
+    const element = document.querySelector<HTMLElement>('#mx-preview');
+    if (element === null) throw new Error('プレビューが無い');
+    tab('b').scrollTop = 50;
+    element.scrollTop = 700;
+    const parse = createGate();
+    parses.set('disk b', parse);
+    const toB = workspace.activate(tab('b').id);
+    await vi.waitFor(() => expect(documentStore.meta?.path).toBe('b.md'));
+    await workspace.activate(tab('a').id);
+    parse.open();
+    await toB;
+
+    expect(tab('b').scrollTop).toBe(50);
+    expect(tab('c').scrollTop).toBe(700);
+  });
+
+  it('切り替える前の文書のパース結果を、切り替えた後に描画しない', async () => {
+    type('edit c');
+    const parse = createGate();
+    parses.set('edit c', parse);
+    const rendering = renderNow();
+    await workspace.activate(tab('b').id);
+    parse.open();
+    await rendering;
+
+    expect(preview()).toBe('disk b');
+  });
+
+  it('切り替え先の描画を待つ間に打った文字も描画する', async () => {
+    const parse = createGate();
+    parses.set('disk b', parse);
+    const toB = workspace.activate(tab('b').id);
+    await vi.waitFor(() => expect(documentStore.meta?.path).toBe('b.md'));
+    type('edit b');
+    parse.open();
+    await toB;
+
+    await vi.waitFor(() => expect(preview()).toBe('edit b'));
   });
 
   it('閉じたタブの本文を、次のタブの読み込み中に保存しない', async () => {

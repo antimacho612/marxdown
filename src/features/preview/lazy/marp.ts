@@ -3,12 +3,13 @@
  * サニタイザに `<foreignObject>` を許可しないため、枠はこちらで作り直す（ADR-0023 §3.3）。
  */
 import { loadMarpMessages, tMarp } from '@/i18n/marp';
+import { PREVIEW_SELECTOR } from '@/lib/preview-element';
 import type { MarpRender } from '@/markdown/protocol';
 import { isAllowedUri, sanitizeMarp } from '@/markdown/sanitize';
 import { getPlatform } from '@/platform';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const SCOPE = '#mx-preview';
+const SCOPE = PREVIEW_SELECTOR;
 
 const VIEW_BOX = /^0 0 \d+(?:\.\d+)? \d+(?:\.\d+)?$/;
 const LENGTH = /^\d+(?:\.\d+)?%?$/;

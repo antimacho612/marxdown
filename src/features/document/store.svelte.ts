@@ -35,7 +35,7 @@ export interface CursorPosition {
 export interface RenderStats {
   parseMs: number;
   paintMs: number;
-  chunks: number;
+  blocks: number;
 }
 
 class DocumentStore {

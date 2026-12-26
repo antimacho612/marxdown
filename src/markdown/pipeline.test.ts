@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { render, renderChunks, slugifyHeading } from './pipeline';
+import { render, renderBlocks, slugifyHeading } from './pipeline';
 import { splitFrontMatter } from './plugins/front-matter';
 import { LINE_HEAD } from './protocol';
 
@@ -125,63 +125,41 @@ describe('Front Matter の分離 (F-VIEW-09)', () => {
   });
 });
 
-describe('段階的描画のチャンク分割 (N-PERF-04)', () => {
-  const many = Array.from({ length: 120 }, (_, i) => `## 見出し ${i}\n\n段落 ${i}\n`).join('\n');
-
-  it('最初のチャンクが指定ブロック数で切れる', () => {
-    const { chunks } = renderChunks(many, 10, 50);
-    expect(chunks.length).toBeGreaterThan(1);
-  });
-
-  it('チャンクを連結すると分割なしの結果と一致する', () => {
-    const joined = renderChunks(many, 10, 50).chunks.join('');
-    expect(joined).toBe(render(many).html);
-  });
-
-  it('小さいドキュメントは 1 チャンクに収まる', () => {
-    expect(renderChunks('# a\n\nb\n', 40, 200).chunks).toHaveLength(1);
-  });
-
-  it('空のドキュメントでも落ちない', () => {
-    expect(renderChunks('', 40, 200).chunks.join('')).toBe('');
-  });
-
-  it('チャンク分割してもアウトラインは全体ぶん返る', () => {
-    expect(renderChunks(many, 10, 50).outline).toHaveLength(120);
-  });
-});
-
-describe('差分更新の単位 (#159)', () => {
+describe('描画の単位 (#159 / N-PERF-04)', () => {
   it('連結すると分割なしの結果と一致する', () => {
     const text = '# a\n\nb\n\n```js\nc\n```\n\n- d\n- e\n\n> [!NOTE]\n> f\n';
-    const { blocks } = renderChunks(text, 1, 1);
+    const { blocks } = renderBlocks(text);
     expect(blocks).toHaveLength(5);
     expect(blocks.join('')).toBe(render(text).html);
   });
 
   it('どのブロックも data-line を持つ要素で始まる', () => {
-    const { blocks } = renderChunks('# a\n\n```js\nb\n```\n\n$$\nc\n$$\n\n---\n', 1, 1);
+    const { blocks } = renderBlocks('# a\n\n```js\nb\n```\n\n$$\nc\n$$\n\n---\n');
     expect(blocks.every((block) => LINE_HEAD.test(block))).toBe(true);
   });
 
   it('data-line を持たないブロック（生の HTML・脚注）は直前に連結する', () => {
     const text = 'a[^1]\n\n<div>raw</div>\n\nb\n\n[^1]: note\n';
-    const { blocks } = renderChunks(text, 1, 1);
+    const { blocks } = renderBlocks(text);
     expect(blocks).toHaveLength(2);
     expect(blocks[0]).toContain('<div>raw</div>');
     expect(blocks[1]).toContain('<section class="footnotes">');
     expect(blocks.join('')).toBe(render(text).html);
   });
 
+  it('空のドキュメントでは空になる', () => {
+    expect(renderBlocks('').blocks).toEqual([]);
+  });
+
   it('先頭が生の HTML なら、それが先頭のブロックになる', () => {
-    const { blocks } = renderChunks('<div>raw</div>\n\na\n', 1, 1);
+    const { blocks } = renderBlocks('<div>raw</div>\n\na\n');
     expect(blocks).toHaveLength(2);
     expect(LINE_HEAD.test(blocks[0] ?? '')).toBe(false);
   });
 
   it('行番号がずれても、data-line を除けば同じ文字列になる', () => {
-    const before = renderChunks('a\n\nb\n', 1, 1).blocks;
-    const after = renderChunks('a\n\n\n\nb\n', 1, 1).blocks;
+    const before = renderBlocks('a\n\nb\n').blocks;
+    const after = renderBlocks('a\n\n\n\nb\n').blocks;
     const strip = (html: string | undefined): string => (html ?? '').replaceAll(/data-line="\d+"/g, '');
     expect(after[1]).not.toBe(before[1]);
     expect(strip(after[1])).toBe(strip(before[1]));
@@ -268,27 +246,27 @@ describe('GitHub 由来の拡張記法（Alerts / 脚注 / タスクリスト）
   });
 });
 
-describe('脚注があってもチャンク分割が壊れない (N-PERF-04)', () => {
+describe('脚注があっても分割が壊れない (N-PERF-04)', () => {
   const withFootnotes = [
     ...Array.from({ length: 40 }, (_, i) => `## 見出し ${i}\n\n段落 ${i}[^${i}]\n`),
     ...Array.from({ length: 40 }, (_, i) => `[^${i}]: 脚注 ${i}`),
   ].join('\n');
 
-  it('チャンクを連結すると分割なしの結果と一致する', () => {
-    const joined = renderChunks(withFootnotes, 5, 10).chunks.join('');
+  it('ブロックを連結すると分割なしの結果と一致する', () => {
+    const joined = renderBlocks(withFootnotes).blocks.join('');
     expect(joined).toBe(render(withFootnotes).html);
   });
 
   it('脚注ブロックの途中で切らない', () => {
-    const chunks = renderChunks(withFootnotes, 5, 10).chunks;
-    const withSection = chunks.filter((c) => c.includes('<section class="footnotes">'));
+    const blocks = renderBlocks(withFootnotes).blocks;
+    const withSection = blocks.filter((c) => c.includes('<section class="footnotes">'));
     expect(withSection).toHaveLength(1);
     expect(withSection[0]).toContain('</section>');
   });
 
-  it('脚注だけのドキュメントでも 1 チャンクに収まる', () => {
-    const { chunks } = renderChunks('a[^1]\n\n[^1]: b\n', 1, 1);
-    expect(chunks.join('')).toBe(render('a[^1]\n\n[^1]: b\n').html);
+  it('脚注だけのドキュメントでも落とさない', () => {
+    const { blocks } = renderBlocks('a[^1]\n\n[^1]: b\n');
+    expect(blocks.join('')).toBe(render('a[^1]\n\n[^1]: b\n').html);
   });
 });
 
@@ -347,10 +325,10 @@ describe('数式のプレースホルダ (F-VIEW-13)', () => {
     expect(html).not.toContain('mx-math');
   });
 
-  it('数式ブロックがチャンク分割の境界になる', () => {
-    const { chunks } = renderChunks('# h\n\n$$\na\n$$\n\npara\n', 1, 1);
-    expect(chunks.length).toBe(3);
-    expect(chunks[1]).toContain('data-mx-math="block"');
+  it('数式ブロックが分割の境界になる', () => {
+    const { blocks } = renderBlocks('# h\n\n$$\na\n$$\n\npara\n');
+    expect(blocks.length).toBe(3);
+    expect(blocks[1]).toContain('data-mx-math="block"');
   });
 });
 
@@ -380,9 +358,9 @@ describe('Mermaid のプレースホルダ (F-VIEW-12)', () => {
     expect(html).toContain('&lt;img');
   });
 
-  it('図がチャンク分割の境界になる', () => {
-    const { chunks } = renderChunks('# h\n\n```mermaid\ngraph TD;\n```\n\npara\n', 1, 1);
-    expect(chunks.length).toBe(3);
-    expect(chunks[1]).toContain('mx-mermaid');
+  it('図が分割の境界になる', () => {
+    const { blocks } = renderBlocks('# h\n\n```mermaid\ngraph TD;\n```\n\npara\n');
+    expect(blocks.length).toBe(3);
+    expect(blocks[1]).toContain('mx-mermaid');
   });
 });

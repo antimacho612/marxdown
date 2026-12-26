@@ -1,53 +1,20 @@
 /** 履歴やスクロール位置の扱いが入口ごとに分かれないよう、文書を開く処理はすべてここを通す。 */
-import { enhance, paint, paintMarp, scrollToAnchor } from '@/features/preview';
+import { previewSurface, type Landing } from '@/features/preview';
 import { viewStore } from '@/features/view';
 import { t } from '@/i18n';
 import { dirOf } from '@/lib/path';
-import { refreshOutline, refreshSearch } from '@/lib/refresh';
 import { mark } from '@/lib/trace';
-import type { MarkdownParser, ParseOptions } from '@/markdown/parser';
-import type { FrontMatterStyle } from '@/markdown/protocol';
+import { headOf } from '@/markdown/head';
 import { getPlatform, type DocumentPayload, type Encoding } from '@/platform';
 
 import { restoreUnsaved, type UnsavedState } from './dirty';
 import { confirmDiscard } from './discard';
-import { loadMarpThemes } from './marp-themes';
+import { publishText, renderNow, whileUnedited } from './live';
 import { beginOpen, cancelPendingOpen, commitOpen, isLeaving } from './navigation';
-import type { DocumentSession, StoredMeta } from './session.svelte';
+import { getOpener, getParseOptions } from './opener';
+import type { DocumentSession } from './session.svelte';
 import { documentStore, notifyStatus, toMeta, type NoticeAction, type StoredPayload } from './store.svelte';
 import { captureText, getDocumentText, isTextUnchanged, showDocument } from './text';
-
-const PREVIEW_SELECTOR = '#mx-preview';
-
-export interface OpenerConfig {
-  parser: MarkdownParser;
-  onOpened: (meta: StoredMeta, options: { remember: boolean }) => void;
-  onMissing: (path: string) => void;
-  /** `document` は `settings` を参照できないため、設定はパースのたびに読む関数で受け取る。 */
-  softBreak: () => boolean;
-  syntax: () => readonly string[];
-  frontMatter?: () => FrontMatterStyle;
-  marpThemes?: () => readonly string[];
-}
-
-let config: OpenerConfig | null = null;
-
-export function configureOpener(next: OpenerConfig): void {
-  config = next;
-}
-
-export function getParser(): MarkdownParser | null {
-  return config?.parser ?? null;
-}
-
-export function getParseOptions(): ParseOptions {
-  return {
-    breaks: config?.softBreak() ?? false,
-    syntax: config?.syntax() ?? [],
-    frontMatter: config?.frontMatter?.() ?? 'table',
-    marpThemes: () => loadMarpThemes(config?.marpThemes?.() ?? []),
-  };
-}
 
 export interface OpenOptions {
   startedAt?: number;
@@ -76,7 +43,7 @@ export interface ReloadOptions {
 export interface OpenOutcome {
   parseMs: number;
   paintMs: number;
-  chunks: number;
+  blocks: number;
 }
 
 /**
@@ -96,18 +63,21 @@ export async function openDocument(
   payload: StoredPayload,
   options: OpenOptions = {},
 ): Promise<OpenResult> {
-  const opener = config;
+  const opener = getOpener();
   if (!opener) throw new Error('configureOpener が呼ばれていない');
 
   const startedAt = options.startedAt ?? performance.now();
+  const { content } = payload;
+  const parseOptions = getParseOptions({ reloadThemes: true });
+  const landing: Landing = {
+    ...(options.scrollTop !== undefined && { scrollTop: options.scrollTop }),
+    ...(options.anchor !== undefined && { anchor: options.anchor }),
+  };
+  const head = (landing.scrollTop ?? 0) === 0 && landing.anchor === undefined ? headOf(content) : null;
+
   // シェルの描画と重ねるため、パースを先に開始してから待つ。
-  traceMark(options, 'T6', `${payload.content.length} chars`);
-  const parsing = opener.parser.parse(payload.content, {
-    breaks: opener.softBreak(),
-    syntax: opener.syntax(),
-    frontMatter: opener.frontMatter?.() ?? 'table',
-    marpThemes: () => loadMarpThemes(opener.marpThemes?.() ?? [], true),
-  });
+  traceMark(options, 'T6', `${content.length} chars`);
+  const parsing = opener.parser.parse(head ?? content, parseOptions);
 
   const isShown = commitOpen();
   stashShown(session);
@@ -119,64 +89,59 @@ export async function openDocument(
   session.meta = meta;
 
   // NOTE: エディターがマウントされていると Monaco への書き込みを伴うため、パースの開始後に置く。
-  showDocument(session, payload.content);
+  showDocument(session, content);
 
   // 開き直しでもここを通るので、再読み込み後にダーティが残らない（F-EDIT-03）。
   restoreUnsaved(options.unsaved ?? { textDirty: false, eolOverride: null });
+  const isUnedited = whileUnedited();
 
   options.betweenParseAndPaint?.();
 
   try {
-    const parsed = await parsing;
+    const first = await parsing;
     if (!isShown()) return 'superseded';
-    traceMark(options, 'T7', `${parsed.chunks.length} chunks, parse=${parsed.parseMs.toFixed(1)}ms`);
+    traceMark(options, 'T7', `${first.blocks.length} blocks, parse=${first.parseMs.toFixed(1)}ms`);
 
-    const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
-    if (!container) throw new Error(`${PREVIEW_SELECTOR} が見つからない`);
+    const baseDir = dirOf(payload.path ?? '');
+    let rendered = await previewSurface.render(first, { mode: 'replace', owner: session, baseDir, landing });
+    if (!isShown()) return 'superseded';
+    // `null` は、待つ間の編集が先に描画されたことを表す。文書は開けているため、残りの手順は続ける。
+    const paintMs = (rendered?.paintedAt ?? performance.now()) - startedAt;
 
-    const marp = parsed.marp ? await paintMarp(container, parsed.marp, dirOf(payload.path ?? '')) : null;
-    const result = marp ?? paint(container, parsed.chunks, parsed.frontMatterHtml, parsed.blocks);
-    if (options.scrollTop !== undefined) container.scrollTop = options.scrollTop;
+    if (head === null) publishText(first);
+    const notice = rendered?.notice ?? null;
+    documentStore.notice = notice === null ? null : { level: 'warning', message: notice };
 
-    documentStore.frontMatter = parsed.frontMatter;
-    documentStore.textStats = parsed.textStats;
-    documentStore.notice = marp?.notice ? { level: 'warning', message: marp.notice } : null;
-
-    await nextFrame();
+    await rendered?.framed;
     if (!isShown()) return 'superseded';
     traceMark(options, 'T8');
+
+    let parsed = first;
+    if (head !== null) {
+      // フレームのコールバックの中では、まだ画面に表示されていない。
+      await nextTask();
+      parsed = await opener.parser.parse(content, parseOptions);
+      if (!isShown()) return 'superseded';
+      rendered = await previewSurface.render(parsed, { mode: 'extend', owner: session, baseDir });
+      if (!isShown()) return 'superseded';
+      publishText(parsed);
+    }
 
     // NOTE: 手前に置くと、アウトラインの描画が T8 までの時間に加算される。
     documentStore.outline = parsed.outline;
 
-    const outcome: OpenOutcome = {
-      parseMs: parsed.parseMs,
-      paintMs: result.firstChunkAt - startedAt,
-      chunks: parsed.chunks.length,
-    };
+    const outcome: OpenOutcome = { parseMs: parsed.parseMs, paintMs, blocks: parsed.blocks.length };
     documentStore.stats = outcome;
 
-    // NOTE: 段階的描画では残りのチャンクがまだ無いため、全部入った後にもう一度呼ぶ。
-    const enhanceOptions = { baseDir: dirOf(payload.path ?? '') };
-    enhance(container, enhanceOptions);
+    if (options.trace === true) {
+      void rendered?.done.then((done) => {
+        if (done) mark('T8-all', `${(performance.now() - startedAt).toFixed(1)}ms`);
+        return done;
+      });
+    }
 
-    refreshSearch();
-
-    // 段階的描画では移動先がまだ無いことがあるため、全部入った後に再試行する。
-    let anchorPending = options.anchor !== undefined && !scrollToAnchor(container, options.anchor);
-
-    void result.done.then((at) => {
-      enhance(container, enhanceOptions);
-      refreshOutline();
-      if (anchorPending && options.anchor !== undefined) {
-        anchorPending = !scrollToAnchor(container, options.anchor);
-      }
-      // 段階的描画の途中では `scrollHeight` が足りず復元位置が切り詰められるため、全部入った後に設定し直す。
-      const { scrollTop = 0 } = options;
-      if (scrollTop > 0 && container.scrollTop < scrollTop) container.scrollTop = scrollTop;
-      if (options.trace === true) mark('T8-all', `${(at - startedAt).toFixed(1)}ms`);
-      return at;
-    });
+    // 描画を待つ間の編集は、いま描画した内容に含まれていない。
+    if (!isUnedited()) void renderNow();
 
     opener.onOpened(meta, { remember: options.remember !== false });
 
@@ -209,13 +174,13 @@ async function readAndOpen(session: DocumentSession, path: string, options: Open
     if (!isLatest()) return 'superseded';
     cancelPendingOpen();
     const kind = kindOf(e);
-    const missing = kind === 'not-found' && config !== null;
+    const missing = kind === 'not-found' && getOpener() !== null;
     documentStore.notice = {
       level: 'error',
       message: describeOpenError(e, path) + (missing ? t.error.removedFromRecent : ''),
       ...(kind === 'binary' && { actions: externalOpenActions(path) }),
     };
-    if (missing) config?.onMissing(path);
+    if (missing) getOpener()?.onMissing(path);
     return null;
   }
 
@@ -307,10 +272,10 @@ async function watch(path: string): Promise<void> {
   }
 }
 
-/** Edit ではプレビューが非表示で位置を持たないため、控えた値を返す。 */
+/** Edit ではプレビューが非表示で位置を持たず、切り替えの途中では前の文書を描画しているため、控えた値を返す。 */
 export function scrollTopOf(session: DocumentSession): number {
   if (documentStore.session !== session || viewStore.mode === 'edit') return session.scrollTop;
-  return document.querySelector<HTMLElement>(PREVIEW_SELECTOR)?.scrollTop ?? session.scrollTop;
+  return previewSurface.scrollTopOf(session) ?? session.scrollTop;
 }
 
 function traceMark(options: OpenOptions, id: string, note?: string): void {
@@ -319,9 +284,9 @@ function traceMark(options: OpenOptions, id: string, note?: string): void {
   else mark(id, note);
 }
 
-function nextFrame(): Promise<void> {
+function nextTask(): Promise<void> {
   return new Promise((resolve) => {
-    requestAnimationFrame(() => resolve());
+    setTimeout(resolve, 0);
   });
 }
 

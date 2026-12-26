@@ -1,5 +1,6 @@
 import type mermaid from 'mermaid';
 
+import { previewElement } from '@/lib/preview-element';
 import { sanitizeSvg } from '@/markdown/sanitize';
 
 import '@/styles/preview/mermaid.css';
@@ -50,7 +51,7 @@ export function observeMermaid(container: HTMLElement): void {
   watchTheme();
 }
 
-/** NOTE: `paint` のたびに呼ぶとキャッシュが空になり、Split の編集中に全図が再描画される。 */
+/** NOTE: 描画のたびに呼ぶとキャッシュが空になり、Split の編集中に全図が再描画される。 */
 export function disposeMermaid(): void {
   observer?.disconnect();
   observer = null;
@@ -185,17 +186,13 @@ async function initialize(): Promise<typeof mermaid> {
   return module.default;
 }
 
-function previewRoot(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('#mx-preview');
-}
-
 function readToken(name: string): string {
-  const root = previewRoot() ?? document.documentElement;
+  const root = previewElement() ?? document.documentElement;
   return getComputedStyle(root).getPropertyValue(name).trim();
 }
 
 function isDarkSurface(): boolean {
-  const root = previewRoot();
+  const root = previewElement();
   if (!root) return false;
 
   const matched = /(\d+)\D+(\d+)\D+(\d+)/.exec(getComputedStyle(root).backgroundColor);
@@ -216,7 +213,7 @@ function watchTheme(): void {
   root.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   observers.push(root);
 
-  const preview = previewRoot();
+  const preview = previewElement();
   if (preview) {
     const surface = new MutationObserver(invalidate);
     surface.observe(preview, { attributes: true, attributeFilter: ['data-mx-theme'] });
@@ -236,7 +233,7 @@ function resetForTheme(): void {
   cache.clear();
   engine = null;
 
-  const container = previewRoot();
+  const container = previewElement();
   if (!container) return;
 
   for (const element of container.querySelectorAll<HTMLElement>('.mx-mermaid')) {

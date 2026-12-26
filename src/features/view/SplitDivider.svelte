@@ -1,6 +1,7 @@
 <!-- `separator` は Svelte の a11y 検査が操作できない要素と判定するため、`slider` にする。 -->
 <script lang="ts">
   import { t } from '@/i18n';
+  import { previewElement } from '@/lib/preview-element';
   import { SPLIT_MAX, SPLIT_MIN } from '@/platform';
 
   import { resetSplit, setSplit } from './split';
@@ -15,7 +16,7 @@
 
   function ratioAt(clientX: number, element: HTMLElement): number {
     const editor = document.querySelector('#mx-editor');
-    const preview = document.querySelector('#mx-preview');
+    const preview = previewElement();
     if (!editor || !preview) return viewStore.split;
 
     const left = editor.getBoundingClientRect().left;

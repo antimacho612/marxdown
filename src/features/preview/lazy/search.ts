@@ -1,7 +1,8 @@
 /** NOTE: `<mark>` で包むと段階的描画や行の対応を壊すため、CSS Custom Highlight API を使う。 */
 import { t } from '@/i18n';
-import { registerSearchRefresher } from '@/lib/refresh';
 import { bindKeys } from '@/lib/shortcuts';
+
+import { previewSurface } from '../surface';
 
 /** Range を大量に生成すると応答が停止するため、上限で打ち切る。 */
 const MAX_MATCHES = 2000;
@@ -52,7 +53,7 @@ export function refresh(): void {
   if (state) run(state, 0);
 }
 
-registerSearchRefresher(refresh);
+previewSurface.onRendered(refresh);
 
 function mount(container: HTMLElement): SearchState {
   const panel = document.createElement('div');

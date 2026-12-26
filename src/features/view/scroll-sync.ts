@@ -1,6 +1,6 @@
-import { viewStore } from './store.svelte';
+import { previewElement } from '@/lib/preview-element';
 
-const PREVIEW_SELECTOR = '#mx-preview';
+import { viewStore } from './store.svelte';
 
 /** 行番号は 1 始まりで端数を含む（`3.5` は 3 行目の高さの半分まで隠れた状態を表す）。 */
 export interface EditorScrollPort {
@@ -46,7 +46,7 @@ export function startScrollSync(): void {
   if (active) return;
 
   const target = port;
-  const preview = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
+  const preview = previewElement();
   if (!target || !preview) return;
 
   const offEditorScroll = target.onScroll(() => {

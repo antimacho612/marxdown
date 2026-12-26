@@ -1,6 +1,7 @@
 import { describeOpenError, documentStore } from '@/features/document';
 import { t } from '@/i18n';
 import { dirOf, splitPath } from '@/lib/path';
+import { previewElement } from '@/lib/preview-element';
 import { getPlatform } from '@/platform';
 
 import type { ExportFormat } from '..';
@@ -8,11 +9,9 @@ import { buildHtml } from './html';
 import { printToPdf } from './print';
 import { render } from './render';
 
-const SURFACE_SELECTOR = '#mx-preview';
-
 export async function exportDocument(format: ExportFormat): Promise<void> {
   const meta = documentStore.meta;
-  const surface = document.querySelector<HTMLElement>(SURFACE_SELECTOR);
+  const surface = previewElement();
   if (!meta || !surface) return;
 
   try {

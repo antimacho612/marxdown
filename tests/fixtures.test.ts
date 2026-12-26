@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { render, renderChunks } from '@/markdown/pipeline';
-import { DEFAULT_CHUNK_BLOCKS, DEFAULT_FIRST_CHUNK_BLOCKS } from '@/markdown/protocol';
+import { render, renderBlocks } from '@/markdown/pipeline';
 import { measure } from '@/markdown/text-stats';
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '..', 'bench', 'fixtures');
@@ -30,10 +29,10 @@ describe.skipIf(available.length === 0)('基準ファイルセット', () => {
       const text = load(name);
 
       it.skipIf(text === null)('段階的描画の経路で落ちない', { timeout: 120_000 }, () => {
-        const result = renderChunks(text!, DEFAULT_FIRST_CHUNK_BLOCKS, DEFAULT_CHUNK_BLOCKS);
+        const result = renderBlocks(text!);
 
-        expect(result.chunks.length).toBeGreaterThan(0);
-        expect(result.chunks[0]).not.toBe('');
+        expect(result.blocks.length).toBeGreaterThan(0);
+        expect(result.blocks[0]).not.toBe('');
       });
 
       it.skipIf(text === null)('一括描画の経路でも落ちない', { timeout: 120_000 }, () => {
@@ -52,9 +51,9 @@ describe.skipIf(available.length === 0)('基準ファイルセット', () => {
     const text = load('huge.md');
     if (text === null) return;
 
-    const result = renderChunks(text, DEFAULT_FIRST_CHUNK_BLOCKS, DEFAULT_CHUNK_BLOCKS);
+    const result = renderBlocks(text);
 
-    expect(result.chunks.length).toBeGreaterThan(1);
+    expect(result.blocks.length).toBeGreaterThan(1000);
   }, 180_000);
 
   /** NOTE: `extreme.md` は全体が 1 つのコードフェンスのため、分割すると HTML が壊れる。 */
@@ -64,9 +63,9 @@ describe.skipIf(available.length === 0)('基準ファイルセット', () => {
 
     expect(statSync(join(FIXTURES, 'extreme.md')).size).toBeGreaterThan(9_000_000);
 
-    const result = renderChunks(text, DEFAULT_FIRST_CHUNK_BLOCKS, DEFAULT_CHUNK_BLOCKS);
+    const result = renderBlocks(text);
 
-    expect(result.chunks).toHaveLength(1);
-    expect(result.chunks[0]).toContain('<code');
+    expect(result.blocks).toHaveLength(2);
+    expect(result.blocks[1]).toContain('<code');
   }, 180_000);
 });

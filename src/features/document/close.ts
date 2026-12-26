@@ -1,4 +1,4 @@
-import { paint, releasePreviewResources } from '@/features/preview';
+import { previewSurface } from '@/features/preview';
 import { getPlatform } from '@/platform';
 
 import { cancelLiveRender } from './live';
@@ -7,18 +7,13 @@ import { emptySession } from './session.svelte';
 import { documentStore } from './store.svelte';
 import { setDocumentText } from './text';
 
-const PREVIEW_SELECTOR = '#mx-preview';
-
 export function closeDocument(): void {
   commitOpen();
 
   // 予約された再描画が残っていると、消した後に本文が描画される。
   cancelLiveRender();
 
-  const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
-  if (container) paint(container, []);
-
-  releasePreviewResources();
+  previewSurface.clear();
 
   const path = documentStore.meta?.path ?? null;
 

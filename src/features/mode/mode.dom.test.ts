@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DocumentSession, documentStore } from '@/features/document';
+import { previewSurface } from '@/features/preview';
 import { viewStore } from '@/features/view';
 import type { Bootstrap, DocumentMeta } from '@/platform';
 
@@ -32,15 +33,29 @@ function meta(overrides: Partial<DocumentMeta> = {}): DocumentMeta {
   };
 }
 
+/** 位置を読み書きできるよう、`session` の文書を描画した状態にする。 */
+async function show(session: DocumentSession): Promise<void> {
+  const parsed = {
+    blocks: ['<p>x</p>'],
+    outline: [],
+    frontMatter: null,
+    frontMatterHtml: null,
+    parseMs: 0,
+    textStats: { chars: 1, words: 1, readingMinutes: 1 },
+  };
+  await previewSurface.render(parsed, { mode: 'patch', owner: session, baseDir: '' });
+}
+
 function bootstrap(overrides: Partial<Bootstrap> = {}): Bootstrap {
   return { mode: null, ...overrides } as Bootstrap;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   mountEditorLazily.mockClear();
   relayoutEditorLazily.mockClear();
   resetMode();
   document.body.innerHTML = '<div id="mx-preview"></div>';
+  await show(documentStore.session);
   initMode('preview');
 });
 

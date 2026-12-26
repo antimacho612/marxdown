@@ -27,7 +27,7 @@ export async function render(options: RenderOptions): Promise<HTMLElement | null
   const content = document.createElement('div');
   content.className = 'mx-content';
   const template = document.createElement('template');
-  template.innerHTML = sanitize(parsed.chunks.join(''));
+  template.innerHTML = sanitize(parsed.blocks.join(''));
   content.append(template.content);
   root.append(content);
 
