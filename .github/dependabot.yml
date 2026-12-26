@@ -16,6 +16,12 @@ updates:
     groups:
       cargo-minor-patch:
         update-types: [minor, patch]
+    # tao と wry が使う版に合わせるため、単独では上げない（src-tauri/Cargo.toml）。
+    ignore:
+      - dependency-name: windows
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      - dependency-name: webview2-com
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
   - package-ecosystem: rust-toolchain
     directory: /
     target-branch: develop

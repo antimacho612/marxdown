@@ -690,14 +690,14 @@ ref-cast 1.0.27 (MIT OR Apache-2.0) https://github.com/dtolnay/ref-cast
 rustc-hash 2.1.3 (Apache-2.0 OR MIT) https://github.com/rust-lang/rustc-hash
 rustix 1.1.4 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT) https://github.com/bytecodealliance/rustix
 semver 1.0.28 (MIT OR Apache-2.0) https://github.com/dtolnay/semver
-serde 1.0.229 (MIT OR Apache-2.0) https://github.com/serde-rs/serde
-serde_core 1.0.229 (MIT OR Apache-2.0) https://github.com/serde-rs/serde
-serde_json 1.0.154 (MIT OR Apache-2.0) https://github.com/serde-rs/json
+serde 1.0.230 (MIT OR Apache-2.0) https://github.com/serde-rs/serde
+serde_core 1.0.230 (MIT OR Apache-2.0) https://github.com/serde-rs/serde
+serde_json 1.0.157 (MIT OR Apache-2.0) https://github.com/serde-rs/json
 serde-untagged 0.1.9 (MIT OR Apache-2.0) https://github.com/dtolnay/serde-untagged
 servo_arc 0.4.3 (MIT OR Apache-2.0) https://github.com/servo/stylo
 syn 3.0.3 (MIT OR Apache-2.0) https://github.com/dtolnay/syn
 thiserror 1.0.69 (MIT OR Apache-2.0) https://github.com/dtolnay/thiserror
-thiserror 2.0.21 (MIT OR Apache-2.0) https://github.com/dtolnay/thiserror
+thiserror 2.0.24 (MIT OR Apache-2.0) https://github.com/dtolnay/thiserror
 typeid 1.0.3 (MIT OR Apache-2.0) https://github.com/dtolnay/typeid
 unicode-ident 1.0.24 ((MIT OR Apache-2.0) AND Unicode-3.0) https://github.com/dtolnay/unicode-ident
 x11 2.21.0 (MIT) https://github.com/AltF02/x11-rs.git
@@ -1080,20 +1080,20 @@ dtoa 1.0.11 (MIT OR Apache-2.0) https://github.com/dtolnay/dtoa
 dyn-clone 1.0.20 (MIT OR Apache-2.0) https://github.com/dtolnay/dyn-clone
 erased-serde 0.4.10 (MIT OR Apache-2.0) https://github.com/dtolnay/erased-serde
 itoa 1.0.18 (MIT OR Apache-2.0) https://github.com/dtolnay/itoa
-libc 0.2.191 (MIT OR Apache-2.0) https://github.com/rust-lang/libc
+libc 0.2.192 (MIT OR Apache-2.0) https://github.com/rust-lang/libc
 osakit 0.3.1 (MIT OR Apache-2.0) https://github.com/mdevils/rust-osakit
 proc-macro2 1.0.107 (MIT OR Apache-2.0) https://github.com/dtolnay/proc-macro2
 quote 1.0.47 (MIT OR Apache-2.0) https://github.com/dtolnay/quote
 ref-cast 1.0.27 (MIT OR Apache-2.0) https://github.com/dtolnay/ref-cast
 rustc-hash 2.1.3 (Apache-2.0 OR MIT) https://github.com/rust-lang/rustc-hash
 semver 1.0.28 (MIT OR Apache-2.0) https://github.com/dtolnay/semver
-serde 1.0.229 (MIT OR Apache-2.0) https://github.com/serde-rs/serde
-serde_core 1.0.229 (MIT OR Apache-2.0) https://github.com/serde-rs/serde
-serde_json 1.0.154 (MIT OR Apache-2.0) https://github.com/serde-rs/json
+serde 1.0.230 (MIT OR Apache-2.0) https://github.com/serde-rs/serde
+serde_core 1.0.230 (MIT OR Apache-2.0) https://github.com/serde-rs/serde
+serde_json 1.0.157 (MIT OR Apache-2.0) https://github.com/serde-rs/json
 serde-untagged 0.1.9 (MIT OR Apache-2.0) https://github.com/dtolnay/serde-untagged
 syn 3.0.3 (MIT OR Apache-2.0) https://github.com/dtolnay/syn
 thiserror 1.0.69 (MIT OR Apache-2.0) https://github.com/dtolnay/thiserror
-thiserror 2.0.21 (MIT OR Apache-2.0) https://github.com/dtolnay/thiserror
+thiserror 2.0.24 (MIT OR Apache-2.0) https://github.com/dtolnay/thiserror
 typeid 1.0.3 (MIT OR Apache-2.0) https://github.com/dtolnay/typeid
 unicode-ident 1.0.24 ((MIT OR Apache-2.0) AND Unicode-3.0) https://github.com/dtolnay/unicode-ident
 
@@ -1509,6 +1509,7 @@ bitflags 1.3.2 (MIT/Apache-2.0) https://github.com/bitflags/bitflags
 bitflags 2.13.1 (MIT OR Apache-2.0) https://github.com/bitflags/bitflags
 blocking 1.6.2 (Apache-2.0 OR MIT) https://github.com/smol-rs/blocking
 bs58 0.5.1 (MIT/Apache-2.0) https://github.com/Nullus157/bs58-rs
+bstr 1.14.0 (MIT OR Apache-2.0) https://github.com/BurntSushi/bstr
 camino 1.2.5 (MIT OR Apache-2.0) https://github.com/camino-rs/camino
 cfg-if 1.0.4 (MIT OR Apache-2.0) https://github.com/rust-lang/cfg-if
 concurrent-queue 2.5.0 (Apache-2.0 OR MIT) https://github.com/smol-rs/concurrent-queue
@@ -1573,7 +1574,7 @@ security-framework-sys 2.17.0 (MIT OR Apache-2.0) https://github.com/kornelski/r
 serde_with 3.22.0 (MIT OR Apache-2.0) https://github.com/jonasbb/serde_with/
 servo_arc 0.4.3 (MIT OR Apache-2.0) https://github.com/servo/stylo
 signal-hook-registry 1.4.8 (MIT OR Apache-2.0) https://github.com/vorner/signal-hook
-similar 2.7.0 (Apache-2.0) https://github.com/mitsuhiko/similar
+similar 3.3.0 (Apache-2.0) https://github.com/mitsuhiko/similar
 smallvec 1.15.2 (MIT OR Apache-2.0) https://github.com/servo/rust-smallvec
 socket2 0.6.5 (MIT OR Apache-2.0) https://github.com/rust-lang/socket2
 stable_deref_trait 1.2.1 (MIT OR Apache-2.0) https://github.com/storyyeller/stable_deref_trait
@@ -2284,6 +2285,43 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
+bstr 1.14.0 (MIT OR Apache-2.0) https://github.com/BurntSushi/bstr
+
+This project is licensed under either of
+
+ * Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or
+   https://www.apache.org/licenses/LICENSE-2.0)
+ * MIT license ([LICENSE-MIT](LICENSE-MIT) or
+   https://opensource.org/licenses/MIT)
+
+at your option.
+
+================================================================================
+bstr 1.14.0 (MIT OR Apache-2.0) https://github.com/BurntSushi/bstr
+
+The MIT License (MIT)
+
+Copyright (c) 2018-2019 Andrew Gallant
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+================================================================================
 bytes 1.12.1 (MIT) https://github.com/tokio-rs/bytes
 
 Copyright (c) 2018 Carl Lerche
@@ -2658,7 +2696,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-cookie 0.18.2 (MIT OR Apache-2.0) https://github.com/SergioBenitez/cookie-rs
+cookie 0.18.4 (MIT OR Apache-2.0) https://github.com/SergioBenitez/cookie-rs
 
 Apache License
                         Version 2.0, January 2004
@@ -2864,7 +2902,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ================================================================================
-cookie 0.18.2 (MIT OR Apache-2.0) https://github.com/SergioBenitez/cookie-rs
+cookie 0.18.4 (MIT OR Apache-2.0) https://github.com/SergioBenitez/cookie-rs
 
 Copyright (c) 2017 Sergio Benitez
 Copyright (c) 2014 Alex Crichton
@@ -9201,7 +9239,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-katex 0.19.1 (MIT) https://github.com/KaTeX/KaTeX.git
+katex 0.19.2 (MIT) https://github.com/KaTeX/KaTeX.git
 
 The MIT License (MIT)
 
@@ -9351,7 +9389,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-libc 0.2.191 (MIT OR Apache-2.0) https://github.com/rust-lang/libc
+libc 0.2.192 (MIT OR Apache-2.0) https://github.com/rust-lang/libc
 
 Copyright (c) The Rust Project Developers
 
@@ -10845,7 +10883,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-notify 9.0.0 (CC0-1.0) https://github.com/notify-rs/notify.git
+notify 9.0.1 (CC0-1.0) https://github.com/notify-rs/notify.git
 
 Creative Commons CC0 1.0 Universal
 
@@ -11850,7 +11888,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-postcss-selector-parser 7.1.7 (MIT) https://github.com/postcss/postcss-selector-parser.git
+postcss-selector-parser 7.2.1 (MIT) https://github.com/postcss/postcss-selector-parser.git
 
 Copyright (c) Ben Briggs <beneb.info@gmail.com> (http://beneb.info)
 
@@ -14834,7 +14872,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-trash 5.4.0 (MIT) https://github.com/ArturKovacs/trash
+trash 5.4.2 (MIT) https://github.com/Byron/trash-rs
 
 Copyright 2019 Artúr Barnabás Kovács
 
@@ -15495,11 +15533,13 @@ windows_x86_64_msvc 0.53.1 (MIT OR Apache-2.0) https://github.com/microsoft/wind
 windows-collections 0.3.2 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-core 0.62.2 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-future 0.3.2 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
+windows-link 0.101.0 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-link 0.2.1 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-numerics 0.3.1 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-registry 0.6.1 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-result 0.4.1 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-strings 0.5.1 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
+windows-sys 0.101.0 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-sys 0.60.2 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-sys 0.61.2 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-targets 0.53.5 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
@@ -15714,11 +15754,13 @@ windows_x86_64_msvc 0.53.1 (MIT OR Apache-2.0) https://github.com/microsoft/wind
 windows-collections 0.3.2 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-core 0.62.2 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-future 0.3.2 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
+windows-link 0.101.0 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-link 0.2.1 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-numerics 0.3.1 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-registry 0.6.1 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-result 0.4.1 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-strings 0.5.1 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
+windows-sys 0.101.0 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-sys 0.60.2 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-sys 0.61.2 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs
 windows-targets 0.53.5 (MIT OR Apache-2.0) https://github.com/microsoft/windows-rs

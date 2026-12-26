@@ -85,8 +85,9 @@ version = "1"
 version = "2"
 
 [dependencies.similar]
-version = "2.7"
+version = "3.3"
 default-features = false
+features = ["std"]
 
 # 型の出力はテストでだけ行い、配布物には含めない。
 [dev-dependencies]
