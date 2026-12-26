@@ -44,6 +44,8 @@ pub struct WriteRequest {
     pub path: String,
     pub content: String,
     pub eol: Eol,
+    /// 変わっていない行の改行を引き継ぐ元のファイル。`None` なら全体を `eol` に揃える。
+    pub eol_source: Option<String>,
     pub bom: bool,
     pub encoding: Encoding,
     pub expected_mtime_ms: Option<i64>,
@@ -160,7 +162,10 @@ pub fn write(req: &WriteRequest) -> CoreResult<SaveResult> {
         (Err(_), _) => {}
     }
 
-    let restored = eol::restore(&req.content, req.eol);
+    let restored = match read_eol_source(req) {
+        Some(original) => eol::restore_from(&req.content, &original, req.eol),
+        None => eol::restore(&req.content, req.eol),
+    };
     let bytes = encoding::encode(
         &restored,
         Detected {
@@ -176,6 +181,17 @@ pub fn write(req: &WriteRequest) -> CoreResult<SaveResult> {
         mtime_ms: mtime_ms(&after),
         size: after.len(),
     })
+}
+
+/// NOTE: 元のファイルが無くなっていても保存は続けるため、読めなければ `None` を返す。
+fn read_eol_source(req: &WriteRequest) -> Option<String> {
+    let path = Path::new(req.eol_source.as_deref()?);
+    if std::fs::metadata(path).ok()?.len() > MAX_READ_BYTES {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    let detected = encoding::force(&bytes, req.encoding);
+    Some(encoding::decode(&bytes, detected))
 }
 
 #[cfg(test)]
@@ -204,10 +220,11 @@ mod tests {
     #[test]
     fn deserializes_write_request_from_camel_case() {
         let req: WriteRequest = serde_json::from_str(
-            r#"{"path":"a.md","content":"x","eol":"lf","bom":false,"encoding":"utf8","expectedMtimeMs":7}"#,
+            r#"{"path":"a.md","content":"x","eol":"lf","eolSource":"b.md","bom":false,"encoding":"utf8","expectedMtimeMs":7}"#,
         )
         .unwrap();
         assert_eq!(req.expected_mtime_ms, Some(7));
+        assert_eq!(req.eol_source.as_deref(), Some("b.md"));
     }
 
     fn temp_dir(tag: &str) -> PathBuf {
@@ -263,6 +280,7 @@ mod tests {
         let cases: Vec<(&str, Vec<u8>)> = vec![
             ("lf.md", b"# a\nb\n".to_vec()),
             ("crlf.md", b"# a\r\nb\r\n".to_vec()),
+            ("mixed.md", b"# a\r\nb\nc\r\n".to_vec()),
             ("no-trailing.md", b"# a\nb".to_vec()),
             ("bom-crlf.md", {
                 let mut v = vec![0xEF, 0xBB, 0xBF];
@@ -278,6 +296,7 @@ mod tests {
                 path: doc.meta.path.clone(),
                 content: doc.content.clone(),
                 eol: doc.meta.eol,
+                eol_source: Some(doc.meta.path.clone()),
                 bom: doc.meta.bom,
                 encoding: doc.meta.encoding,
                 expected_mtime_ms: Some(doc.meta.mtime_ms),
@@ -297,6 +316,39 @@ mod tests {
     }
 
     #[test]
+    fn saving_a_mixed_file_changes_only_the_edited_line() {
+        let dir = temp_dir("mixed");
+        let p = dir.join("m.md");
+        let request = |path: &Path, source: Option<&Path>, expected| WriteRequest {
+            path: path.display().to_string(),
+            content: "一\n二を編集\n三\n".to_string(),
+            eol: Eol::Crlf,
+            eol_source: source.map(|s| s.display().to_string()),
+            bom: false,
+            encoding: Encoding::ShiftJis,
+            expected_mtime_ms: expected,
+        };
+        let sjis = |text: &str| encoding_rs::SHIFT_JIS.encode(text).0.into_owned();
+        std::fs::write(&p, sjis("一\r\n二\n三\r\n")).unwrap();
+        let mtime = mtime_ms(&std::fs::metadata(&p).unwrap());
+
+        let copy = dir.join("copy.md");
+        write(&request(&copy, Some(&p), None)).unwrap();
+        assert_eq!(
+            std::fs::read(&copy).unwrap(),
+            sjis("一\r\n二を編集\n三\r\n")
+        );
+
+        write(&request(&p, None, Some(mtime))).unwrap();
+        assert_eq!(
+            std::fs::read(&p).unwrap(),
+            sjis("一\r\n二を編集\r\n三\r\n"),
+            "改行コードを指定したら全体を揃える"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn detects_a_save_conflict() {
         let dir = temp_dir("conflict");
         let p = dir.join("c.md");
@@ -310,6 +362,7 @@ mod tests {
             path: doc.meta.path.clone(),
             content: "my edit\n".to_string(),
             eol: doc.meta.eol,
+            eol_source: Some(doc.meta.path.clone()),
             bom: doc.meta.bom,
             encoding: doc.meta.encoding,
             expected_mtime_ms: Some(doc.meta.mtime_ms),

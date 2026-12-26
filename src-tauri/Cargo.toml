@@ -84,6 +84,10 @@ version = "1"
 [dependencies.thiserror]
 version = "2"
 
+[dependencies.similar]
+version = "2.7"
+default-features = false
+
 [profile.release]
 codegen-units = 1
 lto = true

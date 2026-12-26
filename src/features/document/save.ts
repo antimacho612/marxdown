@@ -4,7 +4,7 @@ import { getPlatform, type Eol, type SaveResult, type WriteRequest } from '@/pla
 
 import { setDirty } from './dirty';
 import { registerSaver } from './discard';
-import { effectiveEol } from './eol';
+import { effectiveEol, isEolChanged } from './eol';
 import { describeOpenError, openPath } from './open';
 import { documentStore, notifyStatus, type StoredMeta } from './store.svelte';
 import {
@@ -40,13 +40,19 @@ interface SaveTicket {
   meta: StoredMeta;
   text: TextSnapshot;
   eol: Eol;
+  eolSource: string | null;
 }
 
 function takeTicket(): SaveTicket | null {
   const meta = documentStore.meta;
   // タブを閉じて次の文書を読み込んでいる間は、本文が既に無い。
   if (meta === null || isShownDocumentClosed()) return null;
-  return { meta, text: captureText(), eol: effectiveEol() ?? meta.eol };
+  return {
+    meta,
+    text: captureText(),
+    eol: effectiveEol() ?? meta.eol,
+    eolSource: isEolChanged() ? null : meta.path,
+  };
 }
 
 /**
@@ -132,6 +138,7 @@ async function write(
     path,
     content: ticket.text.content,
     eol: ticket.eol,
+    eolSource: ticket.eolSource,
     bom: ticket.meta.bom,
     encoding: ticket.meta.encoding,
     expectedMtimeMs: expected === null ? null : (written ?? expected),
