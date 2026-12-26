@@ -8,7 +8,7 @@
     "**/*.css",
     "src/main.ts",
     "src/features/editor/lazy/monaco.ts",
-    "src/features/document/save.ts",
+    "src/features/workspace/save.ts",
     "src/features/preview/lazy/search.ts"
   ],
   "scripts": {

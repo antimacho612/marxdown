@@ -1,6 +1,7 @@
+import { setTreeRoot, treeDropHandler } from '@/features/explorer';
 import { openLeftPane } from '@/features/panes';
 import { isSatellite } from '@/features/view';
-import { setTreeRoot, treeDropHandler, workspace } from '@/features/workspace';
+import { workspace } from '@/features/workspace';
 import type { Platform } from '@/platform';
 
 /** NOTE: ドラッグ中は `over` が毎フレーム発火するため、Svelte を通さない。 */

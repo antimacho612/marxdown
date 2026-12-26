@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DocumentSession, documentStore } from '@/features/document';
 import type { EditScope } from '@/features/editor';
 import { previewSurface } from '@/features/preview';
 import { viewStore } from '@/features/view';
+import { DocumentSession, shown } from '@/features/workspace';
 import { noticeStore } from '@/lib/notices.svelte';
 import type { Bootstrap, DocumentMeta } from '@/platform';
 
@@ -56,7 +56,7 @@ beforeEach(async () => {
   mountEditorLazily.mockClear();
   setEditScopeLazily.mockClear();
   document.body.innerHTML = '<div id="mx-preview"></div>';
-  await show(documentStore.session);
+  await show(shown.session);
   initMode('preview');
 });
 
@@ -147,7 +147,7 @@ describe('スクロール位置の保持', () => {
 
     preview.scrollTop = 320;
     await setMode('edit');
-    documentStore.session = new DocumentSession(2, meta());
+    shown.session = new DocumentSession(2, meta());
 
     await setMode('preview');
     expect(preview.scrollTop).toBe(0);

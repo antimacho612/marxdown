@@ -1,6 +1,6 @@
-import { documentStore } from '@/features/document';
 import { loadUpdateMessages, tUpdate } from '@/i18n/update';
 import { noticeStore } from '@/lib/notices.svelte';
+import { statusMessage } from '@/lib/status-message.svelte';
 import { getPlatform, type UpdateInfo } from '@/platform';
 
 export async function notifyAvailable(info: UpdateInfo): Promise<void> {
@@ -26,7 +26,7 @@ export async function checkForUpdates(): Promise<void> {
     if (info) {
       showAvailable(info);
     } else {
-      documentStore.statusMessage = tUpdate.upToDate;
+      statusMessage.show(tUpdate.upToDate);
     }
   } catch (error) {
     console.warn('[marxdown] 更新の確認に失敗した', error);
@@ -58,7 +58,7 @@ async function install(): Promise<void> {
       };
     } else {
       noticeStore.current = null;
-      documentStore.statusMessage = tUpdate.upToDate;
+      statusMessage.show(tUpdate.upToDate);
     }
   } catch (error) {
     console.warn('[marxdown] 更新の適用に失敗した', error);

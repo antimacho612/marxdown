@@ -1,10 +1,17 @@
-import { documentStore, getParser, recentStore, toggleTaskAtLine } from '@/features/document';
 import { initPanes } from '@/features/panes';
 import { applyZoom, installLinkHandler, installTaskHandler, installWheelZoom } from '@/features/preview';
 import { initSettings } from '@/features/settings';
 import { primePreviewTheme } from '@/features/theme';
 import { initSplit, initWindowRole } from '@/features/view';
-import { openPathInSatellite, watchUnsaved, workspace } from '@/features/workspace';
+import {
+  getParser,
+  openPathInSatellite,
+  recentStore,
+  shown,
+  toggleTaskAtLine,
+  watchUnsaved,
+  workspace,
+} from '@/features/workspace';
 import { previewElement } from '@/lib/preview-element';
 import { adoptT4, initTrace, mark } from '@/lib/trace';
 import type { Bootstrap } from '@/platform';
@@ -42,7 +49,7 @@ function installPreviewHandlers(keep: (stop: () => void) => void): void {
 
   keep(
     installLinkHandler(container, {
-      currentPath: () => documentStore.meta?.path ?? '',
+      currentPath: () => shown.session.meta?.path ?? '',
       open: (path, anchor) => void workspace.openPath(path, anchor === undefined ? {} : { anchor }),
       openInNewWindow: (path) => void openPathInSatellite(path),
     }),

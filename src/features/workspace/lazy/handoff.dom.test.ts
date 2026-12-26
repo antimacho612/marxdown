@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { documentStore, setDirty } from '@/features/document';
 import { noticeStore } from '@/lib/notices.svelte';
 import type { DocumentPayload, Platform, RecentEntry } from '@/platform';
 
 import { stubPlatform } from '../../../../tests/platform';
 import { closeAllTabs } from '../../../../tests/workspace';
 import type { TabTransfer } from '../new-window';
+import { shown } from '../shown.svelte';
 import { workspace, type Tab } from '../workspace.svelte';
 import { dropOutside, moveTabToWindow, receiveTab, returnToWindow, trackOutside } from './handoff';
 
@@ -94,10 +94,10 @@ beforeEach(async () => {
     },
   });
 
-  documentStore.meta = null;
-  documentStore.eolOverride = null;
+  shown.session.meta = null;
+  shown.session.eolOverride = null;
   noticeStore.current = null;
-  setDirty(false);
+  shown.session.textDirty = false;
   await closeAllTabs();
 });
 
@@ -121,7 +121,7 @@ describe('既にあるウィンドウへ移す', () => {
 
   it('未保存のタブは本文ごと受け渡し箱へ預ける', async () => {
     await workspace.openHere('C:/work/a.md');
-    setDirty(true);
+    shown.session.textDirty = true;
     const id = workspace.activeId ?? 0;
 
     expect(await moveTabToWindow(id, 'main')).toBe(true);
@@ -134,7 +134,7 @@ describe('既にあるウィンドウへ移す', () => {
 
   it('表示中のタブで選んだ改行コードも渡す', async () => {
     await workspace.openHere('C:/work/a.md');
-    documentStore.eolOverride = 'crlf';
+    shown.session.eolOverride = 'crlf';
 
     expect(await moveTabToWindow(workspace.activeId ?? 0, 'main')).toBe(true);
 
@@ -145,7 +145,7 @@ describe('既にあるウィンドウへ移す', () => {
 
   it('最後に切り替えた時点ではなく、今のスクロール位置を渡す', async () => {
     await workspace.openHere('C:/work/a.md');
-    setDirty(true);
+    shown.session.textDirty = true;
     const preview = document.querySelector<HTMLElement>('#mx-preview');
     if (preview !== null) preview.scrollTop = 240;
 
@@ -158,14 +158,14 @@ describe('既にあるウィンドウへ移す', () => {
   it('渡している間に編集したタブは、編集が失われないよう閉じずに残す (N-REL-01)', async () => {
     await workspace.openHere('C:/work/a.md');
     sendTabToWindow.mockImplementation(() => {
-      setDirty(true);
+      shown.session.textDirty = true;
       return Promise.resolve();
     });
 
     await moveTabToWindow(workspace.activeId ?? 0, 'main');
 
     expect(paths()).toEqual(['C:/work/a.md']);
-    expect(documentStore.isDirty).toBe(true);
+    expect(shown.session.isDirty).toBe(true);
   });
 
   it('渡す先が無ければタブを閉じず、通知を出す', async () => {
@@ -197,7 +197,7 @@ describe('移されてきたタブを受け取る', () => {
     expect(await receiveTab({ paths: [], transfer: 7 })).toBe(true);
 
     expect(paths()).toEqual(['C:/work/a.md', 'C:/work/b.md']);
-    expect(documentStore.isDirty).toBe(true);
+    expect(shown.session.isDirty).toBe(true);
     expect(workspace.active?.scrollTop).toBe(120);
   });
 
@@ -209,12 +209,12 @@ describe('移されてきたタブを受け取る', () => {
     expect(await receiveTab({ paths: [], transfer: 7 })).toBe(true);
 
     expect(paths()).toEqual(['C:/work/b.md', 'C:/work/a.md']);
-    expect(documentStore.isDirty).toBe(true);
+    expect(shown.session.isDirty).toBe(true);
   });
 
   it('同じファイルのタブにも未保存の変更があれば、どちらも捨てずに並べる', async () => {
     await workspace.openHere('C:/work/a.md');
-    setDirty(true);
+    shown.session.textDirty = true;
     box.set(7, JSON.stringify(transferOf('C:/work/a.md', '# a elsewhere\n', true)));
 
     expect(await receiveTab({ paths: [], transfer: 7 })).toBe(true);

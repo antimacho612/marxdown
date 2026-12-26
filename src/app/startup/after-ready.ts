@@ -1,12 +1,12 @@
-import { installFileWatch } from '@/features/document';
 import { preloadEditor } from '@/features/editor';
+import { installEntryWatch } from '@/features/explorer';
 import { mountInitialEditor } from '@/features/mode';
 import { installSettingsWatch } from '@/features/settings';
 import { installPreviewThemeWatch } from '@/features/theme';
 import { installUpdateNotice } from '@/features/update';
 import { viewStore } from '@/features/view';
 import {
-  installEntryWatch,
+  installFileWatch,
   receiveTabLazily,
   restoreSession,
   saveThenCloseWindow,

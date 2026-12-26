@@ -2,10 +2,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { documentStore, liveRender } from '@/features/document';
   import { previewSurface } from '@/features/preview';
   import { settingsStore } from '@/features/settings';
   import { viewStore } from '@/features/view';
+  import { liveRender, shown } from '@/features/workspace';
   import { t } from '@/i18n';
   import ChevronIcon from '@/lib/ChevronIcon.svelte';
   import { previewElement } from '@/lib/preview-element';
@@ -23,7 +23,7 @@
 
   const AUTO_COLLAPSE_MAX = 2;
 
-  const items = $derived(documentStore.outline);
+  const items = $derived(shown.outline);
   const depths = $derived(toDepths(items));
 
   /** `depths` は最も浅い見出しを 0 とする相対値のため、設定とは `item.level` で比較する。 */
@@ -59,7 +59,7 @@
   }
 
   $effect(() => {
-    const path = documentStore.meta?.path ?? null;
+    const path = shown.session.meta?.path ?? null;
     if (path === seenPath) return;
     seenPath = path;
     manualExpanded = null;
@@ -89,7 +89,7 @@
   $effect(() => {
     if (!followsCursor) return;
     // カーソルは 1 始まり、`OutlineItem.line` は 0 始まりである。
-    const line = documentStore.cursor?.line ?? 1;
+    const line = shown.cursor?.line ?? 1;
     activeIndex = headingAtLine(items, line);
   });
 

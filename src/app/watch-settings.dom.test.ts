@@ -2,7 +2,7 @@
 import { flushSync } from 'svelte';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type * as DocumentFeature from '@/features/document';
+import type * as ExplorerFeature from '@/features/explorer';
 import { settingsStore } from '@/features/settings';
 import type * as WorkspaceFeature from '@/features/workspace';
 import { DEFAULT_SETTINGS, type Settings } from '@/platform';
@@ -10,13 +10,13 @@ import { DEFAULT_SETTINGS, type Settings } from '@/platform';
 const reloadTree = vi.fn(() => Promise.resolve());
 const renderNow = vi.fn(() => Promise.resolve());
 
-vi.mock('@/features/document', async (importOriginal) => ({
-  ...((await importOriginal()) as typeof DocumentFeature),
+vi.mock('@/features/workspace', async (importOriginal) => ({
+  ...((await importOriginal()) as typeof WorkspaceFeature),
   liveRender: { renderNow: () => renderNow() },
 }));
 
-vi.mock('@/features/workspace', async (importOriginal) => ({
-  ...((await importOriginal()) as typeof WorkspaceFeature),
+vi.mock('@/features/explorer', async (importOriginal) => ({
+  ...((await importOriginal()) as typeof ExplorerFeature),
   reloadTree: () => reloadTree(),
 }));
 

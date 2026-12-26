@@ -1,16 +1,17 @@
 <script lang="ts">
-  import { documentStore } from '@/features/document';
+  import { Explorer } from '@/features/explorer';
   import { Outline } from '@/features/outline';
   import { LeftPane, RightPane } from '@/features/panes';
   import { isSatellite, SplitDivider, viewStore } from '@/features/view';
-  import { Explorer, TabStrip, Welcome, workspace } from '@/features/workspace';
+  import { shown, TabStrip, workspace } from '@/features/workspace';
   import { noticeStore } from '@/lib/notices.svelte';
 
   import NoticeBar from './NoticeBar.svelte';
   import StatusBar from './StatusBar.svelte';
   import TitleBar from './TitleBar.svelte';
+  import Welcome from './Welcome.svelte';
 
-  const meta = $derived(documentStore.meta);
+  const meta = $derived(shown.session.meta);
 </script>
 
 {#snippet tabs()}

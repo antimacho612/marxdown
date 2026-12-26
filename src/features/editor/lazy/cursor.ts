@@ -1,5 +1,5 @@
 /** キーリピートの更新は、最後の値だけを次のフレームで反映する（ADR-0005）。 */
-import { documentStore } from '@/features/document';
+import { shown } from '@/features/workspace';
 
 import type { monaco } from './monaco';
 
@@ -18,7 +18,7 @@ export function stopCursorReport(): void {
   if (frame !== null) cancelAnimationFrame(frame);
   frame = null;
   pending = null;
-  documentStore.cursor = null;
+  shown.cursor = null;
 }
 
 function schedule(position: monaco.IPosition): void {
@@ -34,7 +34,7 @@ function schedule(position: monaco.IPosition): void {
 
 function publish(position: monaco.IPosition | null): void {
   if (!position) return;
-  const current = documentStore.cursor;
+  const current = shown.cursor;
   if (current && current.line === position.lineNumber && current.column === position.column) return;
-  documentStore.cursor = { line: position.lineNumber, column: position.column };
+  shown.cursor = { line: position.lineNumber, column: position.column };
 }

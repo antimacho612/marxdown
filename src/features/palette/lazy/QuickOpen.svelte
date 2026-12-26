@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { documentStore, recentStore } from '@/features/document';
-  import { workspace, workspaceRoot } from '@/features/workspace';
+  import { workspaceRoot } from '@/features/explorer';
+  import { recentStore, shown, workspace } from '@/features/workspace';
   import { t } from '@/i18n';
   import { getPlatform } from '@/platform';
 
@@ -13,7 +13,7 @@
 
   const { onclose }: Props = $props();
 
-  const root = workspaceRoot(documentStore.meta?.path ?? null);
+  const root = workspaceRoot(shown.session.meta?.path ?? null);
 
   let candidates = $state<FileCandidate[]>(buildCandidates(root, [], recentStore.entries, t.quickOpen.recent));
   let note = $state('');

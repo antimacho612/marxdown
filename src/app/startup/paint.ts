@@ -1,8 +1,8 @@
-import { externalOpenActions, type StoredPayload } from '@/features/document';
+import { setTreeRoot } from '@/features/explorer';
 import { decideInitialMode, initMode } from '@/features/mode';
 import { reportSettingsProblem } from '@/features/settings';
 import { awaitPreviewTheme, enableThemeNotices } from '@/features/theme';
-import { setTreeRoot, takeTabTransfer, workspace } from '@/features/workspace';
+import { externalOpenActions, takeTabTransfer, workspace, type StoredPayload } from '@/features/workspace';
 import { t } from '@/i18n';
 import { describeOpenError } from '@/i18n/describe-error';
 import { noticeStore } from '@/lib/notices.svelte';

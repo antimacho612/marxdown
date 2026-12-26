@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 
-import { DocumentSession, documentStore, setDocumentText } from '@/features/document';
 import { currentEditScope, mountEditor } from '@/features/editor/lazy/editor';
 import { previewSurface } from '@/features/preview';
+import { DocumentSession, setDocumentText, shown } from '@/features/workspace';
 
 import { initMode, setMode } from './mode';
 
@@ -14,7 +14,7 @@ const preview = document.querySelector<HTMLElement>('#mx-preview');
 const host = document.querySelector<HTMLElement>('#mx-editor');
 if (!preview || !host) throw new Error('受け皿が無い');
 
-documentStore.session = new DocumentSession(1, null);
+shown.session = new DocumentSession(1, null);
 setDocumentText(LINES.join('\n\n'));
 initMode('preview');
 await previewSurface.render(
@@ -26,7 +26,7 @@ await previewSurface.render(
     parseMs: 0,
     textStats: { chars: 1, words: 1, readingMinutes: 1 },
   },
-  { mode: 'patch', owner: documentStore.session, baseDir: '' },
+  { mode: 'patch', owner: shown.session, baseDir: '' },
 );
 const editor = mountEditor(host);
 

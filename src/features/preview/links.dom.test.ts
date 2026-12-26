@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { documentStore } from '@/features/document';
+import { shown } from '@/features/workspace';
 import { noticeStore } from '@/lib/notices.svelte';
 import type { Platform } from '@/platform';
 
@@ -40,12 +40,12 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="mx-preview"></div>';
   container = document.querySelector('#mx-preview') as HTMLElement;
   dispose = installLinkHandler(container, {
-    currentPath: () => documentStore.meta?.path ?? '',
+    currentPath: () => shown.session.meta?.path ?? '',
     open: (path, anchor) => void openPathSpy(path, anchor === undefined ? {} : { anchor }),
     openInNewWindow: (path) => void openInNewWindowSpy(path),
   });
 
-  documentStore.meta = {
+  shown.session.meta = {
     path: 'C:\\work\\docs\\index.md',
     eol: 'lf',
     bom: false,

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { documentStore } from '@/features/document';
+import { shown } from '@/features/workspace';
 import { commandKeys, isCommandListed, runCommand } from '@/lib/commands';
 import type { DocumentMeta } from '@/platform';
 
@@ -20,7 +20,7 @@ const META: DocumentMeta = {
 let uninstall: () => void = () => {};
 
 beforeEach(() => {
-  documentStore.meta = null;
+  shown.session.meta = null;
   uninstall = installCommands();
 });
 
@@ -46,7 +46,7 @@ describe('コマンドレジストリ', () => {
   });
 
   it('文書を開くと、文書に対するコマンドが一覧に出る', () => {
-    documentStore.meta = META;
+    shown.session.meta = META;
 
     expect(isCommandListed('document.reload')).toBe(true);
     expect(isCommandListed('find.open')).toBe(true);

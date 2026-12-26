@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { detachEditor, documentStore, emptySession, markClean, setDirty, setDocumentText } from '@/features/document';
+import { detachEditor, emptySession, restoreUnsaved, setDocumentText, shown } from '@/features/workspace';
 
 import { mountEditor } from './editor';
 import { monaco } from './monaco';
@@ -21,8 +21,8 @@ function type(editor: monaco.editor.IStandaloneCodeEditor, text: string): void {
 
 beforeEach(() => {
   detachEditor();
-  documentStore.session = emptySession();
-  setDirty(false);
+  shown.session = emptySession();
+  shown.session.textDirty = false;
   document.body.innerHTML = '<div id="mx-editor"></div>';
 
   // NOTE: モジュールの評価時に読まれるものは、ここでは間に合わないため `tests/setup.ts` にある。
@@ -40,25 +40,25 @@ describe('Undo でダーティが戻る', () => {
     if (!model) throw new Error('モデルが無い');
 
     type(editor, '追記1');
-    expect(documentStore.isDirty).toBe(true);
+    expect(shown.session.isDirty).toBe(true);
 
     model.undo();
     expect(model.getValue(monaco.editor.EndOfLinePreference.LF)).toBe('# hello\n');
-    expect(documentStore.isDirty).toBe(false);
+    expect(shown.session.isDirty).toBe(false);
 
     model.redo();
-    expect(documentStore.isDirty).toBe(true);
+    expect(shown.session.isDirty).toBe(true);
 
-    markClean();
-    expect(documentStore.isDirty).toBe(false);
+    restoreUnsaved(shown.session, { textDirty: false, eolOverride: null });
+    expect(shown.session.isDirty).toBe(false);
 
     type(editor, '追記2');
-    expect(documentStore.isDirty).toBe(true);
+    expect(shown.session.isDirty).toBe(true);
 
     model.undo();
-    expect(documentStore.isDirty).toBe(false);
+    expect(shown.session.isDirty).toBe(false);
 
     model.redo();
-    expect(documentStore.isDirty).toBe(true);
+    expect(shown.session.isDirty).toBe(true);
   });
 });

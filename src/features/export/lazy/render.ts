@@ -1,5 +1,5 @@
 /** NOTE: 画面の `#mx-preview` は、Edit の間は古く、未描画の図も含むため複製しない。 */
-import { getDocumentText, getParseOptions, getParser } from '@/features/document';
+import { getDocumentText, getParseOptions, getParser } from '@/features/workspace';
 import { t } from '@/i18n';
 import { sanitize } from '@/markdown/sanitize';
 import { getPlatform } from '@/platform';

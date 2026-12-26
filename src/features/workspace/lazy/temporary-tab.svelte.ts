@@ -1,5 +1,4 @@
-import { documentStore } from '@/features/document';
-
+import { shown } from '../shown.svelte';
 import { isShown, workspace } from '../workspace.svelte';
 
 let pending: Promise<boolean> = Promise.resolve(true);
@@ -44,7 +43,7 @@ function watchEdits(): void {
   watching = true;
   $effect.root(() => {
     $effect(() => {
-      if (!documentStore.isDirty) return;
+      if (!shown.session.isDirty) return;
       const active = workspace.active;
       if (active?.temporary && isShown(active)) active.temporary = false;
     });

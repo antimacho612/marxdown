@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  import { notifyStatus } from '@/features/document';
   import { t } from '@/i18n';
   import { tHelp } from '@/i18n/help';
   import CloseIcon from '@/lib/CloseIcon.svelte';
   import Mark from '@/lib/Mark.svelte';
+  import { statusMessage } from '@/lib/status-message.svelte';
   import type { AppInfo } from '@/platform';
 
   import { COPYRIGHT, describeInfo } from './links';
@@ -31,9 +31,9 @@
     if (!info) return;
     try {
       await navigator.clipboard.writeText(describeInfo(info, tHelp.unknown));
-      notifyStatus(tHelp.infoCopied);
+      statusMessage.show(tHelp.infoCopied);
     } catch {
-      notifyStatus(tHelp.infoCopyFailed);
+      statusMessage.show(tHelp.infoCopyFailed);
     }
   }
 

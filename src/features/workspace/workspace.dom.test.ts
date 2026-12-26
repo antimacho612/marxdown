@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { documentStore, setDirty, type StoredMeta } from '@/features/document';
 import { initWindowRole, viewStore } from '@/features/view';
 import { noticeStore } from '@/lib/notices.svelte';
 import { getPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
 import { closeAllTabs } from '../../../tests/workspace';
+import { type StoredMeta } from './document-session.svelte';
+import { shown } from './shown.svelte';
 import { workspace, Workspace, type Tab } from './workspace.svelte';
 
 vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
@@ -47,9 +48,9 @@ beforeEach(async () => {
     lifecycle: { setDirty: () => Promise.resolve(), confirmDiscard: confirmDiscard },
   });
 
-  documentStore.meta = null;
-  documentStore.eolOverride = null;
-  setDirty(false);
+  shown.session.meta = null;
+  shown.session.eolOverride = null;
+  shown.session.textDirty = false;
   await closeAllTabs();
 });
 
@@ -74,7 +75,7 @@ describe('タブ 1 枚のとき', () => {
 
     expect(await workspace.close(id)).toBe(true);
     expect(workspace.tabs).toHaveLength(0);
-    expect(documentStore.meta).toBeNull();
+    expect(shown.session.meta).toBeNull();
     expect(document.querySelector('#mx-preview')?.textContent).toBe('');
   });
 });
@@ -101,7 +102,7 @@ describe('本文の持ち方', () => {
   it('未保存の変更があるタブは本文を抱える', async () => {
     await workspace.openHere('C:/work/a.md');
     const first = workspace.activeId ?? 0;
-    setDirty(true);
+    shown.session.textDirty = true;
 
     await workspace.openPayload(payload('C:/work/b.md'));
 
@@ -113,26 +114,26 @@ describe('切り替え', () => {
   it('未保存の本文とダーティ状態を保ったまま戻れる', async () => {
     await workspace.openHere('C:/work/a.md');
     const first = workspace.activeId ?? 0;
-    setDirty(true);
+    shown.session.textDirty = true;
 
     await workspace.openPayload(payload('C:/work/b.md'));
-    expect(documentStore.isDirty).toBe(false);
+    expect(shown.session.isDirty).toBe(false);
 
     expect(await workspace.activate(first)).toBe(true);
-    expect(documentStore.meta?.path).toBe('C:/work/a.md');
-    expect(documentStore.isDirty).toBe(true);
+    expect(shown.session.meta?.path).toBe('C:/work/a.md');
+    expect(shown.session.isDirty).toBe(true);
     expect(workspace.active?.text).toBe('# a\n');
   });
 
   it('EOL の変換だけを指定したタブは、本文側のダーティを立てずに戻る', async () => {
     await workspace.openHere('C:/work/a.md');
     const first = workspace.activeId ?? 0;
-    documentStore.eolOverride = 'crlf';
+    shown.session.eolOverride = 'crlf';
 
     await workspace.openPayload(payload('C:/work/b.md'));
     await workspace.activate(first);
 
-    expect(documentStore.eolOverride).toBe('crlf');
+    expect(shown.session.eolOverride).toBe('crlf');
     expect((workspace.active as Tab).isDirty).toBe(true);
     expect(workspace.active?.textDirty).toBe(false);
   });
@@ -145,7 +146,7 @@ describe('切り替え', () => {
     disk.set('C:/work/a.md', '# a changed\n');
     await workspace.activate(first);
 
-    expect(documentStore.meta?.size).toBe('# a changed\n'.length);
+    expect(shown.session.meta?.size).toBe('# a changed\n'.length);
   });
 
   it('切り替え元のタブを上書きしない', async () => {
@@ -181,7 +182,7 @@ describe('閉じる', () => {
     expect(await workspace.close(second)).toBe(true);
     expect(workspace.tabs).toHaveLength(1);
     expect(workspace.activeId).toBe(first);
-    expect(documentStore.meta?.path).toBe('C:/work/a.md');
+    expect(shown.session.meta?.path).toBe('C:/work/a.md');
   });
 
   it('表示していないタブを閉じても、表示中の文書は変わらない', async () => {
@@ -190,7 +191,7 @@ describe('閉じる', () => {
     await workspace.openPayload(payload('C:/work/b.md'));
 
     expect(await workspace.close(first)).toBe(true);
-    expect(documentStore.meta?.path).toBe('C:/work/b.md');
+    expect(shown.session.meta?.path).toBe('C:/work/b.md');
   });
 });
 
@@ -223,7 +224,7 @@ describe('入口', () => {
 
     expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual(['C:/work/a.md', 'C:/work/b.md']);
     expect(workspace.activeId).toBe(first);
-    expect(documentStore.meta?.path).toBe('C:/work/a.md');
+    expect(shown.session.meta?.path).toBe('C:/work/a.md');
   });
 
   it('開けなかったら枠を残さず、表示中のタブも変えない', async () => {
@@ -241,12 +242,12 @@ describe('入口', () => {
     await workspace.openPaths(['C:/work/a.md', 'C:/work/b.md', 'C:/work/c.md']);
 
     expect(workspace.tabs).toHaveLength(3);
-    expect(documentStore.meta?.path).toBe('C:/work/c.md');
+    expect(shown.session.meta?.path).toBe('C:/work/c.md');
   });
 
   it('未保存でも、新しいタブへ開くときは確認しない', async () => {
     await workspace.openHere('C:/work/a.md');
-    setDirty(true);
+    shown.session.textDirty = true;
 
     await workspace.openPath('C:/work/b.md');
 
@@ -258,12 +259,12 @@ describe('入口', () => {
     const first = workspace.activeId ?? 0;
     await workspace.openPath('C:/work/b.md');
     await workspace.activate(first);
-    setDirty(true);
+    shown.session.textDirty = true;
 
     await workspace.cycle(1);
 
     expect(confirmDiscard).not.toHaveBeenCalled();
-    expect(documentStore.meta?.path).toBe('C:/work/b.md');
+    expect(shown.session.meta?.path).toBe('C:/work/b.md');
   });
 });
 
@@ -273,12 +274,12 @@ describe('Save As でパスが変わったとき', () => {
     const first = workspace.activeId ?? 0;
 
     disk.set('C:/work/renamed.md', '# renamed\n');
-    documentStore.meta = { ...(documentStore.meta as StoredMeta), path: 'C:/work/renamed.md' };
+    shown.session.meta = { ...(shown.session.meta as StoredMeta), path: 'C:/work/renamed.md' };
 
     await workspace.openPath('C:/work/b.md');
     await workspace.activate(first);
 
-    expect(documentStore.meta?.path).toBe('C:/work/renamed.md');
+    expect(shown.session.meta?.path).toBe('C:/work/renamed.md');
   });
 });
 
@@ -309,7 +310,7 @@ describe('閉じる（続き）', () => {
   it('未保存のタブは確認してから閉じる', async () => {
     await workspace.openHere('C:/work/a.md');
     await workspace.openPath('C:/work/b.md');
-    setDirty(true);
+    shown.session.textDirty = true;
 
     await workspace.close(workspace.activeId ?? 0);
 
@@ -321,7 +322,7 @@ describe('閉じる（続き）', () => {
     confirmDiscard.mockResolvedValue('cancel');
     await workspace.openHere('C:/work/a.md');
     await workspace.openPath('C:/work/b.md');
-    setDirty(true);
+    shown.session.textDirty = true;
 
     expect(await workspace.close(workspace.activeId ?? 0)).toBe(false);
     expect(workspace.tabs).toHaveLength(2);
@@ -330,7 +331,7 @@ describe('閉じる（続き）', () => {
   it('表示していない未保存のタブは、表示してから尋ねる', async () => {
     await workspace.openHere('C:/work/a.md');
     const first = workspace.activeId ?? 0;
-    setDirty(true);
+    shown.session.textDirty = true;
     await workspace.openPath('C:/work/b.md');
 
     await workspace.close(first);
@@ -413,7 +414,7 @@ describe('並べ替え (F-NAV-02)', () => {
     workspace.move(workspace.tabs[2]?.id ?? 0, 0);
 
     expect(workspace.activeId).toBe(active);
-    expect(documentStore.meta?.path).toBe('C:/work/c.md');
+    expect(shown.session.meta?.path).toBe('C:/work/c.md');
   });
 
   it('端は丸める。動かなければ false', async () => {
@@ -437,7 +438,7 @@ describe('外部で削除・リネームされたタブ', () => {
 
     expect(await workspace.activate(first)).toBe(false);
     expect(workspace.activeId).toBe(second);
-    expect(documentStore.meta?.path).toBe('C:/work/b.md');
+    expect(shown.session.meta?.path).toBe('C:/work/b.md');
     expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual(['C:/work/b.md']);
     expect(workspace.active?.text).toBe('# b\n');
     expect(noticeStore.current?.level).toBe('error');
@@ -446,14 +447,14 @@ describe('外部で削除・リネームされたタブ', () => {
   it('未保存のタブは読み直さないので、消えていても切り替えられる', async () => {
     await workspace.openHere('C:/work/a.md');
     const first = workspace.activeId ?? 0;
-    setDirty(true);
+    shown.session.textDirty = true;
     await workspace.openPath('C:/work/b.md');
 
     disk.delete('C:/work/a.md');
 
     expect(await workspace.activate(first)).toBe(true);
-    expect(documentStore.meta?.path).toBe('C:/work/a.md');
-    expect(documentStore.isDirty).toBe(true);
+    expect(shown.session.meta?.path).toBe('C:/work/a.md');
+    expect(shown.session.isDirty).toBe(true);
   });
 
   it('閉じた隣が開けなければ、さらに隣を試す', async () => {
@@ -468,7 +469,7 @@ describe('外部で削除・リネームされたタブ', () => {
 
     expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual(['C:/work/a.md']);
     expect(workspace.activeId).toBe(workspace.tabs[0]?.id);
-    expect(documentStore.meta?.path).toBe('C:/work/a.md');
+    expect(shown.session.meta?.path).toBe('C:/work/a.md');
   });
 
   it('どれも開けなければ Welcome へ戻す', async () => {
@@ -481,7 +482,7 @@ describe('外部で削除・リネームされたタブ', () => {
 
     expect(workspace.tabs).toHaveLength(0);
     expect(workspace.activeId).toBeNull();
-    expect(documentStore.meta).toBeNull();
+    expect(shown.session.meta).toBeNull();
   });
 });
 
@@ -495,14 +496,14 @@ describe('relocate（ファイルツリーでのリネーム・移動 / ADR-0020
 
     workspace.relocate(rename);
 
-    expect(documentStore.meta?.path).toBe('C:/work/renamed.md');
+    expect(shown.session.meta?.path).toBe('C:/work/renamed.md');
     expect(workspace.tabs[0]?.meta.path).toBe('C:/work/renamed.md');
     expect(watched.at(-1)).toBe('C:/work/renamed.md');
   });
 
   it('未保存の変更はそのまま残る', async () => {
     await workspace.openPath('C:/work/a.md');
-    setDirty(true);
+    shown.session.textDirty = true;
     await workspace.openPath('C:/work/b.md');
 
     workspace.relocate(rename);
@@ -522,7 +523,7 @@ describe('relocate（ファイルツリーでのリネーム・移動 / ADR-0020
     workspace.relocate(rename);
     await workspace.reopenClosed();
 
-    expect(documentStore.meta?.path).toBe('C:/work/renamed.md');
+    expect(shown.session.meta?.path).toBe('C:/work/renamed.md');
   });
 });
 
@@ -560,7 +561,7 @@ describe('サテライトのタブが 0 枚になったとき', () => {
   it('未保存の内容を破棄すると、未保存の状態を解除してから窓を閉じる', async () => {
     confirmDiscard.mockResolvedValue('discard');
     await workspace.openUntitled();
-    setDirty(true);
+    shown.session.textDirty = true;
 
     await workspace.close(workspace.activeId ?? 0);
 

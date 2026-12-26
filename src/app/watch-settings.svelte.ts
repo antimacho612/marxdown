@@ -1,8 +1,8 @@
 import { untrack } from 'svelte';
 
-import { liveRender } from '@/features/document';
+import { reloadTree } from '@/features/explorer';
 import { enabledSyntax, settingsStore } from '@/features/settings';
-import { reloadTree } from '@/features/workspace';
+import { liveRender } from '@/features/workspace';
 import type { Settings } from '@/platform';
 
 /** NOTE: `settingsStore.values` は 1 項目の変更や保存の完了でもオブジェクトごと差し替わるため、値を比べないと無関係な変更で再描画される。 */

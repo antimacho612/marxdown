@@ -12,7 +12,7 @@ const SHELL = read('./shell.css');
 
 const OVERLAYS = [
   ['通知バー', '../app/NoticeBar.svelte'],
-  ['Welcome', '../features/workspace/Welcome.svelte'],
+  ['Welcome', '../app/Welcome.svelte'],
 ] as const;
 
 describe('本文の面に重ねる要素の配置', () => {

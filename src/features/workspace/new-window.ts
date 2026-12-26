@@ -1,9 +1,11 @@
-import { getDocumentText, scrollTopOf, type StoredMeta } from '@/features/document';
 import { viewStore } from '@/features/view';
 import { t } from '@/i18n';
 import { noticeStore } from '@/lib/notices.svelte';
 import { getPlatform, type Eol, type ViewMode } from '@/platform';
 
+import { type StoredMeta } from './document-session.svelte';
+import { scrollTopOf } from './load';
+import { getDocumentText } from './text';
 import { isShown, workspace, type Tab } from './workspace.svelte';
 
 export interface TabTransfer {

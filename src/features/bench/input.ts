@@ -1,9 +1,9 @@
 /** NOTE: 遅延を計測から漏らさないよう、実行時刻ではなく予定時刻を起点にする。 */
 /* NOTE: 並行に実行すると予定の時刻に入力できず、計測が成立しない。 */
 /* eslint-disable no-await-in-loop */
-import { documentStore, liveRender, type LiveRenderTiming } from '@/features/document';
 import { setMode } from '@/features/mode';
 import { viewStore } from '@/features/view';
+import { liveRender, shown, type LiveRenderTiming } from '@/features/workspace';
 import { previewElement } from '@/lib/preview-element';
 import { getPlatform } from '@/platform';
 
@@ -187,7 +187,7 @@ export async function runInputBench(): Promise<void> {
       renders,
       mode,
       live: liveRender.counts,
-      hasMeta: documentStore.meta !== null,
+      hasMeta: shown.session.meta !== null,
       hasContainer: previewElement() !== null,
     },
     keyResponseMs: stats(keys.map((s) => s.responseMs)),

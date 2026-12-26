@@ -65,7 +65,7 @@ Monaco の DOM で注意すべき点は 3 つある。
 > 未保存時の終了確認（`ask_then_quit`）と、別の文書へ移るときの確認
 > （`confirm_discard`）はどちらもネイティブダイアログなので、
 > **表示されるところまでしか検証できない。** 押した先の分岐は単体テストで検証する
-> （`src/features/document/discard.dom.test.ts`）。
+> （`src/features/workspace/discard.dom.test.ts`）。
 
 **CI では実行しない。** 実機が要り、環境ノイズも大きい
 （性能予算の起動時間・メモリと同じ扱い）。

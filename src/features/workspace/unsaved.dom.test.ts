@@ -2,11 +2,12 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setDirty, setDocumentText } from '@/features/document';
 import type { DocumentPayload, WriteRequest } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
 import { closeAllTabs } from '../../../tests/workspace';
+import { shown } from './shown.svelte';
+import { setDocumentText } from './text';
 import { saveThenCloseWindow, saveThenQuit, watchUnsaved } from './unsaved.svelte';
 import { workspace } from './workspace.svelte';
 
@@ -25,7 +26,7 @@ function payload(path: string): DocumentPayload {
 
 function edit(text: string): void {
   setDocumentText(text);
-  setDirty(true);
+  shown.session.textDirty = true;
   flushSync();
 }
 
@@ -79,7 +80,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   stopWatch();
-  setDirty(false);
+  shown.session.textDirty = false;
   vi.unstubAllGlobals();
 });
 
@@ -90,7 +91,7 @@ describe('未保存の通知', () => {
     edit('2');
     expect(dirtyReports()).toEqual(['dirty:true']);
 
-    setDirty(false);
+    shown.session.textDirty = false;
     flushSync();
     expect(dirtyReports()).toEqual(['dirty:true', 'dirty:false']);
   });
