@@ -46,6 +46,8 @@ describe('needsRust', () => {
     expect(needsRust(['src/platform/bindings.ts'])).toBe(true);
   });
 
+  it.todo('生成した設定の表だけの変更でも Rust の検査を行う');
+
   it('src-tauri が参照する外側のファイルは、変更すると Rust の検査を行う', () => {
     const paths = outsidePaths();
 
