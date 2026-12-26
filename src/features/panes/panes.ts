@@ -70,7 +70,7 @@ function schedulePersist(): void {
   if (persistTimer !== null) clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
     persistTimer = null;
-    void getPlatform().setPanes(snapshot());
+    void getPlatform().settings.setPanes(snapshot());
   }, PERSIST_DEBOUNCE_MS);
 }
 

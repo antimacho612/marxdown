@@ -42,7 +42,7 @@ function schedulePersist(): void {
   if (persistTimer !== null) clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
     persistTimer = null;
-    void getPlatform().setSplit(viewStore.split);
+    void getPlatform().settings.setSplit(viewStore.split);
   }, PERSIST_DEBOUNCE_MS);
 }
 

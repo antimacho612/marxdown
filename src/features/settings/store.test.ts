@@ -2,8 +2,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { documentStore } from '@/features/document';
-import { DEFAULT_PANES, DEFAULT_SETTINGS, getPlatform, setPlatform, type Bootstrap, type Platform } from '@/platform';
+import { DEFAULT_PANES, DEFAULT_SETTINGS, type Bootstrap, type SettingsLoad } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { initSettings, refreshSettings, reportSettingsProblem, settingsStore } from './store.svelte';
 
 function stateKeys(): string[] {
@@ -52,16 +53,14 @@ describe('設定ストア', () => {
   });
 
   it('bootstrap から同期的に初期化する（IPC 往復を作らない）', () => {
-    const platform = getPlatform();
     const readSettings = vi.fn();
-    setPlatform({ ...platform, readSettings } as Platform);
+    stubPlatform({ settings: { readSettings } });
 
     initSettings(bootstrapWith({ settings: { ...DEFAULT_SETTINGS, theme: 'dark', 'preview.maxWidth': 80 } }));
 
     expect(settingsStore.values.theme).toBe('dark');
     expect(settingsStore.values['preview.maxWidth']).toBe(80);
     expect(readSettings).not.toHaveBeenCalled();
-    setPlatform(platform);
   });
 
   it('bootstrap が無くても既定値で動く', () => {
@@ -93,15 +92,13 @@ describe('壊れた settings.json の通知', () => {
   });
 
   it('「ファイルを開く」で設定ファイルを開く', () => {
-    const platform = getPlatform();
     const openSettingsFile = vi.fn().mockResolvedValue(undefined);
-    setPlatform({ ...platform, openSettingsFile } as Platform);
+    stubPlatform({ settings: { openSettingsFile } });
 
     reportSettingsProblem({ path: 'C:/conf/settings.json', message: 'expected `,`' });
     documentStore.notice?.actions?.[0]?.run();
 
     expect(openSettingsFile).toHaveBeenCalledOnce();
-    setPlatform(platform);
   });
 
   it('壊れていなければ何も出さない', () => {
@@ -111,53 +108,43 @@ describe('壊れた settings.json の通知', () => {
 });
 
 describe('settings.json の読み直し', () => {
-  function withSettings(readSettings: ReturnType<typeof vi.fn>): () => void {
-    const platform = getPlatform();
-    setPlatform({ ...platform, readSettings } as Platform);
-    return () => setPlatform(platform);
+  function stubRead(load: SettingsLoad): void {
+    stubPlatform({ settings: { readSettings: () => Promise.resolve(load) } });
   }
 
   it('読み直した値を丸ごと当て直す', async () => {
-    const restore = withSettings(
-      vi.fn().mockResolvedValue({ values: { ...DEFAULT_SETTINGS, theme: 'dark' }, broken: null }),
-    );
+    stubRead({ values: { ...DEFAULT_SETTINGS, theme: 'dark' }, broken: null });
 
     await refreshSettings();
 
     expect(settingsStore.values.theme).toBe('dark');
-    restore();
   });
 
   it('読めない内容に変わっても既定値に戻さない', async () => {
     const kept = { ...DEFAULT_SETTINGS, theme: 'dark' as const };
-    const restore = withSettings(
-      vi.fn().mockResolvedValue({ values: kept, broken: { path: 'C:/conf/settings.json', message: 'expected `,`' } }),
-    );
+    stubRead({ values: kept, broken: { path: 'C:/conf/settings.json', message: 'expected `,`' } });
 
     await refreshSettings();
 
     expect(settingsStore.values.theme).toBe('dark');
     expect(documentStore.notice?.level).toBe('error');
-    restore();
   });
 
   it('直ったら壊れている通知を下げる', async () => {
     reportSettingsProblem({ path: 'C:/conf/settings.json', message: 'expected `,`' });
-    const restore = withSettings(vi.fn().mockResolvedValue({ values: DEFAULT_SETTINGS, broken: null }));
+    stubRead({ values: DEFAULT_SETTINGS, broken: null });
 
     await refreshSettings();
 
     expect(documentStore.notice).toBeNull();
-    restore();
   });
 
   it('読み直せなくても直前の値のまま動き続ける', async () => {
     settingsStore.values = { ...DEFAULT_SETTINGS, theme: 'dark' };
-    const restore = withSettings(vi.fn().mockRejectedValue(new Error('IPC が落ちた')));
+    stubPlatform({ settings: { readSettings: () => Promise.reject(new Error('IPC が落ちた')) } });
 
     await refreshSettings();
 
     expect(settingsStore.values.theme).toBe('dark');
-    restore();
   });
 });

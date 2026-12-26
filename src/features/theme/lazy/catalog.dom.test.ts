@@ -1,16 +1,15 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { getPlatform, setPlatform, type Platform, type UserTheme } from '@/platform';
+import type { UserTheme } from '@/platform';
 
+import { stubPlatform } from '../../../../tests/platform';
 import type { Surface } from '../inject';
 import { applyTheme, listThemes, refreshUserThemes } from './catalog';
 import { PRESETS } from './presets';
 
-const original = getPlatform();
-
 function stub(themes: UserTheme[]): void {
-  setPlatform({ ...original, listUserThemes: () => Promise.resolve(themes) } as Platform);
+  stubPlatform({ settings: { listUserThemes: () => Promise.resolve(themes) } });
 }
 
 function injected(surface: Surface = 'editor'): HTMLStyleElement | null {
@@ -25,10 +24,6 @@ beforeEach(async () => {
   document.head.replaceChildren();
   stub([]);
   await refreshUserThemes();
-});
-
-afterEach(() => {
-  setPlatform(original);
 });
 
 describe('組み込みの配色 (ADR-0014)', () => {

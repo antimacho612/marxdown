@@ -2,6 +2,7 @@ import { tauriPlatform } from './tauri';
 import type { Platform } from './types';
 import { webPlatform } from './web';
 
+export type * from './bindings';
 export * from './settings-schema';
 export * from './types';
 

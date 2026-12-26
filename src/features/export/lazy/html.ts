@@ -63,7 +63,7 @@ async function inlineImages(body: HTMLElement): Promise<void> {
   await Promise.all(
     local.map(async (img) => {
       try {
-        img.src = await platform.inlineImage(img.getAttribute('src') ?? '');
+        img.src = await platform.files.inlineImage(img.getAttribute('src') ?? '');
       } catch {
         img.replaceWith(document.createTextNode(img.alt));
       }

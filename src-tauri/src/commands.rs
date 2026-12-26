@@ -324,6 +324,7 @@ pub fn window_is_maximized(window: Window) -> bool {
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Position {
     pub x: f64,
     pub y: f64,
@@ -779,6 +780,7 @@ pub async fn confirm_discard(window: Window) -> DiscardChoice {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum DiscardChoice {
     Save,
@@ -845,15 +847,17 @@ pub const EVENT_ENTRIES_MOVED: &str = "marxdown://entries-moved";
 pub const EVENT_ENTRIES_REMOVED: &str = "marxdown://entries-removed";
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct EntriesMoved {
+pub struct EntriesMoved {
     moves: Vec<fsops::Moved>,
     recent: Vec<RecentEntry>,
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-struct EntriesRemoved {
+pub struct EntriesRemoved {
     paths: Vec<String>,
     recent: Vec<RecentEntry>,
 }

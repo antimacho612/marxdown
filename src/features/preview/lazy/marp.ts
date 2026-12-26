@@ -184,7 +184,7 @@ function resolve(href: string, baseDir: string): Promise<string | null> {
 
 async function resolveAsset(href: string, baseDir: string): Promise<string | null> {
   try {
-    return await getPlatform().resolveAsset(href, baseDir);
+    return await getPlatform().files.resolveAsset(href, baseDir);
   } catch {
     return null;
   }

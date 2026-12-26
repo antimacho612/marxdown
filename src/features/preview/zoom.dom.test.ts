@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getPlatform, setPlatform, type Platform } from '@/platform';
-
+import { stubPlatform } from '../../../tests/platform';
 import { viewStore } from '../view/store.svelte';
 import { applyZoom, formatZoom, ZOOM_MAX, ZOOM_MIN, zoomIn, zoomOut, zoomReset } from './zoom';
-
-const original = getPlatform();
 
 function zoomVar(): string {
   return document.documentElement.style.getPropertyValue('--mx-zoom');
@@ -20,7 +17,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  setPlatform(original);
 });
 
 describe('表示倍率 (F-VIEW-11)', () => {
@@ -66,7 +62,7 @@ describe('表示倍率 (F-VIEW-11)', () => {
 
   it('連打しても保存は 1 回にまとまる', () => {
     const setZoom = vi.fn().mockResolvedValue(undefined);
-    setPlatform({ ...original, setZoom } as Platform);
+    stubPlatform({ settings: { setZoom } });
 
     applyZoom(1, false);
     zoomIn();
@@ -82,7 +78,7 @@ describe('表示倍率 (F-VIEW-11)', () => {
 
   it('起動時の復元は保存し直さない', () => {
     const setZoom = vi.fn().mockResolvedValue(undefined);
-    setPlatform({ ...original, setZoom } as Platform);
+    stubPlatform({ settings: { setZoom } });
 
     applyZoom(1.5, false);
     vi.runAllTimers();

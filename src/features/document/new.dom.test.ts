@@ -3,13 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { recentHooks, recentStore, workspace } from '@/features/workspace';
 import type { MarkdownParser } from '@/markdown/parser';
-import { getPlatform, setPlatform, type Platform } from '@/platform';
+
+import { stubPlatform } from '../../../tests/platform';
 
 const { configureOpener } = await import('./opener');
 const { documentStore } = await import('./store.svelte');
 const { setDirty } = await import('./dirty');
-
-const original = getPlatform();
 
 function fakeParser(): MarkdownParser {
   return {
@@ -49,13 +48,7 @@ beforeEach(() => {
   watchPath.mockClear();
   confirmDiscard.mockClear();
 
-  setPlatform({
-    ...original,
-    pushRecent,
-    watchPath,
-    confirmDiscard,
-    setDirty: () => Promise.resolve(),
-  } as unknown as Platform);
+  stubPlatform({ files: { pushRecent, watchPath }, lifecycle: { confirmDiscard, setDirty: () => Promise.resolve() } });
   workspace.reset();
   configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
 });

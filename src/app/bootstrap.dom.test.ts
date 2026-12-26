@@ -7,8 +7,9 @@ import { settingsStore } from '@/features/settings';
 import { workspace } from '@/features/workspace';
 import { t } from '@/i18n';
 import { resetShortcuts } from '@/lib/shortcuts';
-import { DEFAULT_PANES, DEFAULT_SETTINGS, getPlatform, setPlatform, type Bootstrap, type Platform } from '@/platform';
+import { DEFAULT_PANES, DEFAULT_SETTINGS, type Bootstrap, type DocumentPayload } from '@/platform';
 
+import { stubPlatform } from '../../tests/platform';
 import { startup } from './bootstrap';
 
 /** NOTE: Monaco の動的 import がテストの終了後に始まると、環境の破棄後のモジュール解決になり失敗する。 */
@@ -31,8 +32,6 @@ vi.mock('@/markdown/parser', () => ({
     dispose: () => {},
   }),
 }));
-
-const original = getPlatform();
 
 const BROKEN = { path: 'C:\\conf\\settings.json', message: 'expected `,`' };
 
@@ -63,8 +62,8 @@ function bootstrapWith(patch: Partial<Bootstrap>): Bootstrap {
   };
 }
 
-function stubPlatform(bootstrap: Bootstrap): void {
-  setPlatform({ ...original, getBootstrap: () => bootstrap } as Platform);
+function startWith(bootstrap: Bootstrap): void {
+  stubPlatform({ lifecycle: { getBootstrap: () => bootstrap } });
 }
 
 beforeEach(() => {
@@ -82,10 +81,9 @@ beforeEach(() => {
 
 afterEach(() => {
   resetShortcuts();
-  setPlatform(original);
 });
 
-function documentAt(path: string): NonNullable<Bootstrap['document']> {
+function documentAt(path: string): DocumentPayload {
   return {
     path,
     content: `# ${path}
@@ -101,15 +99,15 @@ function documentAt(path: string): NonNullable<Bootstrap['document']> {
 
 describe('2 枚目以降のタブ', () => {
   beforeEach(() => {
-    setPlatform({
-      ...original,
-      readDocument: (path: string) => Promise.resolve({ ...documentAt(path), size: 8 }),
-      pushRecent: () => Promise.resolve([]),
-      watchPath: () => Promise.resolve(),
-      unwatchPath: () => Promise.resolve(),
-      setDirty: () => Promise.resolve(),
-      setSession: () => Promise.resolve(),
-    } as Platform);
+    stubPlatform({
+      files: {
+        readDocument: (path: string) => Promise.resolve({ ...documentAt(path), size: 8 }),
+        pushRecent: () => Promise.resolve([]),
+        watchPath: () => Promise.resolve(),
+        unwatchPath: () => Promise.resolve(),
+      },
+      lifecycle: { setDirty: () => Promise.resolve(), setSession: () => Promise.resolve() },
+    });
   });
 
   it('引数の 2 枚目以降がタブとして開く', async () => {
@@ -117,7 +115,7 @@ describe('2 枚目以降のタブ', () => {
       document: documentAt('C:/notes/a.md'),
       pendingPaths: ['C:/notes/b.md'],
     });
-    setPlatform({ ...getPlatform(), getBootstrap: () => bootstrap } as Platform);
+    startWith(bootstrap);
 
     await startup(() => {});
 
@@ -132,7 +130,7 @@ describe('2 枚目以降のタブ', () => {
       session: ['C:/notes/a.md', 'C:/notes/b.md', 'C:/notes/c.md'],
       sessionActive: 1,
     });
-    setPlatform({ ...getPlatform(), getBootstrap: () => bootstrap } as Platform);
+    startWith(bootstrap);
 
     await startup(() => {});
 
@@ -147,14 +145,15 @@ describe('2 枚目以降のタブ', () => {
     ['引数の 2 枚目以降', { pendingPaths: ['C:/notes/b.md', 'C:/notes/c.md'] }],
   ])('起動の途中に届いたファイルは、%sを並べた後に表示される', async (_, patch) => {
     const bootstrap = bootstrapWith({ document: documentAt('C:/notes/a.md'), ...patch });
-    setPlatform({
-      ...getPlatform(),
-      getBootstrap: () => bootstrap,
-      onOpenRequest: (handler) => {
-        handler({ requestId: 1, paths: ['C:/notes/late.md'], mode: null, trace: false });
-        return () => {};
+    stubPlatform({
+      lifecycle: {
+        getBootstrap: () => bootstrap,
+        onOpenRequest: (handler) => {
+          handler({ requestId: 1, paths: ['C:/notes/late.md'], mode: null, trace: false });
+          return () => {};
+        },
       },
-    } as Platform);
+    });
 
     await startup(() => {});
 
@@ -183,15 +182,16 @@ describe('2 枚目以降のタブ', () => {
         }),
       ]),
     );
-    setPlatform({
-      ...getPlatform(),
-      getBootstrap: () => bootstrap,
-      takeTransfer: (id: number) => Promise.resolve(transfers.get(id) ?? null),
-      onTabArrive: (handler) => {
-        for (const transfer of transfers.keys()) handler({ paths: [], transfer });
-        return () => {};
+    stubPlatform({
+      lifecycle: { getBootstrap: () => bootstrap },
+      windows: {
+        takeTransfer: (id: number) => Promise.resolve(transfers.get(id) ?? null),
+        onTabArrive: (handler) => {
+          for (const transfer of transfers.keys()) handler({ paths: [], transfer });
+          return () => {};
+        },
       },
-    } as Platform);
+    });
 
     await startup(() => {});
 
@@ -205,7 +205,7 @@ describe('2 枚目以降のタブ', () => {
 
 describe('startup', () => {
   it('本文を開いても、settings.json が壊れている通知は残る', async () => {
-    stubPlatform(
+    startWith(
       bootstrapWith({
         document: {
           path: 'C:\\notes\\a.md',
@@ -228,7 +228,7 @@ describe('startup', () => {
 
   it('本文を描くより前に、設定が見た目へ当たっている', async () => {
     const seen: (string | undefined)[] = [];
-    stubPlatform(
+    startWith(
       bootstrapWith({
         settings: { ...DEFAULT_SETTINGS, theme: 'dark', 'preview.maxWidth': 80 },
       }),
@@ -244,7 +244,7 @@ describe('startup', () => {
 
   it('本文を描くより前に、bootstrap の配色が当たっている', async () => {
     const seen: string[] = [];
-    stubPlatform(
+    startWith(
       bootstrapWith({
         settings: { ...DEFAULT_SETTINGS, 'preview.theme': 'mine' },
         previewTheme: { id: 'mine', declarations: '--mx-color-bg: #101010;' },

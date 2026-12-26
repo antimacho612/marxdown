@@ -1,16 +1,15 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { configureOpener, documentStore, setDirty } from '@/features/document';
 import type { MarkdownParser } from '@/markdown/parser';
-import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
+import type { DocumentPayload, Platform, RecentEntry } from '@/platform';
 
+import { stubPlatform } from '../../../../tests/platform';
 import type { TabTransfer } from '../new-window';
 import { recentHooks } from '../opened';
 import { workspace, type Tab } from '../workspace.svelte';
 import { dropOutside, moveTabToWindow, receiveTab, returnToWindow, trackOutside } from './handoff';
-
-const original = getPlatform();
 
 const disk = new Map<string, string>();
 
@@ -18,7 +17,7 @@ const box = new Map<number, string>();
 
 let calls: string[];
 
-let sendTabToWindow: ReturnType<typeof vi.fn>;
+let sendTabToWindow: Mock<Platform['windows']['sendTabToWindow']>;
 
 function payload(path: string): DocumentPayload {
   const content = disk.get(path) ?? `# ${path}\n`;
@@ -71,39 +70,42 @@ beforeEach(() => {
   sendTabToWindow = vi.fn(() => Promise.resolve());
 
   let nextTransfer = 1;
-  setPlatform({
-    ...original,
-    readDocument: (path: string) =>
-      disk.has(path) ? Promise.resolve(payload(path)) : Promise.reject({ kind: 'not-found', message: path }),
-    pushRecent: (path: string) => Promise.resolve([{ path, openedAtMs: 1 }] as RecentEntry[]),
-    removeRecent: () => Promise.resolve([] as RecentEntry[]),
-    watchPath: () => Promise.resolve(),
-    unwatchPath: () => Promise.resolve(),
-    setDirty: () => Promise.resolve(),
-    stashTransfer: (json: string) => {
-      const id = nextTransfer++;
-      box.set(id, json);
-      return Promise.resolve(id);
+  stubPlatform({
+    files: {
+      readDocument: (path: string) =>
+        disk.has(path) ? Promise.resolve(payload(path)) : Promise.reject({ kind: 'not-found', message: path }),
+      pushRecent: (path: string) => Promise.resolve([{ path, openedAtMs: 1 }] as RecentEntry[]),
+      removeRecent: () => Promise.resolve([] as RecentEntry[]),
+      watchPath: () => Promise.resolve(),
+      unwatchPath: () => Promise.resolve(),
     },
-    takeTransfer: (id: number) => {
-      const json = box.get(id) ?? null;
-      box.delete(id);
-      return Promise.resolve(json);
+    lifecycle: { setDirty: () => Promise.resolve() },
+    windows: {
+      stashTransfer: (json: string) => {
+        const id = nextTransfer++;
+        box.set(id, json);
+        return Promise.resolve(id);
+      },
+      takeTransfer: (id: number) => {
+        const json = box.get(id) ?? null;
+        box.delete(id);
+        return Promise.resolve(json);
+      },
+      sendTabToWindow,
+      beginTabDrag: (ghost) => {
+        calls.push(`begin:${ghost.label}`);
+        return Promise.resolve();
+      },
+      moveTabDrag: () => {
+        calls.push('move');
+        return Promise.resolve();
+      },
+      endTabDrag: () => {
+        calls.push('end');
+        return Promise.resolve('main');
+      },
     },
-    sendTabToWindow,
-    beginTabDrag: (ghost) => {
-      calls.push(`begin:${ghost.label}`);
-      return Promise.resolve();
-    },
-    moveTabDrag: () => {
-      calls.push('move');
-      return Promise.resolve();
-    },
-    endTabDrag: () => {
-      calls.push('end');
-      return Promise.resolve('main');
-    },
-  } as Platform);
+  });
 
   documentStore.meta = null;
   documentStore.eolOverride = null;
@@ -115,7 +117,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   await dropOutside();
-  setPlatform(original);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

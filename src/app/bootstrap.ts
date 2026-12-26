@@ -55,7 +55,7 @@ import { installSoftBreakRerender } from './watch-render-settings.svelte';
 import { installWindowState, reportSnapLayoutsTarget } from './window';
 
 export function readBootstrap(): Bootstrap | null {
-  return getPlatform().getBootstrap();
+  return getPlatform().lifecycle.getBootstrap();
 }
 
 export async function startup(renderShell: () => void): Promise<void> {
@@ -133,14 +133,14 @@ export async function startup(renderShell: () => void): Promise<void> {
 
   enableThemeNotices();
 
-  if (isTracing()) await platform.reportTrace(drain());
-  await platform.ready();
+  if (isTracing()) await platform.lifecycle.reportTrace(drain());
+  await platform.lifecycle.ready();
 
   // 起動時のタブと並行に開くと、後から届いたファイルが表示されないことがあるため、開き終えてから購読する。
   // それまでに届いた要求は Rust 側に溜まり、購読したときに渡される。
   void openRemainingTabs(bootstrap).finally(() => {
     installOpenRequestHandler();
-    platform.onTabArrive((arrival) => void receiveTabLazily(arrival));
+    platform.windows.onTabArrive((arrival) => void receiveTabLazily(arrival));
   });
   installTrayOpen();
   installSaveAndQuit();
@@ -218,7 +218,7 @@ async function resolveInitialDocument(bootstrap: Bootstrap | null): Promise<Docu
 
   if (doc) {
     try {
-      return await getPlatform().readDocument(doc.path);
+      return await getPlatform().files.readDocument(doc.path);
     } catch (e) {
       documentStore.notice = { level: 'error', message: describeOpenError(e, doc.path) };
       return null;
@@ -250,7 +250,7 @@ function reportStartupProblems(bootstrap: Bootstrap | null): void {
 
 /** NOTE: Rust 側でダイアログを出すと、履歴や通知の処理を通らない。 */
 function installTrayOpen(): void {
-  getPlatform().onTrayOpen(() => {
+  getPlatform().lifecycle.onTrayOpen(() => {
     runCommand('document.open');
   });
 }
@@ -259,11 +259,11 @@ function installTrayOpen(): void {
 function installSaveAndQuit(): void {
   const platform = getPlatform();
 
-  platform.onSaveAndQuit(() => {
+  platform.lifecycle.onSaveAndQuit(() => {
     void saveThenQuit();
   });
 
-  platform.onSaveAndClose(() => {
+  platform.lifecycle.onSaveAndClose(() => {
     void saveThenCloseWindow();
   });
 }
@@ -271,11 +271,11 @@ function installSaveAndQuit(): void {
 function installTrayResume(): void {
   const platform = getPlatform();
 
-  platform.onTrayResume((requestId) => {
+  platform.lifecycle.onTrayResume((requestId) => {
     const seen = performance.now();
     requestAnimationFrame(() => {
       const fromEvent = performance.now() - seen;
-      void platform.warmDone(requestId, '', `fromEvent=${fromEvent.toFixed(1)}ms`, 'tray-resume');
+      void platform.lifecycle.warmDone(requestId, '', `fromEvent=${fromEvent.toFixed(1)}ms`, 'tray-resume');
     });
   });
 }
@@ -283,7 +283,7 @@ function installTrayResume(): void {
 function installOpenRequestHandler(): void {
   const platform = getPlatform();
 
-  platform.onOpenRequest((req) => {
+  platform.lifecycle.onOpenRequest((req) => {
     const path = req.paths[0];
     if (path === undefined) return;
 
@@ -292,7 +292,11 @@ function installOpenRequestHandler(): void {
       if (!opened) return opened;
 
       const fromEvent = performance.now() - warmStart;
-      await platform.warmDone(req.requestId, path, `fromEvent=${fromEvent.toFixed(1)}ms paths=${req.paths.length}`);
+      await platform.lifecycle.warmDone(
+        req.requestId,
+        path,
+        `fromEvent=${fromEvent.toFixed(1)}ms paths=${req.paths.length}`,
+      );
       return opened;
     });
   });
@@ -302,7 +306,7 @@ function installOpenRequestHandler(): void {
 function installDragAndDrop(): void {
   const root = document.documentElement;
 
-  getPlatform().onDragDrop((event) => {
+  getPlatform().windows.onDragDrop((event) => {
     const tree = treeDropHandler();
     if (event.type === 'over') {
       if (tree?.over(event.x, event.y) === true) delete root.dataset['mxDragover'];
@@ -320,7 +324,7 @@ function installDragAndDrop(): void {
     void openDropped(event.paths);
   });
 
-  getPlatform().onTabDragOver((over) => {
+  getPlatform().windows.onTabDragOver((over) => {
     if (over) root.dataset['mxDragover'] = 'true';
     else delete root.dataset['mxDragover'];
   });
@@ -337,7 +341,7 @@ async function openDropped(paths: readonly string[]): Promise<void> {
     }
     try {
       // eslint-disable-next-line no-await-in-loop -- 基点は 1 つしか持てず、後に落としたフォルダが勝つ順序を保つ
-      const folder = await platform.openDroppedFolder(path);
+      const folder = await platform.explorer.openDroppedFolder(path);
       // eslint-disable-next-line no-await-in-loop -- 同上
       await setTreeRoot(folder);
       openLeftPane();

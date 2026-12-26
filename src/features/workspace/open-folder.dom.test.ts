@@ -1,33 +1,24 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { viewStore } from '@/features/view';
-import { getPlatform, setPlatform, type DirEntry, type Platform } from '@/platform';
+import type { DirEntry, Platform } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { openFolderViaDialog } from './open-folder';
 import { resetTree, treeStore } from './tree.svelte';
-
-const original = getPlatform();
 
 const disk: Record<string, DirEntry[]> = {
   'C:/work': [{ name: 'readme.md', path: 'C:/work/readme.md', dir: false }],
 };
 
-let pickFolder: ReturnType<typeof vi.fn>;
+let pickFolder: Mock<Platform['explorer']['pickFolder']>;
 
 beforeEach(() => {
   pickFolder = vi.fn(() => Promise.resolve<string | null>('C:/work'));
-  setPlatform({
-    ...original,
-    pickFolder,
-    listDir: (path: string) => Promise.resolve(disk[path] ?? []),
-  } as Platform);
+  stubPlatform({ explorer: { pickFolder, listDir: (path: string) => Promise.resolve(disk[path] ?? []) } });
   resetTree();
   viewStore.panes.left.open = false;
-});
-
-afterEach(() => {
-  setPlatform(original);
 });
 
 describe('フォルダを開く', () => {

@@ -24,12 +24,12 @@
   $effect(() => {
     const root = treeStore.root;
     void getPlatform()
-      .watchTree(root === null ? [] : [root, ...treeStore.expanded])
+      .explorer.watchTree(root === null ? [] : [root, ...treeStore.expanded])
       .catch(() => {});
   });
 
   onMount(() => {
-    const stopWatching = getPlatform().onDirChanged((dir) => void refreshDirs([dir]));
+    const stopWatching = getPlatform().explorer.onDirChanged((dir) => void refreshDirs([dir]));
     registerExplorerCreate((kind) => void startCreate(kind === 'folder'));
     registerTreeDrop({ over: dragOver, drop, leave: () => (selection.dropTarget = null) });
     return stopWatching;
@@ -39,7 +39,7 @@
     registerExplorerCreate(null);
     registerTreeDrop(null);
     void getPlatform()
-      .watchTree([])
+      .explorer.watchTree([])
       .catch(() => {});
   });
 

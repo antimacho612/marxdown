@@ -13,7 +13,7 @@ export type { ApplyResult } from '../inject';
 export async function refreshUserThemes(): Promise<void> {
   let loaded: readonly UserTheme[];
   try {
-    loaded = await getPlatform().listUserThemes();
+    loaded = await getPlatform().settings.listUserThemes();
   } catch {
     return;
   }
@@ -64,7 +64,7 @@ export function installThemesWatch(reapply: () => void): void {
   if (watching) return;
 
   watching = true;
-  getPlatform().onUserThemesChanged(() => {
+  getPlatform().settings.onUserThemesChanged(() => {
     void refreshUserThemes().then(() => {
       for (const fn of reappliers) fn();
       return null;

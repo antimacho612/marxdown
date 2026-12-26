@@ -1,19 +1,18 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest';
 
 import { initWindowRole } from '@/features/view';
-import { getPlatform, setPlatform, type Platform } from '@/platform';
+import type { Platform } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import TabStrip from './TabStrip.svelte';
 import { createTab, workspace, type Tab } from './workspace.svelte';
-
-const original = getPlatform();
 
 const STRIP_BOTTOM = 33;
 const TAB_WIDTH = 100;
 
-let openSatellite: ReturnType<typeof vi.fn>;
+let openSatellite: Mock<Platform['windows']['openSatellite']>;
 let captured: Element[];
 let component: ReturnType<typeof mount>;
 
@@ -51,7 +50,7 @@ beforeEach(() => {
   initWindowRole(null);
   captured = [];
   openSatellite = vi.fn(() => Promise.resolve());
-  setPlatform({ ...original, openSatellite } as unknown as Platform);
+  stubPlatform({ windows: { openSatellite } });
 
   vi.stubGlobal(
     'ResizeObserver',
@@ -74,7 +73,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   await unmount(component);
-  setPlatform(original);
   initWindowRole(null);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();

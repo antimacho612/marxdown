@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import type { Bootstrap } from '@/platform/types';
+import type { Bootstrap } from '@/platform/bindings';
 
 declare global {
   var __MARXDOWN_BOOTSTRAP__: Bootstrap | undefined;

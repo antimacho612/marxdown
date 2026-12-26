@@ -4,7 +4,7 @@ README・紹介サイト・SNS で使う画像（`assets/screenshots/` と `asse
 
 | ファイル | 役割 |
 | --- | --- |
-| `capture.mjs` | アプリの画面を撮る。アプリのフロントエンドをブラウザ用の Platform 実装（`src/platform/web.ts`）で動かし、Chromium で撮影する |
+| `capture.mjs` | アプリの画面を撮る。アプリのフロントエンドをブラウザ用の Platform 実装（`src/platform/web/`）で動かし、Chromium で撮影する |
 | `compose.mjs` | 撮った画面から、Social Preview・CLI の図・影を付けたウィンドウを組み立てる |
 | `samples/` | 撮影に使う見本の文書。見出し・アラート・タスクリスト・Mermaid・表・コードを 1 つに入れた設計書 |
 

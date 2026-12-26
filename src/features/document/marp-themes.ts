@@ -19,7 +19,7 @@ export function loadMarpThemes(paths: readonly string[], fresh = false): Promise
 
 async function read(paths: readonly string[]): Promise<MarpThemeSet> {
   try {
-    return await getPlatform().readMarpThemes(paths);
+    return await getPlatform().settings.readMarpThemes(paths);
   } catch {
     return NO_THEMES;
   }

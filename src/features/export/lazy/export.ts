@@ -20,14 +20,14 @@ export async function exportDocument(format: ExportFormat): Promise<void> {
 
     const saved =
       format === 'html'
-        ? await getPlatform().exportHtml(await buildHtml({ body, surface, title: titleOf(meta.path) }), meta.path)
+        ? await getPlatform().files.exportHtml(await buildHtml({ body, surface, title: titleOf(meta.path) }), meta.path)
         : await printToPdf(body, surface, meta.path);
     if (saved === null) return;
 
     documentStore.notice = {
       level: 'info',
       message: t.export.done(saved),
-      actions: [{ label: t.export.reveal, run: () => void getPlatform().revealInFileManager(saved) }],
+      actions: [{ label: t.export.reveal, run: () => void getPlatform().shell.revealInFileManager(saved) }],
     };
   } catch (e) {
     documentStore.notice = { level: 'error', message: t.export.failed(describeOpenError(e, '')) };

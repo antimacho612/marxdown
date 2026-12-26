@@ -3,12 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { configureOpener, documentStore, reloadCurrent } from '@/features/document';
 import type { MarkdownParser } from '@/markdown/parser';
-import { getPlatform, setPlatform, type DocumentPayload, type Platform } from '@/platform';
+import type { DocumentPayload } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { recentHooks } from './opened';
 import { workspace } from './workspace.svelte';
-
-const original = getPlatform();
 
 function payload(path: string): DocumentPayload {
   return {
@@ -54,14 +53,15 @@ beforeEach(() => {
   vi.stubGlobal('requestIdleCallback', undefined);
 
   missing = new Set();
-  setPlatform({
-    ...original,
-    readDocument: (path: string) =>
-      missing.has(path) ? Promise.reject({ kind: 'not-found', message: path }) : Promise.resolve(payload(path)),
-    pushRecent: () => Promise.resolve([]),
-    removeRecent: () => Promise.resolve([]),
-    watchPath: () => Promise.resolve(),
-  } as Platform);
+  stubPlatform({
+    files: {
+      readDocument: (path: string) =>
+        missing.has(path) ? Promise.reject({ kind: 'not-found', message: path }) : Promise.resolve(payload(path)),
+      pushRecent: () => Promise.resolve([]),
+      removeRecent: () => Promise.resolve([]),
+      watchPath: () => Promise.resolve(),
+    },
+  });
 
   document.body.innerHTML = '<div id="mx-preview"></div>';
   container = document.querySelector('#mx-preview') as HTMLElement;
@@ -79,7 +79,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setPlatform(original);
   vi.unstubAllGlobals();
 });
 

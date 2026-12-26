@@ -17,6 +17,7 @@ pub const MIGRATED_EDITOR_ID: &str = "editor-custom";
 pub const MIGRATED_PREVIEW_ID: &str = "preview-custom";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct UserTheme {
     pub id: String,

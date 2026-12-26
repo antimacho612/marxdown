@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getPlatform, setPlatform, type Platform } from '@/platform';
-
+import { stubPlatform } from '../../../tests/platform';
 import { enhance } from './enhance';
-
-const original = getPlatform();
 
 function outOfScope(path: string): unknown {
   return { kind: 'out-of-scope', message: `許可されたディレクトリの外を参照している: ${path}`, path };
@@ -25,16 +22,9 @@ beforeEach(() => {
   allowed = [];
 });
 
-afterEach(() => {
-  setPlatform(original);
-});
-
 describe('拒まれた画像', () => {
   it('ドキュメントに書かれた文字列ではなく、解決後のパスを出す', async () => {
-    setPlatform({
-      ...original,
-      resolveAsset: () => Promise.reject(outOfScope('C:/secret/img/a.png')),
-    } as Platform);
+    stubPlatform({ files: { resolveAsset: () => Promise.reject(outOfScope('C:/secret/img/a.png')) } });
 
     const element = container('<img src="../../secret/img/a.png">');
     enhance(element, { baseDir: 'C:/work/docs' });
@@ -45,10 +35,7 @@ describe('拒まれた画像', () => {
   });
 
   it('見つからないだけの画像には許可ボタンを出さない', async () => {
-    setPlatform({
-      ...original,
-      resolveAsset: () => Promise.reject({ kind: 'not-found', message: '無い' }),
-    } as Platform);
+    stubPlatform({ files: { resolveAsset: () => Promise.reject({ kind: 'not-found', message: '無い' }) } });
 
     const element = container('<img src="./missing.png">');
     enhance(element, { baseDir: 'C:/work/docs' });
@@ -60,11 +47,12 @@ describe('拒まれた画像', () => {
   });
 
   it('許可すると画像に戻り、alt が残る', async () => {
-    setPlatform({
-      ...original,
-      resolveAsset: () => Promise.reject(outOfScope('C:/assets/logo.png')),
-      allowImageDir: () => Promise.resolve('asset://localhost/logo.png'),
-    } as Platform);
+    stubPlatform({
+      files: {
+        resolveAsset: () => Promise.reject(outOfScope('C:/assets/logo.png')),
+        allowImageDir: () => Promise.resolve('asset://localhost/logo.png'),
+      },
+    });
 
     const element = container('<img src="../assets/logo.png" alt="ロゴ">');
     enhance(element, { baseDir: 'C:/work/docs' });
@@ -82,17 +70,18 @@ describe('拒まれた画像', () => {
   });
 
   it('同じディレクトリの他の画像も、押し直さずに表示される', async () => {
-    setPlatform({
-      ...original,
-      resolveAsset: (href: string) => {
-        const path = href.replace('../assets/', 'C:/assets/');
-        return allowed.includes('C:/assets') ? Promise.resolve(`asset://${path}`) : Promise.reject(outOfScope(path));
+    stubPlatform({
+      files: {
+        resolveAsset: (href: string) => {
+          const path = href.replace('../assets/', 'C:/assets/');
+          return allowed.includes('C:/assets') ? Promise.resolve(`asset://${path}`) : Promise.reject(outOfScope(path));
+        },
+        allowImageDir: () => {
+          allowed.push('C:/assets');
+          return Promise.resolve('asset://C:/assets/a.png');
+        },
       },
-      allowImageDir: () => {
-        allowed.push('C:/assets');
-        return Promise.resolve('asset://C:/assets/a.png');
-      },
-    } as Platform);
+    });
 
     const element = container('<img src="../assets/a.png"><img src="../assets/b.png">');
     enhance(element, { baseDir: 'C:/work/docs' });
@@ -109,11 +98,12 @@ describe('拒まれた画像', () => {
   });
 
   it('許可できなかったときは、その場で伝える', async () => {
-    setPlatform({
-      ...original,
-      resolveAsset: () => Promise.reject(outOfScope('C:/assets/logo.png')),
-      allowImageDir: () => Promise.reject({ kind: 'not-found', message: '消えた' }),
-    } as Platform);
+    stubPlatform({
+      files: {
+        resolveAsset: () => Promise.reject(outOfScope('C:/assets/logo.png')),
+        allowImageDir: () => Promise.reject({ kind: 'not-found', message: '消えた' }),
+      },
+    });
 
     const element = container('<img src="../assets/logo.png">');
     enhance(element, { baseDir: 'C:/work/docs' });
@@ -131,10 +121,9 @@ describe('拒まれた画像', () => {
 
 describe('<picture><source srcset> のダークモード用画像', () => {
   it('相対パスの srcset を解決する', async () => {
-    setPlatform({
-      ...original,
-      resolveAsset: (href: string) => Promise.resolve(`asset://${href.replace('../assets/', 'C:/assets/')}`),
-    } as Platform);
+    stubPlatform({
+      files: { resolveAsset: (href: string) => Promise.resolve(`asset://${href.replace('../assets/', 'C:/assets/')}`) },
+    });
 
     const element = container(
       '<picture><source media="(prefers-color-scheme: dark)" srcset="../assets/logo-dark.svg" /><img src="../assets/logo-light.svg" alt="logo" /></picture>',
@@ -148,10 +137,7 @@ describe('<picture><source srcset> のダークモード用画像', () => {
   });
 
   it('記述子つきの複数候補もそれぞれ解決する', async () => {
-    setPlatform({
-      ...original,
-      resolveAsset: (href: string) => Promise.resolve(`asset://${href}`),
-    } as Platform);
+    stubPlatform({ files: { resolveAsset: (href: string) => Promise.resolve(`asset://${href}`) } });
 
     const element = container('<picture><source srcset="a.png 1x, b.png 2x" /><img src="a.png" /></picture>');
     enhance(element, { baseDir: 'C:/work/docs' });
@@ -162,13 +148,14 @@ describe('<picture><source srcset> のダークモード用画像', () => {
   });
 
   it('解決に失敗した候補だけを外し、全滅すれば source ごと外す', async () => {
-    setPlatform({
-      ...original,
-      resolveAsset: (href: string) =>
-        href === 'missing.svg'
-          ? Promise.reject({ kind: 'not-found', message: '無い' })
-          : Promise.resolve(`asset://${href}`),
-    } as Platform);
+    stubPlatform({
+      files: {
+        resolveAsset: (href: string) =>
+          href === 'missing.svg'
+            ? Promise.reject({ kind: 'not-found', message: '無い' })
+            : Promise.resolve(`asset://${href}`),
+      },
+    });
 
     const element = container(
       '<picture><source srcset="missing.svg" /><img src="../assets/logo-light.svg" alt="logo" /></picture>',

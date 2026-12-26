@@ -78,6 +78,7 @@ fn canonicalize_absolute(candidate: &Path) -> CoreResult<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::ErrorKind;
 
     fn p(s: &str) -> PathBuf {
         PathBuf::from(s)
@@ -154,7 +155,7 @@ mod tests {
 
         let roots = vec![inside.clone()];
         let err = resolve_within(&roots, &inside.join("..").join("secret.txt")).unwrap_err();
-        assert_eq!(err.kind(), "out-of-scope");
+        assert_eq!(err.kind(), ErrorKind::OutOfScope);
 
         let ok_file = inside.join("a.png");
         std::fs::write(&ok_file, "x").unwrap();
@@ -175,7 +176,7 @@ mod tests {
         assert!(resolve_in_dirs(&dirs, &base.join("a.png")).is_ok());
 
         let err = resolve_in_dirs(&dirs, &sub.join("b.png")).unwrap_err();
-        assert_eq!(err.kind(), "out-of-scope");
+        assert_eq!(err.kind(), ErrorKind::OutOfScope);
 
         std::fs::write(base.join("..").join("marxdown-scope-flat-outside.png"), "x").ok();
         let err = resolve_in_dirs(
@@ -194,9 +195,9 @@ mod tests {
         let roots = vec![dir.clone()];
         for candidate in ["a.png", "."] {
             let err = resolve_within(&roots, Path::new(candidate)).unwrap_err();
-            assert_eq!(err.kind(), "invalid-argument");
+            assert_eq!(err.kind(), ErrorKind::InvalidArgument);
             let err = resolve_in_dirs(&roots, Path::new(candidate)).unwrap_err();
-            assert_eq!(err.kind(), "invalid-argument");
+            assert_eq!(err.kind(), ErrorKind::InvalidArgument);
         }
     }
 
@@ -206,7 +207,7 @@ mod tests {
         let roots = vec![PathBuf::from(r"C:\")];
         for candidate in [r"C:", r"C:Windows", r"\Windows"] {
             let err = resolve_within(&roots, Path::new(candidate)).unwrap_err();
-            assert_eq!(err.kind(), "invalid-argument");
+            assert_eq!(err.kind(), ErrorKind::InvalidArgument);
         }
     }
 
@@ -218,6 +219,6 @@ mod tests {
             &dir.join("definitely-missing-9f8a.png"),
         )
         .unwrap_err();
-        assert_eq!(err.kind(), "not-found");
+        assert_eq!(err.kind(), ErrorKind::NotFound);
     }
 }

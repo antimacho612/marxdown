@@ -1,5 +1,21 @@
 use serde::Serialize;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum ErrorKind {
+    NotFound,
+    PermissionDenied,
+    OutOfScope,
+    TooLarge,
+    Binary,
+    Conflict,
+    AlreadyExists,
+    InvalidArgument,
+    SettingsBroken,
+    Io,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum CoreError {
     #[error("ファイルが見つからない: {0}")]
@@ -42,18 +58,18 @@ impl CoreError {
         }
     }
 
-    pub fn kind(&self) -> &'static str {
+    pub fn kind(&self) -> ErrorKind {
         match self {
-            Self::NotFound(_) => "not-found",
-            Self::PermissionDenied(_) => "permission-denied",
-            Self::OutOfScope(_) => "out-of-scope",
-            Self::TooLarge { .. } => "too-large",
-            Self::Binary(_) => "binary",
-            Self::Conflict => "conflict",
-            Self::AlreadyExists(_) => "already-exists",
-            Self::InvalidArgument(_) => "invalid-argument",
-            Self::SettingsBroken(_) => "settings-broken",
-            Self::Io(_) => "io",
+            Self::NotFound(_) => ErrorKind::NotFound,
+            Self::PermissionDenied(_) => ErrorKind::PermissionDenied,
+            Self::OutOfScope(_) => ErrorKind::OutOfScope,
+            Self::TooLarge { .. } => ErrorKind::TooLarge,
+            Self::Binary(_) => ErrorKind::Binary,
+            Self::Conflict => ErrorKind::Conflict,
+            Self::AlreadyExists(_) => ErrorKind::AlreadyExists,
+            Self::InvalidArgument(_) => ErrorKind::InvalidArgument,
+            Self::SettingsBroken(_) => ErrorKind::SettingsBroken,
+            Self::Io(_) => ErrorKind::Io,
         }
     }
 }
@@ -68,14 +84,23 @@ impl From<std::io::Error> for CoreError {
     }
 }
 
+#[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CoreError"))]
+pub struct ErrorPayload<'a> {
+    kind: ErrorKind,
+    message: String,
+    /// symlink を解決した後のパス。
+    path: Option<&'a str>,
+}
+
 impl Serialize for CoreError {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeStruct;
-        let mut s = serializer.serialize_struct("CoreError", 3)?;
-        s.serialize_field("kind", self.kind())?;
-        s.serialize_field("message", &self.to_string())?;
-        s.serialize_field("path", &self.path())?;
-        s.end()
+        ErrorPayload {
+            kind: self.kind(),
+            message: self.to_string(),
+            path: self.path(),
+        }
+        .serialize(serializer)
     }
 }
 

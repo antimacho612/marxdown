@@ -16,7 +16,7 @@ export function reportThemeResult(result: ApplyResult): void {
   documentStore.notice = {
     level: 'warning',
     message,
-    actions: [{ label: t.themes.open, run: () => void getPlatform().openThemesDir() }],
+    actions: [{ label: t.themes.open, run: () => void getPlatform().settings.openThemesDir() }],
   };
 }
 

@@ -40,7 +40,7 @@
   </div>
 
   <footer>
-    <button type="button" class="mx-settings__openjson" onclick={() => void getPlatform().openSettingsFile()}>
+    <button type="button" class="mx-settings__openjson" onclick={() => void getPlatform().settings.openSettingsFile()}>
       {tSettings.edit}↗
     </button>
   </footer>

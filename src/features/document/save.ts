@@ -59,7 +59,7 @@ export async function saveAs(): Promise<boolean> {
   const asked = takeTicket();
   if (asked === null) return false;
 
-  const target = await getPlatform().pickSavePath(asked.meta.path ?? '');
+  const target = await getPlatform().files.pickSavePath(asked.meta.path ?? '');
   if (target === null || !isStillShown(asked.text)) return false;
 
   const ticket = takeTicket();
@@ -84,7 +84,7 @@ async function showSavedAs(ticket: SaveTicket, target: string): Promise<void> {
   if (!isStillShown(ticket.text) || ticket.meta.path === target) return;
   relabelDocument(ticket.text.session, target);
   void getPlatform()
-    .watchPath(target)
+    .files.watchPath(target)
     .catch(() => {});
 }
 
@@ -126,7 +126,7 @@ async function write(
 
   let result: SaveResult;
   try {
-    result = await getPlatform().writeDocument(request);
+    result = await getPlatform().files.writeDocument(request);
   } catch (e) {
     documentStore.notice = { level: 'error', message: `${t.save.failed}: ${describeOpenError(e, path)}` };
     return null;

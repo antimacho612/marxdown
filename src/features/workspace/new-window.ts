@@ -67,7 +67,7 @@ async function prepareHandoff(tab: Tab, unsaved: Unsaved | null): Promise<Handof
   const payload: TabTransfer = { meta, ...unsaved, text, scrollTop: scrollTopOf(tab) };
 
   try {
-    return { transfer: await getPlatform().stashTransfer(JSON.stringify(payload)) };
+    return { transfer: await getPlatform().windows.stashTransfer(JSON.stringify(payload)) };
   } catch {
     documentStore.notice = { level: 'error', message: t.window.failed };
     return null;
@@ -76,7 +76,7 @@ async function prepareHandoff(tab: Tab, unsaved: Unsaved | null): Promise<Handof
 
 export async function takeTabTransfer(id: number): Promise<TabTransfer | null> {
   try {
-    const raw = await getPlatform().takeTransfer(id);
+    const raw = await getPlatform().windows.takeTransfer(id);
     return raw === null ? null : (JSON.parse(raw) as TabTransfer);
   } catch {
     documentStore.notice = { level: 'error', message: t.window.moveFailed };
@@ -97,7 +97,7 @@ async function spawnSatellite(options: {
   position?: { x: number; y: number };
 }): Promise<boolean> {
   try {
-    await getPlatform().openSatellite(options);
+    await getPlatform().windows.openSatellite(options);
     return true;
   } catch {
     documentStore.notice = { level: 'error', message: t.window.failed };

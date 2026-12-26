@@ -17,7 +17,7 @@ export async function confirmDiscard(): Promise<boolean> {
   if (!documentStore.isDirty) return true;
 
   const asked = documentStore.session;
-  const choice = await getPlatform().confirmDiscard();
+  const choice = await getPlatform().lifecycle.confirmDiscard();
   if (choice === 'cancel' || documentStore.session !== asked) return false;
   if (choice === 'discard') return true;
 

@@ -9,6 +9,7 @@ use crate::scope;
 const EXCLUDED: [&str; 1] = ["node_modules"];
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DirEntry {
     pub name: String,
@@ -94,6 +95,7 @@ const MAX_FILES: usize = 5000;
 const MAX_DEPTH: usize = 16;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FileList {
     pub files: Vec<String>,
@@ -189,6 +191,7 @@ const MAX_TREE_DEPTH: usize = 8;
 const MAX_TREE_ENTRIES: usize = 1000;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TreeNode {
     pub name: String,
@@ -197,6 +200,7 @@ pub struct TreeNode {
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DirTree {
     pub name: String,

@@ -4,14 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { recentHooks, recentStore, workspace } from '@/features/workspace';
 import { t } from '@/i18n';
 import type { MarkdownParser } from '@/markdown/parser';
-import { getPlatform, setPlatform, type DocumentPayload, type FileChange, type Platform } from '@/platform';
+import type { DocumentPayload, FileChange } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { setDirty } from './dirty';
 import { configureOpener } from './opener';
 import { documentStore } from './store.svelte';
 import { installFileWatch } from './watch';
-
-const original = getPlatform();
 
 function payload(path: string, content = '# hello\n'): DocumentPayload {
   return {
@@ -52,16 +51,17 @@ function install(): Harness {
   const readDocument = vi.fn((path: string) => Promise.resolve(payload(path)));
   const watchPath = vi.fn(() => Promise.resolve());
 
-  setPlatform({
-    ...original,
-    readDocument,
-    watchPath,
-    pushRecent: vi.fn(() => Promise.resolve([])),
-    onFileChanged: (h: (change: FileChange) => void) => {
-      handler = h;
-      return () => {};
+  stubPlatform({
+    files: {
+      readDocument,
+      watchPath,
+      pushRecent: vi.fn(() => Promise.resolve([])),
+      onFileChanged: (h: (change: FileChange) => void) => {
+        handler = h;
+        return () => {};
+      },
     },
-  } as Platform);
+  });
 
   installFileWatch();
   return { emit: (change) => handler(change), readDocument, watchPath };

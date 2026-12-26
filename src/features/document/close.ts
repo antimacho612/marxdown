@@ -27,5 +27,5 @@ export function closeDocument(): void {
   // NOTE: エディターを外すと、Monaco とこちら側で本文を二重に持つ。
   setDocumentText('');
 
-  if (path !== null) void getPlatform().unwatchPath(path);
+  if (path !== null) void getPlatform().files.unwatchPath(path);
 }

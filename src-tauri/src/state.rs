@@ -454,6 +454,7 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::ErrorKind;
 
     fn temp_dir(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("marxdown-state-{}-{}", tag, std::process::id()));
@@ -541,7 +542,7 @@ mod tests {
 
         let err = state.patch_settings(patch).expect_err("拒否されるべき");
 
-        assert_eq!(err.kind(), "settings-broken");
+        assert_eq!(err.kind(), ErrorKind::SettingsBroken);
         assert_eq!(
             std::fs::read_to_string(&p).unwrap(),
             body,

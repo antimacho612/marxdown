@@ -19,6 +19,7 @@ pub const MAX_READ_BYTES: u64 = 64 * 1024 * 1024;
 pub const INLINE_CONTENT_LIMIT: u64 = 256 * 1024;
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentMeta {
     pub path: String,
@@ -31,6 +32,7 @@ pub struct DocumentMeta {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentPayload {
     #[serde(flatten)]
@@ -39,21 +41,24 @@ pub struct DocumentPayload {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WriteRequest {
     pub path: String,
     pub content: String,
     pub eol: Eol,
-    /// 変わっていない行の改行を引き継ぐ元のファイル。`None` なら全体を `eol` に揃える。
+    /// 変わっていない行の改行を引き継ぐ元のファイル。無ければ全体を `eol` に揃える。
     pub eol_source: Option<String>,
     pub bom: bool,
     pub encoding: Encoding,
+    /// 新規ファイルには無い。
     pub expected_mtime_ms: Option<i64>,
 }
 
-/// NOTE: `rename_all` は enum ではフィールド名を変換しないため、`rename_all_fields` も要る。
-/// 欠けると、2 回目の保存が常に衝突になる。
+// NOTE: `rename_all` は enum ではフィールド名を変換しないため、`rename_all_fields` も要る。
+// 欠けると、2 回目の保存が常に衝突になる。
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(
     tag = "status",
     rename_all = "camelCase",
@@ -197,6 +202,7 @@ fn read_eol_source(req: &WriteRequest) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::ErrorKind;
 
     #[test]
     fn serializes_fields_in_camel_case() {
@@ -392,7 +398,7 @@ mod tests {
 
         let err = read(&p, None).unwrap_err();
 
-        assert_eq!(err.kind(), "binary");
+        assert_eq!(err.kind(), ErrorKind::Binary);
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -417,7 +423,7 @@ mod tests {
     fn reading_a_missing_file_is_not_found() {
         let dir = temp_dir("missing");
         let err = read(&dir.join("nope.md"), None).unwrap_err();
-        assert_eq!(err.kind(), "not-found");
+        assert_eq!(err.kind(), ErrorKind::NotFound);
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -425,7 +431,7 @@ mod tests {
     fn reading_a_directory_is_rejected() {
         let dir = temp_dir("isdir");
         let err = read(&dir, None).unwrap_err();
-        assert_eq!(err.kind(), "invalid-argument");
+        assert_eq!(err.kind(), ErrorKind::InvalidArgument);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

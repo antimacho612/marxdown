@@ -8,7 +8,7 @@ export const recentStore = new RecentStore();
 
 export async function rememberRecent(path: string): Promise<void> {
   try {
-    recentStore.entries = await getPlatform().pushRecent(path);
+    recentStore.entries = await getPlatform().files.pushRecent(path);
   } catch {
     // 記録に失敗しても、文書は開けている。
   }
@@ -16,7 +16,7 @@ export async function rememberRecent(path: string): Promise<void> {
 
 export async function forgetRecent(path: string): Promise<void> {
   try {
-    recentStore.entries = await getPlatform().removeRecent(path);
+    recentStore.entries = await getPlatform().files.removeRecent(path);
   } catch {
     // 失敗したときは、履歴に残したままにする。
   }

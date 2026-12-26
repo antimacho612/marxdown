@@ -4,13 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { configureOpener, setDirty, setDocumentText } from '@/features/document';
 import type { MarkdownParser } from '@/markdown/parser';
-import { getPlatform, setPlatform, type DocumentPayload, type Platform, type WriteRequest } from '@/platform';
+import type { DocumentPayload, WriteRequest } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { recentHooks } from './opened';
 import { saveThenCloseWindow, saveThenQuit, watchUnsaved } from './unsaved.svelte';
 import { workspace } from './workspace.svelte';
-
-const original = getPlatform();
 
 let calls: string[];
 let disk: Map<string, string>;
@@ -60,29 +59,34 @@ beforeEach(() => {
   picked = null;
   failing = null;
 
-  setPlatform({
-    ...original,
-    readDocument: (path: string) => Promise.resolve(payload(path)),
-    pushRecent: () => Promise.resolve([]),
-    pickSavePath: () => Promise.resolve(picked),
-    writeDocument: ({ path, content }: WriteRequest) => {
-      if (path === failing) return Promise.reject(new Error('failed'));
-      disk.set(path, content);
-      return Promise.resolve({ status: 'saved', mtimeMs: 2, size: content.length });
+  stubPlatform({
+    files: {
+      readDocument: (path: string) => Promise.resolve(payload(path)),
+      pushRecent: () => Promise.resolve([]),
+      pickSavePath: () => Promise.resolve(picked),
+      writeDocument: ({ path, content }: WriteRequest) => {
+        if (path === failing) return Promise.reject(new Error('failed'));
+        disk.set(path, content);
+        return Promise.resolve({ status: 'saved', mtimeMs: 2, size: content.length });
+      },
     },
-    setDirty: (dirty: boolean) => {
-      calls.push(`dirty:${dirty}`);
-      return Promise.resolve();
+    lifecycle: {
+      setDirty: (dirty: boolean) => {
+        calls.push(`dirty:${dirty}`);
+        return Promise.resolve();
+      },
+      quitApp: () => {
+        calls.push('quit');
+        return Promise.resolve();
+      },
     },
-    quitApp: () => {
-      calls.push('quit');
-      return Promise.resolve();
+    windows: {
+      closeWindow: () => {
+        calls.push('close');
+        return Promise.resolve();
+      },
     },
-    closeWindow: () => {
-      calls.push('close');
-      return Promise.resolve();
-    },
-  } as unknown as Platform);
+  });
 
   configureOpener({
     parser: fakeParser(),
@@ -99,7 +103,6 @@ beforeEach(() => {
 afterEach(() => {
   stopWatch();
   setDirty(false);
-  setPlatform(original);
   vi.unstubAllGlobals();
 });
 

@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { getPlatform, setPlatform, type DirEntry, type Platform } from '@/platform';
+import type { DirEntry, Platform } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { reloadTree, resetTree, setTreeRoot, setTreeRootFromFile, toggleDir, treeStore } from './tree.svelte';
-
-const original = getPlatform();
 
 let disk: Record<string, DirEntry[]> = {};
 
@@ -17,17 +16,13 @@ const INITIAL: Record<string, DirEntry[]> = {
   'C:/work/docs': [{ name: 'design.md', path: 'C:/work/docs/design.md', dir: false }],
 };
 
-let listDir: ReturnType<typeof vi.fn>;
+let listDir: Mock<Platform['explorer']['listDir']>;
 
 beforeEach(() => {
   disk = structuredClone(INITIAL);
   listDir = vi.fn((path: string) => Promise.resolve(disk[path] ?? []));
-  setPlatform({ ...original, listDir } as Platform);
+  stubPlatform({ explorer: { listDir } });
   resetTree();
-});
-
-afterEach(() => {
-  setPlatform(original);
 });
 
 describe('基点', () => {

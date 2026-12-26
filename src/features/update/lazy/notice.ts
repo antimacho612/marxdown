@@ -12,16 +12,16 @@ const RELEASES_URL = 'https://github.com/antimacho612/marxdown/releases';
 /** TODO: macOS / Linux のプレビューが終わったら、`src-tauri/src/update.rs` の `ENABLED` と同時にこの分岐を外す（ADR-0028 §3.8）。 */
 export async function checkForUpdates(): Promise<void> {
   await loadUpdateMessages();
-  if (getPlatform().getBootstrap()?.platform !== 'windows') {
+  if (getPlatform().lifecycle.getBootstrap()?.platform !== 'windows') {
     documentStore.notice = {
       level: 'info',
       message: tUpdate.manual,
-      actions: [{ label: tUpdate.openReleases, run: () => void getPlatform().openExternal(RELEASES_URL) }],
+      actions: [{ label: tUpdate.openReleases, run: () => void getPlatform().shell.openExternal(RELEASES_URL) }],
     };
     return;
   }
   try {
-    const info = await getPlatform().checkUpdate();
+    const info = await getPlatform().shell.checkUpdate();
     if (info) {
       showAvailable(info);
     } else {
@@ -39,7 +39,7 @@ function showAvailable(info: UpdateInfo): void {
     message: tUpdate.available(info.version),
     actions: [
       { label: tUpdate.install, run: () => void install() },
-      { label: tUpdate.notes, run: () => void getPlatform().openExternal(info.notesUrl) },
+      { label: tUpdate.notes, run: () => void getPlatform().shell.openExternal(info.notesUrl) },
     ],
   };
 }
@@ -48,7 +48,7 @@ function showAvailable(info: UpdateInfo): void {
 async function install(): Promise<void> {
   documentStore.notice = { level: 'info', message: tUpdate.downloading };
   try {
-    const refusal = await getPlatform().installUpdate();
+    const refusal = await getPlatform().shell.installUpdate();
     if (refusal === 'dirty') {
       documentStore.notice = {
         level: 'warning',

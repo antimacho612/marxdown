@@ -60,7 +60,7 @@ export class Workspace {
   }
 
   async openViaDialog(): Promise<boolean> {
-    const picked = await getPlatform().pickFile();
+    const picked = await getPlatform().files.pickFile();
     return picked === null ? false : this.openHere(picked);
   }
 
@@ -204,7 +204,7 @@ export class Workspace {
       relabelDocument(tab, next);
       if (!isShown(tab)) continue;
       void getPlatform()
-        .watchPath(next)
+        .files.watchPath(next)
         .catch(() => {});
     }
     for (const entry of this.#closed) entry.path = relocate(entry.path) ?? entry.path;
@@ -265,8 +265,8 @@ export class Workspace {
 
     // NOTE: 未保存の状態が Rust 側に残ったまま閉じると確認が再び表示され、取り消すと空のウィンドウが残る。
     const platform = getPlatform();
-    await platform.setDirty(false);
-    await platform.closeWindow();
+    await platform.lifecycle.setDirty(false);
+    await platform.windows.closeWindow();
   }
 
   /** NOTE: パスは Rust 側で正規化されるため、同じファイルかどうかは読み込むまで判定できない。 */

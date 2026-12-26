@@ -52,7 +52,7 @@ async function persist(): Promise<void> {
 
   let saved: Settings;
   try {
-    saved = await getPlatform().writeSettings(patch);
+    saved = await getPlatform().settings.writeSettings(patch);
   } catch (e) {
     // NOTE: 画面には反映されて見えるため、書き込みの失敗は必ず通知する。
     documentStore.notice = { level: 'error', message: describeOpenError(e, '') };

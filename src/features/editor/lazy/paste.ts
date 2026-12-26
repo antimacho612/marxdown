@@ -59,7 +59,7 @@ async function pasteImage(editor: monaco.editor.IStandaloneCodeEditor, file: Fil
 
   try {
     const data = new Uint8Array(await file.arrayBuffer());
-    const relative = await getPlatform().writeAsset(path, extension, data);
+    const relative = await getPlatform().files.writeAsset(path, extension, data);
     runEdit(editor, imageLink(relative), 'markdown.paste');
   } catch {
     // 参照先の無いリンクを残さないよう、保存に成功してから挿入する。

@@ -1,5 +1,9 @@
+import type { MarpTheme, MarpThemeProblemKind } from '@/platform/bindings';
+
 import type { OutlineItem } from './plugins/line-map';
 import type { TextStats } from './text-stats';
+
+export type { FrontMatterStyle } from '@/platform/bindings';
 
 export interface ParseResult {
   blocks: string[];
@@ -19,17 +23,15 @@ export interface MarpRender {
 }
 
 export interface MarpThemeSet {
-  themes: { path: string; css: string }[];
+  themes: MarpTheme[];
   problems: MarpThemeProblem[];
 }
 
 /** `no-theme-name` は、`@theme` の宣言が無く marp-core に拒否されたことを表す。 */
 export interface MarpThemeProblem {
   path: string;
-  kind: 'not-absolute' | 'missing' | 'not-css' | 'too-large' | 'too-many' | 'unreadable' | 'no-theme-name';
+  kind: MarpThemeProblemKind | 'no-theme-name';
 }
-
-export type FrontMatterStyle = 'table' | 'code' | 'hidden';
 
 /** NOTE: `features/preview/blocks.ts` と同じ判定でブロックの境界を求める。 */
 export const LINE_HEAD = /^<[a-z][^\s/>]*\s[^>]*?\bdata-line[\s=/>]/i;
