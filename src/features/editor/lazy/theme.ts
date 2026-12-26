@@ -78,7 +78,8 @@ function tokenRules(): monaco.editor.ITokenThemeRule[] {
     { token: 'strong.md', foreground: readColor('--mx-color-code-keyword', '#7c3aed'), fontStyle: 'bold' },
     { token: 'emphasis.md', foreground: readColor('--mx-color-code-number', '#b45309'), fontStyle: 'italic' },
     { token: 'variable.md', foreground: readColor('--mx-color-code-builtin', '#09728e') },
-    { token: 'variable.source.md', foreground: readColor('--mx-color-code-comment', '#6b7280') },
+    // NOTE: 省略すると、Monaco の標準テーマの色が使われる。
+    { token: 'variable.source.md', foreground: readColor('--mx-color-fg', '#1c2024') },
     { token: 'string.md', foreground: readColor('--mx-color-code-string', '#0f766e') },
     { token: 'string.link.md', foreground: readColor('--mx-color-accent', '#3b5bdb') },
     { token: 'string.target.md', foreground: readColor('--mx-color-code-variable', '#b91c1c') },
