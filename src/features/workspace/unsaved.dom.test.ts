@@ -6,9 +6,9 @@ import { configureOpener, setDirty, setDocumentText } from '@/features/document'
 import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type DocumentPayload, type Platform, type WriteRequest } from '@/platform';
 
-import { workspaceOpenerHooks } from './opened';
-import { activateTab, openPathInNewTab, openUntitledTab, resetTabs, tabsStore } from './tabs.svelte';
+import { recentHooks } from './opened';
 import { saveThenCloseWindow, saveThenQuit, watchUnsaved } from './unsaved.svelte';
+import { workspace } from './workspace.svelte';
 
 const original = getPlatform();
 
@@ -56,7 +56,7 @@ beforeEach(() => {
     return 0;
   });
   document.body.innerHTML = '<div id="mx-preview"></div>';
-  resetTabs();
+  workspace.reset();
   calls = [];
   disk = new Map();
   picked = null;
@@ -92,7 +92,7 @@ beforeEach(() => {
     syntax: () => ({}),
     frontMatter: () => 'hidden',
     marpThemes: () => [],
-    ...workspaceOpenerHooks(),
+    ...recentHooks(),
   } as unknown as Parameters<typeof configureOpener>[0]);
 
   stopWatch = watchUnsaved();
@@ -107,7 +107,7 @@ afterEach(() => {
 
 describe('未保存の通知', () => {
   it('変わり目だけを伝える', async () => {
-    await openPathInNewTab('/a.md');
+    await workspace.openPath('/a.md');
     edit('1');
     edit('2');
     expect(dirtyReports()).toEqual(['dirty:true']);
@@ -118,23 +118,23 @@ describe('未保存の通知', () => {
   });
 
   it('未保存のタブが背後に移っても、未保存のままである', async () => {
-    await openUntitledTab();
+    await workspace.openUntitled();
     edit('hello');
-    await openUntitledTab();
+    await workspace.openUntitled();
     flushSync();
 
-    expect(tabsStore.tabs.map((tab) => tab.isDirty)).toEqual([true, false]);
+    expect(workspace.tabs.map((tab) => tab.isDirty)).toEqual([true, false]);
     expect(dirtyReports().at(-1)).toBe('dirty:true');
   });
 });
 
 describe('保存して終了・保存して閉じる（N-REL-01）', () => {
   beforeEach(async () => {
-    await openPathInNewTab('/a.md');
+    await workspace.openPath('/a.md');
     edit('edit a');
-    await openPathInNewTab('/b.md');
+    await workspace.openPath('/b.md');
     edit('edit b');
-    await openPathInNewTab('/c.md');
+    await workspace.openPath('/c.md');
   });
 
   it('背後のタブも保存してから、終了する', async () => {
@@ -160,19 +160,19 @@ describe('保存して終了・保存して閉じる（N-REL-01）', () => {
     await saveThenQuit();
 
     expect(calls).not.toContain('quit');
-    expect(tabsStore.active?.meta.path).toBe('/b.md');
-    expect(tabsStore.tabs.map((tab) => tab.isDirty)).toEqual([false, true, false]);
+    expect(workspace.active?.meta.path).toBe('/b.md');
+    expect(workspace.tabs.map((tab) => tab.isDirty)).toEqual([false, true, false]);
   });
 
   it('無題の文書の保存先を取り消したら終了しない', async () => {
-    await openUntitledTab();
+    await workspace.openUntitled();
     edit('new');
-    const untitled = tabsStore.activeId ?? 0;
-    await activateTab(tabsStore.tabs[2]?.id ?? 0);
+    const untitled = workspace.activeId ?? 0;
+    await workspace.activate(workspace.tabs[2]?.id ?? 0);
 
     await saveThenQuit();
 
     expect(calls).not.toContain('quit');
-    expect(tabsStore.activeId).toBe(untitled);
+    expect(workspace.activeId).toBe(untitled);
   });
 });

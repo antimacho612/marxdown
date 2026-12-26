@@ -1,7 +1,7 @@
 import { saveCurrent } from '@/features/document';
 import { getPlatform } from '@/platform';
 
-import { activateTab, isShown, tabsStore } from './tabs.svelte';
+import { isShown, workspace } from './workspace.svelte';
 
 /** 終了や更新の前に確認するのは Rust 側のため、表示していないタブも含めた状態を伝える（N-REL-01）。 */
 export function watchUnsaved(): () => void {
@@ -9,7 +9,7 @@ export function watchUnsaved(): () => void {
 
   return $effect.root(() => {
     $effect(() => {
-      const unsaved = tabsStore.tabs.some((tab) => tab.isDirty);
+      const unsaved = workspace.tabs.some((tab) => tab.isDirty);
       if (unsaved === reported) return;
       reported = unsaved;
       void getPlatform().setDirty(unsaved);
@@ -31,7 +31,7 @@ async function saveAllTabs(): Promise<boolean> {
   while (next !== undefined) {
     const { id } = next;
     // eslint-disable-next-line no-await-in-loop -- 表示できるタブは 1 枚だけのため、直列に処理する
-    if (tabsStore.activeId !== id && !(await activateTab(id))) return false;
+    if (workspace.activeId !== id && !(await workspace.activate(id))) return false;
     // 読み込みの途中では、別のタブの本文が表示されている。
     if (!isShown(next)) return false;
     // eslint-disable-next-line no-await-in-loop -- 同上
@@ -45,7 +45,7 @@ async function saveAllTabs(): Promise<boolean> {
 }
 
 function nextUnsaved() {
-  const active = tabsStore.active;
+  const active = workspace.active;
   if (active !== null && active.isDirty) return active;
-  return tabsStore.tabs.find((tab) => tab.isDirty);
+  return workspace.tabs.find((tab) => tab.isDirty);
 }

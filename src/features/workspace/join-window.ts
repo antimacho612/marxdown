@@ -2,7 +2,7 @@
 import { MAIN_WINDOW, type TabArrival } from '@/platform';
 
 import type * as HandoffModule from './lazy/handoff';
-import { tabsStore } from './tabs.svelte';
+import { workspace } from './workspace.svelte';
 
 let loaded: Promise<typeof HandoffModule> | null = null;
 
@@ -16,7 +16,7 @@ export function loadHandoff(): Promise<typeof HandoffModule> {
 }
 
 export async function moveCurrentTabToMainLazily(): Promise<boolean> {
-  const id = tabsStore.activeId;
+  const id = workspace.activeId;
   if (id === null) return false;
   const { moveTabToWindow } = await loadHandoff();
   return moveTabToWindow(id, MAIN_WINDOW);

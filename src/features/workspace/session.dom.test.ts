@@ -2,13 +2,13 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { configureOpener, documentStore, openPath, setDirty } from '@/features/document';
+import { configureOpener, documentStore, setDirty } from '@/features/document';
 import type { MarkdownParser } from '@/markdown/parser';
 import { getPlatform, setPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
 
-import { workspaceOpenerHooks } from './opened';
+import { recentHooks } from './opened';
 import { resetSessionWatch, restoreSession, watchSession } from './session.svelte';
-import { activateTab, openUntitledTab, resetTabs, tabsStore } from './tabs.svelte';
+import { workspace } from './workspace.svelte';
 
 const original = getPlatform();
 
@@ -39,7 +39,7 @@ function fakeParser(): MarkdownParser {
 }
 
 function tabPaths(): (string | null)[] {
-  return tabsStore.tabs.map((tab) => tab.meta.path);
+  return workspace.tabs.map((tab) => tab.meta.path);
 }
 
 beforeEach(() => {
@@ -66,9 +66,9 @@ beforeEach(() => {
 
   documentStore.meta = null;
   setDirty(false);
-  resetTabs();
+  workspace.reset();
   resetSessionWatch();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...workspaceOpenerHooks() });
+  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
 });
 
 afterEach(() => {
@@ -80,32 +80,32 @@ afterEach(() => {
 
 describe('復元', () => {
   it('表示していたタブ以外を元の位置へ開き直す', async () => {
-    await openPath('C:/work/b.md');
+    await workspace.openHere('C:/work/b.md');
 
     restoreSession(['C:/work/a.md', 'C:/work/b.md', 'C:/work/c.md'], 1);
 
     expect(tabPaths()).toEqual(['C:/work/a.md', 'C:/work/b.md', 'C:/work/c.md']);
-    expect(tabsStore.active?.meta.path).toBe('C:/work/b.md');
+    expect(workspace.active?.meta.path).toBe('C:/work/b.md');
   });
 
   it('表示していたタブ以外は、表示するまで読み込まない', async () => {
     const readDocument = vi.fn((path: string) => Promise.resolve(payload(path)));
     setPlatform({ ...getPlatform(), readDocument } as Platform);
-    await openPath('C:/work/b.md');
+    await workspace.openHere('C:/work/b.md');
     readDocument.mockClear();
 
     restoreSession(['C:/work/a.md', 'C:/work/b.md'], 1);
     expect(readDocument).not.toHaveBeenCalled();
 
-    const restored = tabsStore.tabs[0];
+    const restored = workspace.tabs[0];
     if (restored === undefined) throw new Error('タブが無い');
-    await activateTab(restored.id);
+    await workspace.activate(restored.id);
     expect(readDocument).toHaveBeenCalledTimes(1);
     expect(documentStore.meta?.path).toBe('C:/work/a.md');
   });
 
   it('最近開いたファイルには積み直さない', async () => {
-    await openPath('C:/work/b.md');
+    await workspace.openHere('C:/work/b.md');
     pushRecent.mockClear();
 
     restoreSession(['C:/work/a.md', 'C:/work/b.md'], 1);
@@ -117,7 +117,7 @@ describe('復元', () => {
 describe('記録', () => {
   it('タブが増えると、並び順と表示中の位置を書く', async () => {
     stopWatch = watchSession();
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     restoreSession(['C:/work/a.md', 'C:/work/b.md'], 0);
     flushSync();
 
@@ -126,20 +126,20 @@ describe('記録', () => {
 
   it('パスを持たないタブは覚えない', async () => {
     stopWatch = watchSession();
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     flushSync();
     setSession.mockClear();
 
-    openUntitledTab();
+    workspace.openUntitled();
     flushSync();
 
-    expect(tabsStore.tabs).toHaveLength(2);
+    expect(workspace.tabs).toHaveLength(2);
     expect(setSession).not.toHaveBeenCalled();
   });
 
   it('同じ状態を二度書かない', async () => {
     stopWatch = watchSession();
-    await openPath('C:/work/a.md');
+    await workspace.openHere('C:/work/a.md');
     flushSync();
     const calls = setSession.mock.calls.length;
 

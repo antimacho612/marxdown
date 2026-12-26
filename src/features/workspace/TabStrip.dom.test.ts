@@ -5,8 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { initWindowRole } from '@/features/view';
 import { getPlatform, setPlatform, type Platform } from '@/platform';
 
-import { createTab, resetTabs, tabsStore, type Tab } from './tabs.svelte';
 import TabStrip from './TabStrip.svelte';
+import { createTab, workspace, type Tab } from './workspace.svelte';
 
 const original = getPlatform();
 
@@ -30,9 +30,9 @@ function tab(id: number): Tab {
 }
 
 function show(ids: number[]): void {
-  tabsStore.tabs = ids.map((id) => tab(id));
+  workspace.tabs = ids.map((id) => tab(id));
   // 移した後に隣のタブを読み込ませないよう、表示中のタブは無しにする。
-  tabsStore.activeId = null;
+  workspace.activeId = null;
   component = mount(TabStrip, { target: document.body });
   flushSync();
 }
@@ -43,11 +43,11 @@ function pointer(type: string, x: number, y: number, buttons = 1): void {
 }
 
 function order(): number[] {
-  return tabsStore.tabs.map((t) => t.id);
+  return workspace.tabs.map((t) => t.id);
 }
 
 beforeEach(() => {
-  resetTabs();
+  workspace.reset();
   initWindowRole(null);
   captured = [];
   openSatellite = vi.fn(() => Promise.resolve());

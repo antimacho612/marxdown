@@ -11,8 +11,8 @@
 
   import { openPathInSatellite } from '../new-window';
   import { registerExplorerFocus } from '../show-explorer';
-  import { openPathInNewTab } from '../tabs.svelte';
   import { toggleDir, treeStore } from '../tree.svelte';
+  import { workspace } from '../workspace.svelte';
   import { commitCreate, commitRename, siblingNames } from './actions';
   import FileTree from './FileTree.svelte';
   import { visibleEntries } from './filter.svelte';
@@ -162,7 +162,7 @@
       return;
     }
     if (settingsStore.values['explorer.temporaryTab']) void openPathInTemporaryTab(entry.path);
-    else void openPathInNewTab(entry.path);
+    else void workspace.openPath(entry.path);
   }
 
   function keep(entry: DirEntry, event: MouseEvent): void {

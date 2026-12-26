@@ -2,7 +2,7 @@
  * NOTE: エディターを破棄すると Undo 履歴が失われるため、表示は属性で切り替える。
  * `display: none` の要素は `scrollTop` を保てないため、保存して戻す。
  */
-import { cancelLiveRender, renderNow, type StoredMeta } from '@/features/document';
+import { cancelLiveRender, documentStore, renderNow, scrollTopOf, type StoredMeta } from '@/features/document';
 import { mountEditorLazily, relayoutEditorLazily, setSplitSyncLazily } from '@/features/editor';
 import { viewStore } from '@/features/view';
 import type { Bootstrap, ViewMode } from '@/platform';
@@ -15,8 +15,6 @@ let lastEditingMode: Exclude<ViewMode, 'preview'> = 'edit';
 
 /** TODO: WYSIWYG（F-MODE-04）を実装したら要素を追加する。 */
 const CYCLE: ViewMode[] = ['preview', 'edit', 'split'];
-
-let previewScroll = 0;
 
 /** TODO: ファイル単位の記憶（F-MODE-08）と設定キー `defaultMode` は未実装である。 */
 export function decideInitialMode(bootstrap: Bootstrap | null, meta: StoredMeta | null): ViewMode {
@@ -45,7 +43,8 @@ export async function setMode(mode: ViewMode): Promise<void> {
   const willBeVisible = isPreviewVisible(mode);
 
   if (wasVisible && !willBeVisible) {
-    previewScroll = previewScrollTop();
+    const { session } = documentStore;
+    session.scrollTop = scrollTopOf(session);
     // NOTE: パネルは `document.body` にあるため、閉じないと非表示の面の上に残る。
     closePreviewFind();
   }
@@ -92,22 +91,20 @@ export function isEditorVisible(mode: ViewMode): boolean {
   return mode !== 'preview';
 }
 
-function previewScrollTop(): number {
-  return document.querySelector<HTMLElement>(PREVIEW_SELECTOR)?.scrollTop ?? 0;
-}
-
 /** NOTE: 属性の変更直後はレイアウトが確定していないため、次のフレームで設定し直す。 */
 function restorePreviewScroll(): void {
   const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
-  if (!container || previewScroll === 0) return;
+  const { session } = documentStore;
+  const { scrollTop } = session;
+  if (!container) return;
 
-  container.scrollTop = previewScroll;
+  // NOTE: 非表示にする前の位置をブラウザーが復元するため、先頭へ戻す場合も設定する。
+  container.scrollTop = scrollTop;
   requestAnimationFrame(() => {
-    if (container.scrollTop < previewScroll) container.scrollTop = previewScroll;
+    if (documentStore.session === session && container.scrollTop < scrollTop) container.scrollTop = scrollTop;
   });
 }
 
 export function resetMode(): void {
   lastEditingMode = 'edit';
-  previewScroll = 0;
 }

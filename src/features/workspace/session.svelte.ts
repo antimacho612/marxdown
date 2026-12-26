@@ -2,14 +2,14 @@
 import { isSatellite } from '@/features/view';
 import { getPlatform } from '@/platform';
 
-import { insertUnloadedTab, tabsStore } from './tabs.svelte';
+import { workspace } from './workspace.svelte';
 
 let written = '';
 
 /** 表示中のタブ以外は、枠だけを並べて読み込まない。読み込むと表示が一時的に移り、その間に開いたファイルと競合する。 */
 export function restoreSession(paths: readonly string[], active: number): void {
   for (const [index, path] of paths.entries()) {
-    if (index !== active) insertUnloadedTab(path, index);
+    if (index !== active) workspace.insertUnloaded(path, index);
   }
 }
 
@@ -18,14 +18,14 @@ export function watchSession(): () => void {
 
   return $effect.root(() => {
     $effect(() => {
-      const kept = tabsStore.tabs
+      const kept = workspace.tabs
         .map((tab) => ({ id: tab.id, path: tab.meta.path }))
         .filter((entry): entry is { id: number; path: string } => entry.path !== null);
 
       const paths = kept.map((entry) => entry.path);
       const active = Math.max(
         0,
-        kept.findIndex((entry) => entry.id === tabsStore.activeId),
+        kept.findIndex((entry) => entry.id === workspace.activeId),
       );
 
       const next = JSON.stringify({ paths, active });

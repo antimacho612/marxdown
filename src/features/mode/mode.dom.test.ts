@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DocumentSession, documentStore } from '@/features/document';
 import { viewStore } from '@/features/view';
 import type { Bootstrap, DocumentMeta } from '@/platform';
 
@@ -122,6 +123,18 @@ describe('スクロール位置の保持', () => {
 
     await setMode('preview');
     expect(preview.scrollTop).toBe(320);
+  });
+
+  it('Edit の間に別の文書へ移っていれば、前の文書の位置へ戻さない', async () => {
+    const preview = document.querySelector<HTMLElement>('#mx-preview');
+    if (!preview) throw new Error('受け皿が無い');
+
+    preview.scrollTop = 320;
+    await setMode('edit');
+    documentStore.session = new DocumentSession(2, meta());
+
+    await setMode('preview');
+    expect(preview.scrollTop).toBe(0);
   });
 });
 

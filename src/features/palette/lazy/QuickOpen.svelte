@@ -1,6 +1,6 @@
 <script lang="ts">
   import { documentStore } from '@/features/document';
-  import { openPathInNewTab, recentStore, workspaceRoot } from '@/features/workspace';
+  import { recentStore, workspace, workspaceRoot } from '@/features/workspace';
   import { t } from '@/i18n';
   import { getPlatform } from '@/platform';
 
@@ -43,7 +43,7 @@
   );
 
   function open(path: string): void {
-    void openPathInNewTab(path);
+    void workspace.openPath(path);
   }
 </script>
 
