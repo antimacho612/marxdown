@@ -1,10 +1,3 @@
-/**
- * ページを Svelte コンポーネントから生成する Vite プラグイン。
- *
- * ページの HTML はディスク上に置かず、`src/render.ts` をサーバ側で実行して作る。
- * 開発時はリクエストごとに、ビルド時は入口の `load` で 1 回ずつ描画する。
- * 描画側はアプリ本体のモジュール（設定のスキーマ・文言・Markdown のパイプライン）をそのまま読み込むため、ページの内容がアプリの実装からずれない。
- */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
@@ -18,38 +11,22 @@ const SITE = fileURLToPath(new URL('..', import.meta.url));
 const APP_SRC = fileURLToPath(new URL('../../src', import.meta.url));
 const SVELTE_CONFIG = fileURLToPath(new URL('../../svelte.config.js', import.meta.url));
 
-/**
- * 依存の事前バンドルの置き場所。
- *
- * 既定の `node_modules/.vite` はアプリ本体の開発サーバと共有になり、同時に起動すると互いの書き込みで失敗する。
- */
+/** NOTE: 既定のキャッシュはアプリ本体の開発サーバと共有になり、同時に起動すると失敗する。 */
 export const CACHE_DIR = fileURLToPath(new URL('../../node_modules/.vite-site', import.meta.url));
 
-/**
- * リポジトリの別の場所から、そのまま配信するファイル。
- *
- * SNS で共有したときの画像は、GitHub の Social Preview と同じ画像を使う。複製して置くと、差し替え忘れが起きる。
- */
 const EXTRA_ASSETS: Record<string, string> = {
   'og.png': fileURLToPath(new URL('../../assets/social-preview.ja.png', import.meta.url)),
   'og.en.png': fileURLToPath(new URL('../../assets/social-preview.png', import.meta.url)),
 };
 
-/** サーバ側で実行する描画の入口。`root` からの絶対パスで指定する。 */
 const RENDER_ENTRY = '/src/render.ts';
 
-/** `src/render.ts` が公開するもの。 */
 interface RenderModule {
   renderPage: (route: Route) => Promise<string>;
   renderSearchIndex: (locale: Locale) => Promise<string>;
   renderSitemap: () => string;
 }
 
-/**
- * サイト本体と、描画用のサーバの両方に共通する設定。
- *
- * プラグインのインスタンスは設定ごとに別のものが要るため、関数にしてある。
- */
 export function sharedConfig(): UserConfig & { plugins: Plugin[] } {
   return {
     base: BASE,
@@ -65,7 +42,6 @@ function searchIndexName(locale: Locale): string {
 export function pages(): Plugin {
   let root = SITE;
   let dev: ViteDevServer | undefined;
-  // ビルド時はページの数だけ `load` が並行して呼ばれる。サーバの生成を 1 回にするため、Promise を持つ。
   let loader: Promise<ViteDevServer> | undefined;
 
   const htmlOf = (route: Route): string => normalizePath(path.join(root, route.path, 'index.html'));

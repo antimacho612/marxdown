@@ -1,23 +1,14 @@
-/**
- * ガイドの横断検索の索引。言語ごとに 1 つの JSON にして配信する（`search/<言語>.json`）。
- */
 import { createContext } from '../context';
 import { GUIDE_PAGES, type Locale } from '../routes';
 import { loadGuide } from './guide';
 
 export type SearchKind = 'page' | 'section' | 'shortcut' | 'setting' | 'syntax';
 
-/** 索引の 1 件。配信する量を抑えるため、キーは 1 文字にしてある。 */
 export interface SearchEntry {
-  /** 種類 */
   k: SearchKind;
-  /** 見出し */
   t: string;
-  /** 補足（節の名前・設定のキーなど） */
   m: string;
-  /** 右側に出すもの（キーの並びなど） */
   a: string;
-  /** 移動先 */
   u: string;
 }
 

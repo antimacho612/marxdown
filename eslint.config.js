@@ -9,7 +9,6 @@ import globals from 'globals';
 import svelteParser from 'svelte-eslint-parser';
 import tseslint from 'typescript-eslint';
 
-/** Rust 側の initialization_script が注入するグローバルの命名規約。 */
 const INJECTED_GLOBALS = ['__MARXDOWN_BOOTSTRAP__', '__MARXDOWN_T4__', '__TAURI_INTERNALS__'];
 
 const UNICORN_NOT_ENFORCED_BEFORE = [
@@ -54,7 +53,6 @@ const UNICORN_NOT_ENFORCED_BEFORE = [
   'switch-case-braces',
 ];
 
-/** 公開用 `index.ts` を通した参照だけを許す feature の一覧。 */
 const FEATURE_BARREL_ENFORCED = [
   'document',
   'editor',
@@ -72,14 +70,25 @@ const FEATURE_BARREL_ENFORCED = [
   'workspace',
 ];
 
-/** プロジェクト共通のルール。`.ts` と `.svelte` の両方に効かせる。 */
+const STATIC_IMPORT_FORBIDDEN = [
+  {
+    regex: '(^|/)lazy(/|$)',
+    allowTypeImports: true,
+    message: '遅延チャンクは動的 import で読み込む。静的に import すると、起動時に読み込まれる。',
+  },
+  {
+    regex: '^@/markdown/(pipeline|front-matter-table|marp)$|^monaco-editor',
+    allowTypeImports: true,
+    message: '起動時に読み込まれないよう、動的 import で読み込む。',
+  },
+];
+
 const rules = {
   eqeqeq: 'error',
   'no-console': ['warn', { allow: ['warn', 'error', 'info'] }],
   'no-underscore-dangle': ['error', { allow: INJECTED_GLOBALS }],
   'no-await-in-loop': 'error',
 
-  // 全角スペースは正規表現の中で意図的に使っている（例: `text-stats.ts` の CJK 判定、`pipeline.ts` のスラグ化）。
   'no-irregular-whitespace': ['error', { skipRegExps: true }],
 
   '@typescript-eslint/consistent-type-imports': 'error',
@@ -97,7 +106,7 @@ const rules = {
     'error',
     {
       patterns: FEATURE_BARREL_ENFORCED.map((feature) => ({
-        // gitignore と同じ解釈なので、`lazy/` 自身を先に除外から戻さないと配下に届かない。
+        // NOTE: gitignore と同じ解釈のため、`lazy/` 自身を先に除外から戻さないと配下に届かない。
         group: [`@/features/${feature}/*`, `!@/features/${feature}/lazy`, `!@/features/${feature}/lazy/**`],
         message: `feature の外からは '@/features/${feature}' を経由すること（遅延チャンクの入口だけは 'lazy/' 直下を名指しする）。`,
       })),
@@ -109,7 +118,6 @@ const rules = {
   // DOMPurify の default export に同名の named export があるため（`sanitize.ts`）。
   'import-x/no-named-as-default': 'off',
 
-  // 計測スクリプトで使っているため
   'promise/param-names': 'off',
 };
 
@@ -152,15 +160,13 @@ export default tseslint.config(
   },
 
   {
-    // `.svelte` は専用パーサ。`<script lang="ts">` の中身は TypeScript として読む。
     files: ['**/*.svelte', '**/*.svelte.ts'],
     languageOptions: {
       parser: svelteParser,
       parserOptions: { parser: tseslint.parser },
     },
     rules: {
-      // コンポーネントは PascalCase、ストア（`*.svelte.ts`）は kebab-case。
-      // 拡張子が 2 段になるとルール側が `store.svelte` を 1 語と見なせないので緩める。
+      // NOTE: 拡張子が 2 段になると、ルールが `store.svelte` を 1 語と見なさない。
       'unicorn/filename-case': 'off',
     },
   },
@@ -170,7 +176,6 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
     rules: {
       'no-console': 'off',
-      // 計測スクリプトは 1 回ずつ順番に実行しないと正式な計測にならないため。撮影のスクリプトも 1 枚ずつ順番に撮る。
       'no-await-in-loop': 'off',
       'import-x/no-unassigned-import': 'off',
     },
@@ -182,16 +187,12 @@ export default tseslint.config(
   },
 
   {
-    // 紹介サイトのビルド設定。`this` は Rollup のプラグインの規約で使う（`this.emitFile`）。
     files: ['site/vite.config.ts', 'site/build/**'],
     languageOptions: { globals: { ...globals.node } },
     rules: { 'unicorn/no-this-outside-of-class': 'off' },
   },
 
   {
-    // 紹介サイト。
-    // 演出は 1 手ずつ待ちながら進め、ビルド時の生成も順に行うため、ループの中の await が正しい書き方になる。
-    // `{@html}` に渡すのは、このリポジトリの文書からビルド時に作った HTML だけで、利用者の入力は含まない。
     files: ['site/**'],
     rules: {
       'no-await-in-loop': 'off',
@@ -200,8 +201,6 @@ export default tseslint.config(
   },
 
   {
-    // 見本の文書は数式（`$h$`）を含む Markdown で、テンプレート文字列の埋め込みではない。
-    // `UTF-8` はステータスバーに出す文字コードの表記そのものである。
     files: ['site/src/content/**'],
     rules: {
       'unicorn/no-incorrect-template-string-interpolation': 'off',
@@ -211,23 +210,39 @@ export default tseslint.config(
 
   {
     files: [
-      // CSS の副作用インポートのため
       'src/main.ts',
-      // テストのセットアップのため
       'tests/setup.ts',
-      // Monaco から何を取るかの一覧そのもので、contrib の登録は副作用インポート以外の書き方が無い。
       'src/features/editor/lazy/monaco.ts',
-      // Monaco の日本語化も同じ理由で副作用インポートになる。
       'src/features/editor/lazy/nls.ts',
-      // OS 別の CSS（ADR-0028 §3.3）
       'src/platform-ui/macos.ts',
       'src/platform-ui/linux.ts',
-      // KaTeX の CSS
       'src/features/preview/lazy/math.ts',
       'src/features/preview/lazy/mermaid.ts',
       '.storybook/**',
     ],
     rules: { 'import-x/no-unassigned-import': 'off' },
+  },
+
+  {
+    files: ['src/**/*.{ts,svelte}'],
+    ignores: ['src/**/lazy/**', '**/*.test.ts', '**/*.stories.svelte'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: STATIC_IMPORT_FORBIDDEN }] },
+  },
+
+  {
+    // NOTE: 設定の見本のチャンクから参照される。
+    files: ['src/features/settings/format.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...STATIC_IMPORT_FORBIDDEN,
+            { regex: '^@/platform', allowTypeImports: true, message: '見本のチャンクに platform が含まれる。' },
+          ],
+        },
+      ],
+    },
   },
 
   {
@@ -246,7 +261,6 @@ export default tseslint.config(
   },
 
   {
-    // `browser` / `$` / `expect` はランナーが注入するので、import しないまま使うのが正しい（型は tsconfig.e2e.json が入れる）。
     files: ['e2e/**'],
     languageOptions: {
       globals: { ...globals.node, ...globals.mocha, browser: 'readonly', $: 'readonly', $$: 'readonly' },
@@ -254,10 +268,8 @@ export default tseslint.config(
     rules: {
       'no-console': 'off',
       'no-await-in-loop': 'off',
-      // ドライバのプロセス起動と対象ファイルの入れ替えは、素直に副作用として書く。
       'unicorn/no-process-exit': 'off',
-      // `browser.keys()` は WebdriverIO のキー送信 API で、返るのは Promise。
-      // ルールが `Array.prototype.keys()` と取り違える（await していても出る）。
+      // NOTE: `browser.keys()` は Promise を返す WebdriverIO の API だが、ルールが `Array.prototype.keys()` と取り違える。
       'unicorn/no-unused-array-method-return': 'off',
     },
   },

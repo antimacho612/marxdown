@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-/**
- * 起動計測ハーネス。
- *
- * `--trace-startup` を付けた実行ファイルを繰り返し起動し、T0〜T9 の中央値を出す。
- * 初回はファイルキャッシュの影響が大きいため、別枠で記録する。
- *
- * ```bash
- * pnpm build                           # release ビルドが必要
- * node scripts/bench-startup.mjs                       # 既定（cold, readme.md）
- * node scripts/bench-startup.mjs --runs 10 --file spec.md
- * node scripts/bench-startup.mjs --warm --runs 10      # ウォーム起動
- * node scripts/bench-startup.mjs --json out.json       # 結果を JSON で保存
- * ```
- */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -29,7 +15,6 @@ const EXE_CANDIDATES = [
   join(ROOT, 'src-tauri', 'target', 'debug', 'marxdown'),
 ];
 
-/** T0 起点のマーカーの意味。 */
 const MARK_LABELS = {
   T0: 'プロセス起動',
   T1: 'CLI 引数解析完了',
@@ -106,7 +91,6 @@ function spikeArgs(spike) {
   return Object.entries(spike).flatMap(([k, v]) => [`--spike-${k}`, v]);
 }
 
-/** 1 回起動して、書き出されたトレース JSON を読む。 */
 function runOnce(exe, file, tracePath, spike, timeoutMs) {
   return new Promise((resolve) => {
     rmSync(tracePath, { force: true });
@@ -158,9 +142,6 @@ function summarize(results) {
       byMark.set(m.id, list);
     }
   }
-  // T2b / T2c は T2→T3 の内訳。ここが伸びたときに「WebView2 が重いのか、アプリ側で追加したものが重いのか」を切り分ける。
-  // 計測点を追加したときに並びを気にしなくて済むよう、ここは集合として持つ。
-  // 表示順は下で中央値順に直す。
   const order = ['T0', 'T1', 'T2', 'T2b', 'T2c', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T8-all', 'T9'];
   const marks = [];
   for (const id of order) {
@@ -175,14 +156,11 @@ function summarize(results) {
       n: values.length,
     });
   }
-  // 中央値の昇順に並べ替える。
-  // printSummary の「内訳」は 1 つ前との差なので、並びが時系列でないと内訳が負になって読めなくなる。計測点を追加したときの保険。
   marks.sort((a, b) => a.medianMs - b.medianMs);
 
   return {
     marks,
     wallMedianMs: median(results.map((r) => r.wallMs)),
-    /** 「読める」瞬間 = T8。これが Cold Start の定義。 */
     readableMs: median(byMark.get('T8') ?? []),
   };
 }
@@ -227,7 +205,6 @@ async function benchWarm(exe, files, opts) {
     windowsHide: true,
   });
 
-  // 1 プロセス目が listen を始めるまで待つ。トレース JSON の出現を合図にする。
   const ready = await waitFor(() => existsSync(tracePath), opts.timeoutMs);
   if (!ready) {
     host.kill();
@@ -240,13 +217,11 @@ async function benchWarm(exe, files, opts) {
     const file = files[(i + 1) % files.length];
     const started = process.hrtime.bigint();
     await new Promise((resolve) => {
-      // 2 番目のプロセスは argv を転送して即座に終了する（ADR-0004）
       const second = spawn(exe, [file], { stdio: 'ignore', windowsHide: true });
       second.on('exit', resolve);
       second.on('error', resolve);
     });
     wall.push(Number(process.hrtime.bigint() - started) / 1e6);
-    // 前の描画が終わってから次を投げる
     await waitFor(() => countLines(warmLog) >= i + 1, 5000);
   }
 
@@ -320,13 +295,11 @@ if (opts.warm) {
   report.results.warm = warm.summary;
   report.results.warmRecords = warm.records;
 } else {
-  // 計測する構成は既定の 1 つだけである。
   const configs = [{ name: `既定（${opts.file}）`, spike: opts.spike }];
 
   for (const config of configs) {
     const results = [];
     let firstRun;
-    // 初回はファイルキャッシュの影響が大きいため別枠で扱う
     const warmup = await runOnce(exe, file, join(TMP, 'warmup.json'), config.spike, opts.timeoutMs);
     if (warmup.ok) {
       firstRun = warmup.trace.marks?.find((m) => m.id === 'T8')?.atMs;

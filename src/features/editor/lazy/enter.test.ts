@@ -1,12 +1,4 @@
 // @vitest-environment jsdom
-/**
- * リストの継続入力・自動採番・記法の一括削除の回帰テスト（F-EDIT-09 の `Enter` / F-EDIT-10 / `enter.ts`）。
- *
- * Monaco は Markdown の継続入力を持たず、このアプリで実装しているためここで検証する（ADR-0009 の受け入れコスト 1）。
- *
- * `Enter` と `Backspace` は本来別の意味を持つキーであり、リストでない場所で処理してしまうと通常の改行と 1 文字削除ができなくなる。
- * `null`（処理しなかった）が期待値になる場面があるため、`run` は処理しなかったときだけ `null` を返す（`keymap.ts` の `FALLTHROUGH`）。
- */
 import { describe, expect, it } from 'vitest';
 
 import { run } from '../../../../tests/editor-harness';
@@ -19,13 +11,11 @@ describe('継続の組み立て (continuationOf)', () => {
     expect(continuationOf('> a')?.prefix).toBe('> ');
   });
 
-  /** F-EDIT-10。次の番号を計算するので `onEnterRules` では書けない。 */
   it('番号付きリストは 1 つ進める', () => {
     expect(continuationOf('1. a')?.prefix).toBe('2. ');
     expect(continuationOf('  9) a')?.prefix).toBe('  10) ');
   });
 
-  /** チェック済みの次はチェックしない。続きの項目まで済みで始まる理由が無い。 */
   it('タスクリストは未チェックで続ける', () => {
     expect(continuationOf('- [x] a')?.prefix).toBe('- [ ] ');
     expect(continuationOf('- [ ] a')?.prefix).toBe('- [ ] ');
@@ -47,12 +37,6 @@ describe('Enter で続ける (F-EDIT-09, 10)', () => {
     expect(run(continueList, '1. a|')).toBe('1. a\n2. |');
   });
 
-  /**
-   * 続きの項目は振り直さない（`enter.ts` の但し書き）。
-   *
-   * 触れば「編集していない箇所のバイト列が変わる」ことになり、N-CMP-03 に反する。
-   * Markdown は `1.` が並んでいても正しく採番して描くので、実害も無い。
-   */
   it('続きの項目の番号は触らない (N-CMP-03)', () => {
     expect(run(continueList, '1. a|\n2. b')).toBe('1. a\n2. |\n2. b');
   });
@@ -65,10 +49,6 @@ describe('Enter で続ける (F-EDIT-09, 10)', () => {
     expect(run(continueList, '- ab|cd')).toBe('- ab\n- |cd');
   });
 
-  /**
-   * 記法だけの行で押したら、記法を消して終わる。
-   * 空の項目を増やし続けるより、そこでリストを抜けたい場合がほとんどである（CommonMark 系で共通の挙動）。
-   */
   it('空の項目で押すとリストを抜ける', () => {
     expect(run(continueList, '- |')).toBe('|');
     expect(run(continueList, '  1. |')).toBe('|');
@@ -78,7 +58,6 @@ describe('Enter で続ける (F-EDIT-09, 10)', () => {
     expect(run(continueList, '- a|bc|d')).toBe('- a\n- |d');
   });
 
-  /** リストでない行の `Enter` は Monaco の既定（`type` で改行）に渡す。 */
   it('リストでなければ手を引く', () => {
     expect(run(continueList, 'ただの段落|')).toBeNull();
     expect(run(continueList, '# 見出し|')).toBeNull();
@@ -86,14 +65,12 @@ describe('Enter で続ける (F-EDIT-09, 10)', () => {
 });
 
 describe('Backspace で記法を畳む', () => {
-  /** ここで 1 文字だけ消すと `- ` が `-` になり、リストでも段落でもない形が残る。 */
   it('記法のちょうど後ろなら、記法をまとめて消す', () => {
     expect(run(deleteMarkupBackward, '- |a')).toBe('|a');
     expect(run(deleteMarkupBackward, '1. |a')).toBe('|a');
     expect(run(deleteMarkupBackward, '- [ ] |a')).toBe('|a');
   });
 
-  /** インデントは残す。消したいのは記法であって、入れ子の深さではない。 */
   it('入れ子ならインデントを残す', () => {
     expect(run(deleteMarkupBackward, '  - |a')).toBe('  |a');
   });

@@ -1,12 +1,7 @@
-<!--
-  ターミナルの見本（Windows Terminal に似せた外観）。
-  スクリプトが無い環境や動きを減らす設定では、打ち終えた状態のまま表示される。
--->
 <script lang="ts">
   interface Props {
     title: string;
     prompt: string;
-    /** 実行済みのコマンド。 */
     commands: string[];
     class?: string;
     id?: string;

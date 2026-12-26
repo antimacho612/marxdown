@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { frontMatterTableHtml } from './front-matter-table';
 import { createParser } from './parser';
 
-/** HTML を DOM にせずに、行（`<tr>`）ごとのキーと値の組へ戻す。最上位の表だけを見る。 */
 function rows(html: string | null): string[] {
   expect(html).not.toBeNull();
   return Array.from((html ?? '').matchAll(/<tr><th scope="row">(.*?)<\/th><td>/g), (match) => match[1] ?? '');

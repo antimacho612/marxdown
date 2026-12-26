@@ -4,7 +4,6 @@ import { loadShortcuts } from './keybindings';
 
 describe('loadShortcuts', () => {
   it('日本語版と英語版で、節と行の数が一致する', () => {
-    // 片方だけ行を足すと、言語を切り替えたときに載っているショートカットが変わる。
     const ja = loadShortcuts('ja');
     const en = loadShortcuts('en');
     expect(ja.sections.map((section) => section.rows.length)).toEqual(

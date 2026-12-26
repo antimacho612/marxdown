@@ -1,23 +1,11 @@
-//! ログイン時の自動起動（ADR-0022）。
-//!
-//! `settings.json` の `window.launchAtLogin` を真実とし、OS の登録をそれに合わせる。
-//! 登録先は Windows が `HKCU\...\CurrentVersion\Run`、macOS が LaunchAgent、Linux が XDG autostart である（M10 §4.4）。
-//! 合わせるのは設定を読むたび（起動時・設定 UI からの保存・外部編集の読み直し）で、タイマーは持たない。
-//! トレイに格納できない設定（`window.closeToTray = false`）と、トレイを出せない Linux では登録しない。
-//! `--background` で起動しても何もせずに終了するためである。
+//! 登録先は Windows が `HKCU\...\CurrentVersion\Run`、macOS が LaunchAgent、Linux が XDG autostart である（ADR-0022）。
 
 use crate::settings::Settings;
 
-/// `Run` に書く値の名前。
 #[cfg(windows)]
 const VALUE_NAME: &str = "Marxdown";
 
-/// 設定に合わせて OS の登録を書く、または消す。
-/// 失敗しても続ける。
-///
-/// `residency` は `✕` で隠したウィンドウを戻す手段があるか（`AppState::has_residency`）。
-/// 開発ビルドでは何もしない。
-/// `pnpm dev` の実行ファイルが登録されるのを防ぐためである。
+/// 開発ビルドの実行ファイルを登録しないよう、release ビルドでだけ動作する。
 pub fn sync(settings: &Settings, residency: bool) {
     let enabled = settings.window_launch_at_login && settings.window_close_to_tray && residency;
     if cfg!(debug_assertions) {
@@ -35,16 +23,12 @@ fn apply(enabled: bool) -> std::io::Result<()> {
     }
     let exe = dunce::canonicalize(std::env::current_exe()?)?;
     let command = command_line(&exe.display().to_string());
-    // 同じ値なら書かない。起動のたびにレジストリへ書き込まないためである。
     if registry::read(VALUE_NAME)?.as_deref() == Some(command.as_str()) {
         return Ok(());
     }
     registry::write(VALUE_NAME, &command)
 }
 
-/// LaunchAgent（`~/Library/LaunchAgents/com.antimacho612.marxdown.plist`）を書く、または消す。
-///
-/// `launchctl` で読み込まない。
 /// 次のログインで launchd が読み込むため、登録した直後に起動させる必要は無い。
 #[cfg(target_os = "macos")]
 fn apply(enabled: bool) -> std::io::Result<()> {
@@ -61,9 +45,7 @@ fn apply(enabled: bool) -> std::io::Result<()> {
     write_if_changed(&path, &launch_agent(&exe.display().to_string()))
 }
 
-/// XDG autostart（`~/.config/autostart/com.antimacho612.marxdown.desktop`）を書く、または消す。
-///
-/// AppImage では、マウントした中身ではなく AppImage 自身のパスを書く（`detach.rs` と同じ理由）。
+/// NOTE: AppImage では、マウントした中身ではなく AppImage 自身のパスを書く。
 #[cfg(all(unix, not(target_os = "macos")))]
 fn apply(enabled: bool) -> std::io::Result<()> {
     let Some(config) = std::env::var_os("XDG_CONFIG_HOME")
@@ -86,13 +68,9 @@ fn apply(enabled: bool) -> std::io::Result<()> {
     write_if_changed(&path, &desktop_entry(&exe.display().to_string()))
 }
 
-/// 登録の名前。
-/// `tauri.conf.json` の `identifier` と同じである。
 #[cfg(not(windows))]
 const IDENTIFIER: &str = "com.antimacho612.marxdown";
 
-/// 同じ内容なら書かない。
-/// 起動のたびにファイルを書き換えないためである。
 #[cfg(not(windows))]
 fn write_if_changed(path: &std::path::Path, content: &str) -> std::io::Result<()> {
     if std::fs::read_to_string(path).is_ok_and(|current| current == content) {
@@ -112,14 +90,11 @@ fn remove(path: &std::path::Path) -> std::io::Result<()> {
     }
 }
 
-/// `Run` に書く値。パスに空白を含むことがあるため引用符で囲む。
 #[cfg_attr(not(windows), allow(dead_code))]
 fn command_line(exe: &str) -> String {
     format!("\"{exe}\" --background")
 }
 
-/// LaunchAgent の内容。
-/// `ProgramArguments` は配列なので、パスの空白を引用符で囲まなくてよい。
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn launch_agent(exe: &str) -> String {
     format!(
@@ -150,8 +125,6 @@ fn xml_escape(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// XDG autostart の内容。
-/// `Exec` の引数は空白と引用符をエスケープした上で引用符で囲む（Desktop Entry 仕様）。
 #[cfg_attr(any(windows, target_os = "macos"), allow(dead_code))]
 fn desktop_entry(exe: &str) -> String {
     let quoted = exe
@@ -214,7 +187,6 @@ mod registry {
         Ok(Key(key))
     }
 
-    /// 値を読む。無い場合と文字列でない場合は `None`。
     pub fn read(name: &str) -> io::Result<Option<String>> {
         let key = open()?;
         let name = HSTRING::from(name);
@@ -300,8 +272,6 @@ mod tests {
         assert!(plist.contains("<key>RunAtLoad</key>\n\t<true/>"));
     }
 
-    /// `Exec` の値は Desktop Entry の規則で解釈される。
-    /// 空白と引用符を含むパスが 1 つの引数のまま渡ること。
     #[test]
     fn the_desktop_entry_quotes_the_path() {
         let entry = desktop_entry("/home/a b/Marx\"down$.AppImage");

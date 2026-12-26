@@ -1,9 +1,3 @@
-/**
- * 日本語の UI 文言。キーの構成はこのファイルが正であり、他の言語は `Messages` 型（`../types.ts`）でこれに合わせる。
- * 表記の規則は `design/conventions/02-ui-wording.md` にある。
- */
-
-/** 対象（パスや名前）が分かっていれば `本文: 対象` の形にし、空なら本文だけを返す。 */
 function withSubject(message: string, subject: string): string {
   return subject === '' ? message : `${message}: ${subject}`;
 }
@@ -34,10 +28,6 @@ export const ja = {
     failed: 'フォルダーの内容を読み込めませんでした',
     noMatch: '条件に一致するファイルがありません',
     toolbar: 'エクスプローラーの操作',
-    /**
-     * 文字ラベルを持たないトグルのツールチップ。
-     * 読み上げ側は `aria-pressed` が伝えるため、状態を添えるのはツールチップだけにする。
-     */
     toggleState: (label: string, on: boolean) => `${label}: ${on ? 'オン' : 'オフ'}`,
     markdownOnly: 'Markdown ファイルだけ表示',
     markdownOnlyOverridden: 'Markdown ファイルだけ表示: 拡張子で絞り込んでいる間は無効です',
@@ -58,21 +48,16 @@ export const ja = {
     noMatch: '一致するファイルがありません',
     empty: 'ファイルかフォルダーを開くと、その中のファイルを検索できます',
     recent: '最近開いたファイル',
-    /** 上限で打ち切ったとき。全体を検索できていないことを伝える。 */
     truncated: (count: number) => `ファイルが多いため、最初の ${count.toLocaleString('ja-JP')} 件だけを検索しています`,
   },
 
   tab: {
-    /** タブ全体の読み上げ名（`role="tablist"`）。 */
     list: '開いているファイル',
-    /** パレットに並べるときの名前。キーだけでは何が起きるか分からない。 */
     next: '次のタブ',
     previous: '前のタブ',
     closeCurrent: 'タブを閉じる',
     reopen: '閉じたタブを再度開く',
-    /** タブを閉じる `✕`。読み上げと `title` に使う。 */
     close: (name: string) => `${name} を閉じる`,
-    /** タブの右クリックメニュー。読み上げ名に使う。 */
     menu: (name: string) => `${name} の操作`,
   },
 
@@ -89,13 +74,10 @@ export const ja = {
     new: '新しいファイル',
     open: 'ファイルを開く',
     openFolder: 'フォルダーを開く',
-    /** いま見ているタブを別ウィンドウへ移す（F-OPEN-06）。 */
     moveToNewWindow: '別ウィンドウで開く',
-    /** サテライトのタブをメインウィンドウへ戻す（OQ-43）。 */
     moveToMainWindow: 'メインウィンドウに戻す',
     save: '保存',
     saveAs: '名前を付けて保存',
-    /** 書き出し形式を並べるサブメニューの見出し（F-VIEW-18）。 */
     export: '書き出す',
     exportHtml: 'HTML として書き出す',
     exportPdf: 'PDF として書き出す',
@@ -129,7 +111,6 @@ export const ja = {
     replace: '置換',
     quit: '終了',
     checkUpdate: '更新を確認',
-    /** ヘルプの項目を並べるサブメニューの見出し（F-OS-09）。 */
     help: 'ヘルプ',
     reportIssue: '不具合を報告',
     suggestFeature: '機能を提案',
@@ -164,12 +145,9 @@ export const ja = {
     forward: '進む',
   },
 
-  /** 別ウィンドウで開く（F-OPEN-06）。 */
   window: {
-    /** 本文を受け渡せなかったタブ。保存済みならパスだけで移せるため、保存を促す（N-REL-01）。 */
     textUnavailable: 'このタブは別ウィンドウに移せませんでした。保存してからもう一度お試しください',
     failed: '新しいウィンドウを開けませんでした',
-    /** 移す先のウィンドウが見つからなかった（閉じた直後など）。タブは元のウィンドウに残る。 */
     moveFailed: 'タブを移動できませんでした',
   },
 
@@ -238,7 +216,6 @@ export const ja = {
   },
 
   settings: {
-    /** 起動時の通知に使う。設定画面の文言は `settings.ts` にある。 */
     broken: 'settings.json を読み込めなかったため、既定の設定を使用しています',
     openFile: 'ファイルを開く',
   },
@@ -282,10 +259,6 @@ export const ja = {
     paintedIn: (ms: number) => `描画 ${ms.toFixed(1)}ms`,
   },
 
-  /**
-   * Rust の `CoreError` の `kind` ごとの文言（`describeOpenError` が引く）。
-   * 対象のパスが分からない呼び出し元もあるため、空文字を渡されたら本文だけにする。
-   */
   error: {
     'not-found': (path: string) => withSubject('ファイルが見つかりません', path),
     removedFromRecent: '（最近開いたファイルから削除しました）',
@@ -298,7 +271,6 @@ export const ja = {
     'invalid-argument': (path: string) => withSubject('この操作は実行できません', path),
     'settings-broken': 'settings.json を読み込めないため、設定を保存できません',
     io: (path: string) => withSubject('ファイルの読み書きに失敗しました', path),
-    /** `kind` を持たない例外。内部の詳細（例外のメッセージ）は画面に出さない。 */
     unexpected: '予期しないエラーが発生しました',
     unknownArgs: (args: string[]) => `無効な引数を無視しました: ${args.join(', ')}`,
     renderFailed: 'このファイルを表示できませんでした。F5 キーで再読み込みできます',

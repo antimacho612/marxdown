@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * `capture.mjs` で撮った画面から、SNS 用の画像と CLI の図を組み立てる。
- *
- * ```bash
- * node scripts/screenshots/compose.mjs
- * ```
- *
- * 書き出すもの。
- * - `assets/social-preview.png` GitHub の Social Preview（1280 × 640）。英語。
- * - `assets/social-preview.ja.png` 紹介サイトの日本語ページの OGP 画像。
- * - `assets/screenshots/cli.{en,ja}.png` ターミナルからアプリを開く図。ターミナルは HTML で描いた再現である。
- * - `assets/screenshots/window.{en,ja}.png` README の先頭に置く、影を付けたウィンドウ。
- */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

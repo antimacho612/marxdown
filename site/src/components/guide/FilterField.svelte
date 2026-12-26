@@ -1,4 +1,3 @@
-<!-- 一覧の絞り込み。対象は同じページの `[data-filter-item]` で、処理は `client/guide.ts` が持つ。 -->
 <script lang="ts">
   import Icon from '../Icon.svelte';
 

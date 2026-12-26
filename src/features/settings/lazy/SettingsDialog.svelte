@@ -1,27 +1,4 @@
-<!--
-@component
-設定 UI（F-CONF-05 / ADR-0011）。
-
-遅延チャンクにあり、`Ctrl+,` かメニューの「設定」が押されるまでロードされない。
-
-項目が多く 1 列に収まらないため、モーダルダイアログ（カテゴリを持てる形）にしている。
-背後が見えなくなる代わりに、フォントまわりだけ見本を内蔵する（本文幅・折り返し・タブ幅は見本に出せないため出していない）。
-フォーカストラップ・inert 化・`::backdrop` はブラウザの `<dialog>` に任せる。
-
-並べる中身は `layout.ts` にあり、このファイルが持つのは「どの部品で描くか」だけである。
-項目を追加するときにここを触る必要はない。
-
-「既定に戻す」ボタンは既定でないときだけ出す（押しても無意味なボタンを並べない）。
-settings.json が壊れている間は保存を試みない。
-Rust 側も拒否するが、UI が「保存できたように見せる」のを避けるため入力欄ごと止め、ファイルへの導線だけ残す。
--->
-
 <script module lang="ts">
-  /**
-   * 最後に開いていたカテゴリ。永続化はしない。
-   *
-   * 直前に表示していた位置は設定ファイルに残すほどの情報ではなく、同じセッションで開き直したときに復元できれば足りる。
-   */
   let lastCategory: CategoryId = 'application';
 </script>
 
@@ -53,12 +30,6 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
 
   const values = $derived(settingsStore.values);
 
-  /**
-   * `settings.json` を読めていない事実。ストアには置かない。
-   *
-   * 壊れているという状態を 2 か所に持つと、修正した後に片方だけ残る（`store.svelte.ts` の冒頭を参照）。
-   * ここでは開いている間だけ、開いた時点と変更の通知を受けた時点に読み直して保持する。
-   */
   let broken = $state<SettingsProblem | null>(null);
 
   let dialog: HTMLDialogElement;
@@ -79,36 +50,22 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
       const loaded = await getPlatform().readSettings();
       broken = loaded.broken;
     } catch {
-      // 読めなかったこと自体は伝えない（`refreshSettings` と同じ判断）。
-      // 直前の状態のまま開いておくほうが、開いた瞬間に閉じるより良い。
+      // 読み直せなければ、直前の内容のまま開いておく。
     }
   }
 
   onMount(() => {
-    // `showModal()` で開く。
-    // `open` 属性を指定すると非モーダルになり、フォーカストラップも `::backdrop` も適用されない。
     dialog.showModal();
     void reload();
     focusFirstControl();
-    // 外部エディターで修正または破損した時点で、この画面の表示も変わる。
-    // 値の適用は `installSettingsWatch` が行うため、ここで判定するのは保存できる状態かどうかだけである。
     const unwatch = getPlatform().onSettingsChanged(() => void reload());
 
     return () => {
       unwatch();
-      // 明示的に閉じる。
-      // 要素を削除するだけでもトップレイヤからは外れるが、開いたまま削除すると `open` の状態と DOM の有無が食い違う。
       if (dialog.open) dialog.close();
     };
   });
 
-  /**
-   * 先頭の操作要素へフォーカスを移す。
-   * キーボード操作で開いた直後に `Tab` を繰り返さずに済むようにする（`AppMenu` と同じ扱い）。
-   *
-   * 移動先はカテゴリの見出しではなく、表示されている内容の先頭にする。
-   * カテゴリは既に選択済みであり、操作の対象はその中身であるためである。
-   */
   function focusFirstControl(): void {
     const pane = dialog.querySelector<HTMLElement>('.mx-settings__pane');
     (pane?.querySelector<HTMLElement>('input:checked') ?? pane?.querySelector<HTMLElement>('input, select'))?.focus();
@@ -118,12 +75,7 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
     onclose();
   }
 
-  /**
-   * `Escape` を処理する。プレビュー内検索など、グローバルに登録されている機能へは渡さない。
-   *
-   * `<dialog>` は `Escape` で自動的に閉じるが、そのキーイベントはダイアログの外まで伝播する。
-   * ここで止めないと、閉じると同時に背後の検索も閉じる。
-   */
+  /** NOTE: 伝播を止めないと、背後の検索も同時に閉じる。 */
   function onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
@@ -131,17 +83,11 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
     close();
   }
 
-  /** 背景（`::backdrop`）を押したら閉じる。内容を押したときは閉じない。 */
   function onBackdropClick(event: MouseEvent): void {
     if (event.target === dialog) close();
   }
 
-  /**
-   * 既定と違うか。「既定に戻す」を出すかどうかの判断がこれ 1 つで済む。
-   *
-   * 配列は要素の内容で比較する。
-   * `editor.rulers` は毎回別のオブジェクトになるため、参照で比較すると変更していなくても「既定に戻す」が表示され続ける。
-   */
+  /** NOTE: `editor.rulers` は毎回別のオブジェクトになるため、参照では比較できない。 */
   function customized(key: SettingKey): boolean {
     const current = values[key];
     const initial = DEFAULT_SETTINGS[key];
@@ -151,12 +97,6 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
     return current !== initial;
   }
 
-  /**
-   * 「既定に戻す」の処理。既定のままなら `undefined` を返す。
-   *
-   * 表示するかどうかの判断はここだけにある。
-   * 部品側は渡されたときに表示するだけでよく、設定の既定値を知る必要がない。
-   */
   function resetOf(key: SettingKey): (() => void) | undefined {
     if (!customized(key)) return undefined;
     return () => {
@@ -165,29 +105,16 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
     };
   }
 
-  /** 表示条件を持たない項目は常に表示する。 */
   function visible(entry: FieldEntry): boolean {
     return entry.visibleWhen?.(values) ?? true;
   }
 
-  /**
-   * 見本の部品。読み込むまでは `null` で、その間は見本の場所に何も描かない。
-   *
-   * 見本を持つのは「プレビュー」「エディター」のカテゴリだけなので、設定を開いただけでは `sample` チャンクを読み込まない。
-   * `{#await}` は使わない。
-   * Svelte の await ブロックの実行時コードが遅延チャンクと `main` の共有チャンクへ切り出され、クリティカルパスが 0.35KB 増える。
-   */
+  /** 使わないカテゴリで `sample` チャンクを読み込まないよう、必要になってから取得する。 */
   let Sample = $state<typeof SampleComponent | null>(null);
 
-  /**
-   * 配色の選択（ADR-0014）。見本と同じ理由で遅延させる。
-   *
-   * こちらは選択肢を作るのに 50 枚ぶんの色を読み込むため、`settings` の予算ではなく `theme` の予算に含まれる。
-   * 静的に import すると、設定を開いただけで配色の実体まで読み込まれる。
-   */
+  /** 50 枚ぶんの色を `settings` の予算に含めないよう、別のチャンクから取得する。 */
   let ThemeField = $state<typeof ThemeFieldComponent | null>(null);
 
-  // 2 つを 1 つの effect でまとめて扱う。どちらも「今のカテゴリで使うなら読み込む」だけである。
   $effect(() => {
     if (Sample === null && entries.some((entry) => entry.kind === 'sample')) {
       void import('./samples/Sample.svelte').then((module) => (Sample = module.default));
@@ -197,25 +124,17 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
     }
   });
 
-  /** 並びの項目のキー。`layout.ts` で `list` を指定したものだけがここに入る。 */
   type ListKey = Extract<FieldEntry, { widget: 'list' }>['key'];
 
-  /** 縦罫線の色は画面に出さないため、桁を打ち直したときに引き継ぐ（`rulers.ts`）。 */
+  /** 縦罫線の色は画面に出さないため、桁を打ち直したときに引き継ぐ。 */
   const rulerMemory = createRulerMemory();
 
-  /** 並びを入力欄の 1 行にする。縦罫線は桁だけを出す。 */
   function listText(key: ListKey): string {
     if (key === 'explorer.exclude' || key === 'editor.wordSegmenterLocales' || key === 'marp.themes')
       return values[key].join(', ');
     return values[key].map(rulerColumn).join(', ');
   }
 
-  /**
-   * カンマ区切りの 1 行を並びとして解釈し、ストアへ反映する（`ListField.svelte`）。
-   *
-   * 反映した 1 行を返す。解釈できない場合は `null` を返し、入力欄の文字列だけが残る。
-   * 空の要素を除くため、`dist, ` の末尾のカンマは値には現れない。
-   */
   function onListInput(key: ListKey, raw: string): string | null {
     const parts = raw
       .split(',')
@@ -227,7 +146,7 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
       return parts.join(', ');
     }
 
-    // 縦罫線は数値の並びである。打っている途中（`80, ` の空欄や `8o` の打ち間違い）では適用しない。
+    // 入力の途中（`80, ` など）では適用しない。
     if (parts.some((part) => !/^\d+$/u.test(part))) return null;
     const columns = parts.map(Number);
     changeSetting(key, rulerMemory.restore(columns, values[key]));
@@ -242,7 +161,6 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
   onkeydown={onKeydown}
   onclick={onBackdropClick}
   oncancel={(e) => {
-    // `Escape` は `onKeydown` で処理済み。ここへ来るのは他の閉じ要求（OS 側のジェスチャなど）なので、同じ処理を通す。
     e.preventDefault();
     close();
   }}
@@ -261,7 +179,6 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
   <div class="mx-settings__body">
     <Navigation items={CATEGORIES} selected={category} onSelectionChange={(id) => (category = id)} />
 
-    <!-- settings.json が壊れているときは `fieldset` でまとめて非活性にする。項目追加時の書き忘れ防止のため。 -->
     <fieldset class="mx-settings__pane" disabled={broken !== null}>
       {#each entries as entry, index (index)}
         {#if entry.kind === 'section'}
@@ -277,8 +194,6 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
     </fieldset>
   </div>
 </dialog>
-
-<!-- MARK: Snippets -->
 
 {#snippet field(entry: FieldEntry)}
   {@const description = entry.description ?? ''}
@@ -355,10 +270,6 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
 {/snippet}
 
 <style>
-  /*
-   * トップレイヤに表示されるため、シェルの grid にも `z-index` にも関わらない。
-   * 位置決め（中央）も `::backdrop` もブラウザ側が持っている。
-   */
   .mx-settings {
     width: min(880px, calc(100vw - 4rem));
     height: min(620px, calc(100vh - 6rem));
@@ -381,10 +292,6 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
       background: rgb(0 0 0 / 35%);
     }
 
-    /*
-   * モーションの規則の「パレットの出現 100ms ease-out」に揃える。
-   * 本文の上に重なるものであり、本文のレイアウトには触らない。
-   */
     &[open],
     &[open]::backdrop {
       animation: mx-settings-in 100ms ease-out;
@@ -463,13 +370,6 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
     grid-template-columns: 10rem 1fr;
   }
 
-  /*
-   * 多数の項目を 1 列に並べるため、行どうしの間隔がそのまま圧迫感になる。
-   *
-   * 項目の中（ラベルと説明）が 8px、項目どうしが 20px、節どうしが 40px。
-   * 隣り合う段の差を 2 倍以上に保つと、読む側は数えずに「まとまり」を見分けられる。
-   * 一律の間隔では、どこまでが 1 つの節なのかが罫線でしか分からない。
-   */
   .mx-settings__pane {
     min-width: 0;
     min-inline-size: 0;
@@ -482,15 +382,11 @@ Rust 側も拒否するが、UI が「保存できたように見せる」のを
     gap: var(--mx-space-5);
   }
 
-  /*
-   * 中身は `{@render}` 越しに入るため、Svelte の静的解析からは子要素が見えない。
-   * `:global` を外すとこの規則ごと未使用と判定されて除去され、項目の配置が崩れる。
-   */
+  /* NOTE: `{@render}` で渡された要素は Svelte の静的解析から見えない。 */
   .mx-settings__pane > :global(*) {
     flex: none;
   }
 
-  /* 残っているのはクロームのボタンだけ（入力欄は部品の側が自分で持つ）。 */
   .mx-settings button:focus-visible {
     outline: 2px solid var(--mx-color-accent);
     outline-offset: 1px;

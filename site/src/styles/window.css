@@ -1,10 +1,3 @@
-/*
- * アプリのウィンドウとターミナルの見本。
- *
- * 寸法はアプリの `tokens.css`（タイトルバー 34px・ステータスバー 24px・ウィンドウ操作ボタン 46px）に合わせる。
- * 論理上の大きさで組み、表示する幅に合わせて `zoom` で縮める（`client/scale.ts`）。
- */
-
 .mw {
   --mw-radius: 10px;
 
@@ -80,7 +73,6 @@
   }
 }
 
-/* 新しく開いたタブ。アプリはアニメーションを付けないので、見本でもタブの位置を一瞬示すだけにする。 */
 .mw__tab[data-new] {
   animation: tab-flash 700ms var(--ease-out);
 }
@@ -214,9 +206,6 @@
   border-left: var(--mx-split-divider) solid var(--mx-color-border);
 }
 
-/* ---------- 本文 ---------- */
-
-/* アプリの `.mx-preview` はスクロール容器である。見本ではスクリプトが位置を動かすので、スクロールバーを出さない。 */
 .mw__preview {
   --mx-preview-padding-block-start: 32px;
 
@@ -273,7 +262,6 @@
   word-break: break-all;
 }
 
-/* エディターの記法の色。アプリのエディターと同じトークンから取る。 */
 .mw__code,
 .syntax-code {
   & .hljs-section {
@@ -343,8 +331,6 @@
   background: var(--mx-color-selection);
 }
 
-/* ---------- ステータスバー ---------- */
-
 .mw__status {
   display: flex;
   align-items: center;
@@ -360,8 +346,6 @@
 .mw__status-spacer {
   flex: 1;
 }
-
-/* ---------- ファイルへ移動 ---------- */
 
 .mw__palette {
   position: absolute;
@@ -436,8 +420,6 @@
   font-size: var(--mx-font-size-ui-sm);
 }
 
-/* ---------- 押したキー ---------- */
-
 .mw__keys {
   position: absolute;
   bottom: 18px;
@@ -507,8 +489,6 @@
     transform: translateY(-4px);
   }
 }
-
-/* ---------- ターミナル ---------- */
 
 .term {
   --term-bg: #0c0d12;

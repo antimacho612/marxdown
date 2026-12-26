@@ -1,14 +1,3 @@
-<!--
-@component
-真偽値の設定項目。
-
-@prop key
-@prop label
-@prop description
-@prop checked
-@prop onChange
--->
-
 <script lang="ts">
   import type { BooleanKey } from '@/platform';
 
@@ -57,10 +46,6 @@
 </Field>
 
 <style>
-  /*
-   * 寸法は Windows 11 の ToggleSwitch（40x20）に合わせてある。
-   * 寸法が異なると、Windows のアプリの中でここだけ他のプラットフォームの部品に見える。
-   */
   .mx-settings__toggle {
     flex: none;
     position: relative;
@@ -77,7 +62,6 @@
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     vertical-align: middle;
-    /* 高頻度の操作なので 150ms を上限にする（本文のレイアウトには触らない）。 */
     transition:
       background-color 150ms ease-out,
       border-color 150ms ease-out;
@@ -136,9 +120,6 @@
     border-color: var(--mx-color-accent-active);
   }
 
-  /*
-   * 動きを伴う他の部品（通知バー・パレット・設定ダイアログ・プレビュー・見出しジャンプ）と同じく、`prefers-reduced-motion` を尊重する。
-   */
   @media (prefers-reduced-motion: reduce) {
     .mx-settings__toggle,
     .mx-settings__toggle__thumb {

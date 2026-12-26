@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// 注入した `<style>` をブラウザの CSS パーサに解釈させた結果まで見るので DOM が要る。
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getPlatform, setPlatform, type Platform, type UserTheme } from '@/platform';
@@ -33,18 +32,11 @@ afterEach(() => {
 });
 
 describe('組み込みの配色 (ADR-0014)', () => {
-  /**
-   * 50 枚という数そのものが設計上の決定である（ADR-0014）。
-   * 減っている場合は誤りであり、意図した変更であれば新しい ADR で記録する。
-   */
+  /** 枚数は ADR-0014 で決めた値である。 */
   it('50 枚ある', () => {
     expect(Object.keys(PRESETS)).toHaveLength(50);
   });
 
-  /**
-   * id は属性セレクタへ文字列として埋め込まれる。
-   * 判定は `src-tauri/src/themes.rs` の `valid_id` と揃える。ユーザーが同じ名前のファイルを置いて組み込みを差し替えられることが前提なので、片方だけが通す綴りがあってはいけない。
-   */
   it('id は themes.rs の valid_id が通す綴りに収まっている', () => {
     for (const id of Object.keys(PRESETS)) {
       expect(id, id).toMatch(/^[a-zA-Z0-9_-]{1,64}$/u);
@@ -72,10 +64,6 @@ describe('配色の適用 (ADR-0014)', () => {
     expect(rule.style.getPropertyValue('--mx-color-bg')).toBe('#282a36');
   });
 
-  /**
-   * 明暗を固定する配色（ADR-0014 §3.2）。
-   * `theme` 設定がライトでもダークで表示されるのは、この宣言が面に適用されるためである。
-   */
   it('ダーク専用の配色は color-scheme を固定する', () => {
     applyTheme('editor', 'dracula');
     expect((rules()[0] as CSSStyleRule).style.getPropertyValue('color-scheme')).toBe('dark');
@@ -84,13 +72,11 @@ describe('配色の適用 (ADR-0014)', () => {
     expect((rules()[0] as CSSStyleRule).style.getPropertyValue('color-scheme'), 'ペアは固定しない').toBe('');
   });
 
-  /** 知らない綴りは既定に置き換えない。置き換えると、打ち間違いと未適用を区別できない。 */
   it('カタログに無い id は何も注入せず unknown を返す', () => {
     expect(applyTheme('editor', 'no-such-theme')).toBe('unknown');
     expect(injected()?.textContent).toBe('');
   });
 
-  /** 選び直したら前のものは残らない。`<style>` は面ごとに 1 枚を持ち回る。 */
   it('切り替えると前の配色は残らない', () => {
     applyTheme('editor', 'dracula');
     applyTheme('editor', 'monokai');
@@ -99,10 +85,6 @@ describe('配色の適用 (ADR-0014)', () => {
     expect((rules()[0] as CSSStyleRule).selectorText.replaceAll('"', "'")).toBe("[data-mx-editor-theme='monokai']");
   });
 
-  /**
-   * カタログは共通でも、注入先と属性は面ごとに別である（ADR-0014 §3.3）。
-   * 属性名を共有すると、エディターで選んだ `github` が `#mx-preview` にも一致する。
-   */
   it('プレビューとエディターは互いの配色を上書きしない', () => {
     applyTheme('preview', 'github');
     applyTheme('editor', 'dracula');
@@ -112,7 +94,6 @@ describe('配色の適用 (ADR-0014)', () => {
       "[data-mx-editor-theme='dracula']",
     );
 
-    // 片方を既定へ戻しても、もう片方は残る。
     applyTheme('preview', 'default');
     expect(injected('preview')?.textContent).toBe('');
     expect(rules('editor')).toHaveLength(1);
@@ -129,7 +110,6 @@ describe('ユーザーが追加した配色 (ADR-0014)', () => {
     expect((rules()[0] as CSSStyleRule).style.getPropertyValue('--mx-color-bg')).toBe('#010203');
   });
 
-  /** 同じ名前で置けば組み込みを差し替えられる。設定を書き換えずに好みの配色へ変更する手段がこれである。 */
   it('同じ id ならユーザー側が勝つ', async () => {
     stub([{ id: 'dracula', declarations: '--mx-color-bg: #010203;' }]);
     await refreshUserThemes();
@@ -142,11 +122,6 @@ describe('ユーザーが追加した配色 (ADR-0014)', () => {
     expect(listed[0]?.user).toBe(true);
   });
 
-  /**
-   * 封じ込めが破れないこと。
-   * ここがユーザー追加テーマの中核にあたる。
-   * 波かっこを閉じて後ろに書いた規則は、面の外（クローム）へ届いてはいけない（ADR-0006）。
-   */
   it('波かっこを閉じて外へ出る宣言は丸ごと拒否する', async () => {
     stub([{ id: 'escaping', declarations: '--mx-color-bg: #000000; } .mx-titlebar { display: none; ' }]);
     await refreshUserThemes();
@@ -155,7 +130,6 @@ describe('ユーザーが追加した配色 (ADR-0014)', () => {
     expect(injected()?.textContent).toBe('');
   });
 
-  /** 一覧の束ね方に使う（`ThemeField.svelte`）。実際の挙動を決めるのは注入された CSS のほうである。 */
   it('color-scheme を書いた配色は、その明暗として一覧に出る', async () => {
     stub([{ id: 'mine', declarations: 'color-scheme: dark; --mx-color-bg: #010203;' }]);
     await refreshUserThemes();
@@ -163,7 +137,6 @@ describe('ユーザーが追加した配色 (ADR-0014)', () => {
     expect(listThemes().find((theme) => theme.id === 'mine')?.scheme).toBe('dark');
   });
 
-  /** ファイルが 1 枚も無いのは正常な状態である（初回起動が常にこれ）。 */
   it('1 枚も無くても組み込みは選べる', () => {
     expect(listThemes()).toHaveLength(50);
     expect(applyTheme('editor', 'nord')).toBe('applied');

@@ -1,9 +1,3 @@
-/**
- * プレビュー上のタスクリスト操作（F-VIEW-01）。
- *
- * 検証したいのは「テキストのどこを変えたか」である。
- * 触っていない箇所のバイト列を変えないという要件（N-CMP-03）が、この経路にもそのまま適用される。
- */
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { documentStore } from './store.svelte';
@@ -53,7 +47,6 @@ describe('チェックの反転', () => {
   });
 
   it('行末の空白を保つ', () => {
-    // 触っていない箇所のバイト列を変えない。行末の空白は Markdown では改行の意味を持つ。
     setDocumentText('- [ ] a  \n');
     toggleTaskAtLine(0);
     expect(getDocumentText()).toBe('- [x] a  \n');

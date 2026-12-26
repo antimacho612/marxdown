@@ -1,21 +1,11 @@
-//! パスのスコープ検証（N-SEC-05 / ADR-0006）。
-//!
-//! 中心ユースケースは「LLM が生成した、自分が書いていないファイルを開く」こと。
-//! そのファイルに `![](../../../../Users/me/.ssh/id_rsa)` が書かれていても、許可ディレクトリの外へは出さない。
-//!
-//! prefix 比較ではいけない。
-//! 許可ディレクトリが `C:\work\docs` のとき、要求パス `C:\work\docs-secret\x.png` は文字列の prefix 比較だと `C:\work\docs` で始まるため通ってしまう。
-//! パスコンポーネント単位で比較する必要がある。
-//!
-//! また `..` と symlink による脱出を防ぐため、比較の前に必ず `dunce::canonicalize`（symlink 解決を含む）を通す。
+//! 文字列の前方一致では `C:\work\docs-secret` が `C:\work\docs` の配下と判定されるため、コンポーネント単位で比較する。
+//! `..` と symlink による脱出を防ぐため、比較の前に必ず `dunce::canonicalize` を通す（N-SEC-05 / ADR-0006）。
 
 use std::path::{Component, Path, PathBuf};
 
 use crate::error::{CoreError, CoreResult};
 
-/// `child` が `root` の配下（または root 自身）かどうか。
-///
-/// 両者とも canonicalize 済みであることを前提とする。
+/// NOTE: 両方とも canonicalize 済みであることを前提とする。
 pub fn is_within(root: &Path, child: &Path) -> bool {
     let root_components: Vec<Component> = root.components().collect();
     let child_components: Vec<Component> = child.components().collect();
@@ -30,7 +20,6 @@ pub fn is_within(root: &Path, child: &Path) -> bool {
         .all(|(a, b)| component_eq(a, b))
 }
 
-/// Windows のパスは大文字小文字を区別しない。それ以外は区別する。
 fn component_eq(a: &Component, b: &Component) -> bool {
     if cfg!(windows) {
         a.as_os_str()
@@ -41,16 +30,10 @@ fn component_eq(a: &Component, b: &Component) -> bool {
     }
 }
 
-/// `candidate` を正規化し、いずれかの `roots` の配下にあることを検証する。
-///
-/// 正規化に失敗した場合（存在しないパス）は拒否する。
-/// アセット解決は既存ファイルを指すはずであり、存在しないものを通す理由がない。
-/// 絶対パスでないもの（`C:` / `C:foo` / `\foo` を含む）も拒否する（[`canonicalize_absolute`]）。
 pub fn resolve_within(roots: &[PathBuf], candidate: &Path) -> CoreResult<PathBuf> {
     let resolved = canonicalize_absolute(candidate)?;
 
     for root in roots {
-        // root 自身も symlink である可能性があるため、毎回解決する
         let Ok(root) = dunce::canonicalize(root) else {
             continue;
         };
@@ -62,14 +45,7 @@ pub fn resolve_within(roots: &[PathBuf], candidate: &Path) -> CoreResult<PathBuf
     Err(CoreError::OutOfScope(resolved.display().to_string()))
 }
 
-/// `candidate` を正規化し、その親ディレクトリが `dirs` のいずれかと一致することを検証する。
-///
-/// [`resolve_within`] と違い再帰しない。`dirs` の直下にあるものだけを通す。
-/// スコープ外の画像を 1 クリックで許可する導線がこれを使う。
-/// 許可したのが `C:\work\assets` なら、`C:\work\assets\sub\x.png` は通らない。
-///
-/// 再帰しないことが防御の要である。
-/// ボタン 1 つで木が丸ごと開くなら、`![](../../../.ssh/id_rsa)` に対する防御は形骸化する。
+/// NOTE: 直下だけを許可し、配下へは広げない。
 pub fn resolve_in_dirs(dirs: &[PathBuf], candidate: &Path) -> CoreResult<PathBuf> {
     let resolved = canonicalize_absolute(candidate)?;
     let Some(parent) = resolved.parent() else {
@@ -77,11 +53,9 @@ pub fn resolve_in_dirs(dirs: &[PathBuf], candidate: &Path) -> CoreResult<PathBuf
     };
 
     for dir in dirs {
-        // dir 自身も symlink である可能性があるため、毎回解決する
         let Ok(dir) = dunce::canonicalize(dir) else {
             continue;
         };
-        // 「配下」ではなく「一致」を見る。長さも比べるのはそのためである。
         if dir.components().count() == parent.components().count() && is_within(&dir, parent) {
             return Ok(resolved);
         }
@@ -90,11 +64,7 @@ pub fn resolve_in_dirs(dirs: &[PathBuf], candidate: &Path) -> CoreResult<PathBuf
     Err(CoreError::OutOfScope(resolved.display().to_string()))
 }
 
-/// 絶対パスだけを正規化する。
-///
-/// 相対パスを `canonicalize` に渡すと、プロセスのカレントディレクトリを基準に解決される。
-/// 呼び出し元の意図とは無関係な場所を指すことになるため、正規化の前に拒否する。
-/// NOTE: Windows では `C:`（ドライブのカレントディレクトリ）と `\foo`（カレントドライブのルート基準）も相対パスとして扱われる。
+/// NOTE: Windows では `C:` と `\foo` も相対パスとして扱われるため、正規化の前に拒否する。
 fn canonicalize_absolute(candidate: &Path) -> CoreResult<PathBuf> {
     if !candidate.is_absolute() {
         return Err(CoreError::InvalidArgument(format!(
@@ -130,7 +100,6 @@ mod tests {
             assert!(is_within(&p(r"C:\work\docs"), &p(r"C:\work\docs")));
         }
 
-        /// prefix 比較で通ってしまう典型例。コンポーネント比較なら除外できる。
         #[test]
         fn a_sibling_with_a_shared_prefix_is_rejected() {
             assert!(!is_within(
@@ -175,7 +144,6 @@ mod tests {
         }
     }
 
-    /// `..` による脱出は canonicalize 済みのパスを比較する限り成立しない。
     #[test]
     fn dot_dot_escape_is_rejected_after_resolution() {
         let dir = std::env::temp_dir().join(format!("marxdown-scope-{}", std::process::id()));
@@ -185,11 +153,9 @@ mod tests {
         std::fs::write(&secret, "s").unwrap();
 
         let roots = vec![inside.clone()];
-        // docs/../secret.txt を要求する
         let err = resolve_within(&roots, &inside.join("..").join("secret.txt")).unwrap_err();
         assert_eq!(err.kind(), "out-of-scope");
 
-        // 配下のファイルは通る
         let ok_file = inside.join("a.png");
         std::fs::write(&ok_file, "x").unwrap();
         assert!(resolve_within(&roots, &inside.join(".").join("a.png")).is_ok());
@@ -197,7 +163,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// 許可した 1 ディレクトリの直下だけが通る（再帰しない）。
     #[test]
     fn allowing_one_directory_does_not_open_its_subdirectories() {
         let base = std::env::temp_dir().join(format!("marxdown-scope-flat-{}", std::process::id()));
@@ -209,11 +174,9 @@ mod tests {
         let dirs = vec![base.clone()];
         assert!(resolve_in_dirs(&dirs, &base.join("a.png")).is_ok());
 
-        // 1 段でも下がれば通らない。
         let err = resolve_in_dirs(&dirs, &sub.join("b.png")).unwrap_err();
         assert_eq!(err.kind(), "out-of-scope");
 
-        // 上へも広がらない。
         std::fs::write(base.join("..").join("marxdown-scope-flat-outside.png"), "x").ok();
         let err = resolve_in_dirs(
             &dirs,
@@ -225,7 +188,6 @@ mod tests {
         std::fs::remove_file(base.join("..").join("marxdown-scope-flat-outside.png")).ok();
     }
 
-    /// 相対パスはカレントディレクトリ基準で解決されるため、許可ディレクトリの内側を指していても拒否する。
     #[test]
     fn a_relative_path_is_rejected_before_resolution() {
         let dir = std::env::temp_dir();
@@ -238,7 +200,6 @@ mod tests {
         }
     }
 
-    /// `C:` は C ドライブのルートではなくカレントディレクトリを指す。
     #[cfg(windows)]
     #[test]
     fn a_drive_relative_path_is_rejected() {

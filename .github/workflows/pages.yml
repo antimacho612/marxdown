@@ -1,7 +1,6 @@
 name: Pages
 
-# 紹介サイト（site/）を GitHub Pages に公開する。
-# 公開するのは main（リリースした版）だけにする。ガイドは設定やショートカットをアプリの実装から作るため、develop から公開すると未リリースの機能が載る。
+# ガイドはアプリの実装から作るため、develop から公開すると未リリースの機能が載る。
 
 on:
   push:
@@ -13,7 +12,6 @@ permissions:
   pages: write
   id-token: write
 
-# 公開の途中で次の公開が始まると、古いほうが後から上書きしうる。取り消さずに順番に処理する。
 concurrency:
   group: pages
   cancel-in-progress: false

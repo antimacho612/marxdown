@@ -1,9 +1,3 @@
-/**
- * 記法のページの見本。
- *
- * 表示側はビルド時にアプリの Markdown パイプラインで作るため、ここには書き方だけを置く。
- * 追加記法（`setting` を持つもの）は、その記法だけを有効にして表示する。
- */
 import type { SyntaxName } from '@/markdown/pipeline';
 
 import type { Locale } from '../routes';
@@ -14,10 +8,8 @@ export interface SyntaxExample {
   id: string;
   title: Text;
   body: Text;
-  /** 言語によって書き方が変わらないものは 1 つだけ持つ。 */
   source: Text | string;
   setting?: SyntaxName;
-  /** 表示をパイプラインで作れないもの（Marp）。書き方だけを見せ、表示の欄にはこの説明を出す。 */
   note?: Text;
 }
 
@@ -354,7 +346,6 @@ export const SYNTAX: SyntaxSection[] = [
   },
 ];
 
-/** 言語ごとに書き方を取り出す。 */
 export function sourceOf(example: SyntaxExample, locale: Locale): string {
   return typeof example.source === 'string' ? example.source : example.source[locale];
 }

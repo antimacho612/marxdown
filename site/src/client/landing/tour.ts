@@ -1,9 +1,3 @@
-/**
- * 読む・書く・整える・探すの紹介。画面の中央を通過した段落に合わせて、ウィンドウの状態を切り替える。
- *
- * どの段落から見始めても同じ結果になるよう、段落ごとに最初の状態を作り直してから演出を始める。
- * 動きを減らす設定のときは、演出の終わりの状態だけを作る。
- */
 import { play, prefersReducedMotion, Timeline, typeInto, whileVisible } from '../motion';
 import { MockWindow, offsetWithin, scrollWithin } from '../window';
 
@@ -17,7 +11,6 @@ interface Labels {
 
 type Step = (timeline: Timeline, animate: boolean) => Promise<void>;
 
-/** 演出で足した要素の印。段落を切り替えるときにまとめて取り除く。 */
 const ADDED = 'data-demo-added';
 
 function lineOf(code: HTMLElement, predicate: (text: string) => boolean): HTMLElement | undefined {
@@ -26,7 +19,6 @@ function lineOf(code: HTMLElement, predicate: (text: string) => boolean): HTMLEl
   );
 }
 
-/** `root` の中で `text` を含む最初のテキストノードの、その部分を `wrap` で包む。 */
 function wrapText(root: Element, text: string, wrap: (range: Range) => Element): Element | undefined {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -65,7 +57,6 @@ export function initTour(): void {
   const paletteInput = root.querySelector<HTMLElement>('[data-quick-open-input]');
   if (!designCode || !designPreview || !notesCode || !notesPreview || !palette || !paletteInput) return;
 
-  // 書式の演出は `notes` の中身を書き換える。戻すために最初の状態を持っておく（Mermaid の図を含まない）。
   const notesOriginal = { code: notesCode.getHTML(), preview: notesPreview.getHTML() };
 
   const reset = () => {
@@ -87,7 +78,6 @@ export function initTour(): void {
     designPreview.scrollTop = designPreview.scrollHeight;
   };
 
-  /** Split で打ち込む行を、エディターとプレビューの両方に足す。返り値は文字を足していく先。 */
   const addTask = (): { editor: HTMLElement; preview: Text } | undefined => {
     const last = lineOf(designCode, (text) => text.startsWith('- ['));
     const lastItem = designPreview.querySelector('.contains-task-list > li:last-child');
@@ -274,7 +264,6 @@ export function initTour(): void {
     play(async () => STEPS[id]?.(t, animate));
   };
 
-  // 画面の縦の中央を通る段落を、いま読んでいる段落とみなす。
   const observer = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -285,7 +274,6 @@ export function initTour(): void {
   );
   for (const step of steps) observer.observe(step);
 
-  // セクションから外れたら演出を止め、戻ってきたら今の段落からやり直す。
   whileVisible(
     section,
     () => () => {

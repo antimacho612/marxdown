@@ -1,25 +1,17 @@
 <!--
-  ブランドマーク。形のマスターは `src-tauri/icons/source.svg`（アプリアイコンと同じ）。
-  直すときは必ずマスター側も直して `pnpm icons` を実行すること（食い違い防止）。
-  クリティカルパスに載るのでインライン SVG で持つ。
-  viewBox は実際の描画範囲だけを切り出し、谷の尖点を作るクリップ（`cw`/`ce`）以外の縁のハイライト・接地影・台座は意図的に省いてある（既定 28px では効果が無い割にバイト数だけ増えるため）。
+  NOTE: アイコンのマスター画像と同じ図形である。
+  変更するときはマスターも直して `pnpm icons` を実行する。
 -->
 <script lang="ts">
   interface Props {
-    /** マークの高さ (px)。幅は viewBox の比から決まる。 */
     size?: number;
   }
 
   const { size = 28 }: Props = $props();
 
-  /*
-   * グラデーションとクリップの id は文書内で一意でないといけない。
-   * Welcome では 1 度しか描かないが、Storybook では複数並ぶ。
-   */
   const uid = $props.id();
 </script>
 
-<!-- 隣に「Marxdown」の見出しが出るので、マーク自体は読み上げ対象にしない -->
 <svg
   class="mx-mark"
   viewBox="31.5 41.6 187.2 166.8"

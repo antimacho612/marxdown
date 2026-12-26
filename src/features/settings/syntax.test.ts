@@ -1,9 +1,3 @@
-/**
- * 追加記法の設定 → パイプラインへ渡す一覧。
- *
- * 設定キーと記法名がずれると、ON にしても何も起きない。
- * 型では気づけないため、ここで両側から突き合わせる。
- */
 import { describe, expect, it } from 'vitest';
 
 import { SYNTAX_NAMES } from '@/markdown/plugins/syntax';
@@ -11,7 +5,6 @@ import { DEFAULT_SETTINGS, SETTINGS_SCHEMA } from '@/platform';
 
 import { enabledSyntax } from './syntax';
 
-/** `markdown.*` のキーから接頭辞を外したもの。 */
 const KEYS_IN_SCHEMA = Object.keys(SETTINGS_SCHEMA)
   .filter((key) => key.startsWith('markdown.'))
   .map((key) => key.slice('markdown.'.length))

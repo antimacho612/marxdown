@@ -1,19 +1,8 @@
-/**
- * 表示モードの切り替え（F-MODE-06）。
- *
- * ここでしか確かめられないのは「遅延チャンクが実際のビルドで読み込まれる」ことである。
- * Vitest では `features/editor/open-editor` をモックしており、`editor` チャンクが実際に取得・評価されるかは検証していない。
- * 分割の境界を壊すと、起動が遅くなるか、切り替えたときに何も表示されないかのどちらかになる。
- *
- * Monaco の取得と評価（raw 3.0MB）が切り替えの瞬間に入りうるため、待ち時間の上限を広げてある（`waitForEditorMounted`）。
- * この 1 本が失敗する場合は、idle プリロードが機能していない可能性もある（ADR-0009 の根拠 2）。
- */
 import { Key } from 'webdriverio';
 
 import { editorContentText, mountedEditorCount, openViaForward, waitForEditorMounted } from '../helpers/app';
 import { WORK_DOC } from '../helpers/fixtures';
 
-/** `bindKeys` は `globalThis` の keydown を見る（`src/lib/shortcuts.ts`）。 */
 async function pressTogglePreview(): Promise<void> {
   await browser.keys([Key.Control, Key.Shift, 'v']);
 }
@@ -28,7 +17,6 @@ describe('Preview と Edit を行き来する', () => {
   });
 
   it('起動直後は Preview で、エディターは載っていない', async () => {
-    // 既定が Preview であることが `editor` チャンクを分ける境界そのもの。
     expect(await mode()).toBe('preview');
     expect(await mountedEditorCount()).toBe(0);
   });
@@ -41,7 +29,6 @@ describe('Preview と Edit を行き来する', () => {
       timeoutMsg: 'Edit へ切り替わらなかった',
     });
 
-    // 遅延チャンクの取得と評価を待つ。ここが失敗するなら分割が壊れている。
     await waitForEditorMounted();
   });
 
@@ -55,7 +42,6 @@ describe('Preview と Edit を行き来する', () => {
   });
 
   it('もう一度押すと Preview に戻り、エディターは壊されない', async () => {
-    // 破棄すると Undo 履歴が消える。
     await pressTogglePreview();
 
     await browser.waitUntil(async () => (await mode()) === 'preview', {

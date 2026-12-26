@@ -1,4 +1,3 @@
-/** ファイルツリーのファイル操作だけが使う英語の文言。キーの構成は `ja/explorer.ts` に合わせる。 */
 import type { ExplorerMessages } from '../types';
 
 function items(n: number): string {

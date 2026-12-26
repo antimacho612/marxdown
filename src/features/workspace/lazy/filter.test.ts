@@ -1,9 +1,3 @@
-/**
- * ファイルツリーの表示フィルター（F-NAV-03）。
- *
- * 検証するのは 2 つである。
- * ディレクトリが絞り込みの対象にならないこと（閉じた枝の中身は開くまで分からない）と、拡張子フィルターが Markdown フィルターより優先されることである。
- */
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { DirEntry, TreeNode } from '@/platform';
@@ -90,7 +84,6 @@ describe('visibleEntries', () => {
 
     const visible = names(visibleEntries(ENTRIES));
     expect(visible).not.toContain('LICENSE');
-    // 先頭のドットは拡張子ではない。`gitignore` を指定しても現れない。
     expect(visible).not.toContain('.gitignore');
   });
 });

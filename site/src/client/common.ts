@@ -1,6 +1,3 @@
-/**
- * 全ページに共通する処理。ヘッダー・外観の切り替え・コピー・表示されたら現れる要素・検索パレット。
- */
 import { prefersReducedMotion } from './motion';
 import { initScale } from './scale';
 
@@ -17,7 +14,6 @@ function readThemeChoice(): ThemeChoice {
   }
 }
 
-/** 外観の切り替え。選んだものはこのブラウザにだけ保存する。 */
 function initTheme(): void {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-theme-choice]')];
   const reflect = (choice: ThemeChoice) => {
@@ -35,7 +31,7 @@ function initTheme(): void {
         if (choice === 'system') localStorage.removeItem(THEME_KEY);
         else localStorage.setItem(THEME_KEY, choice);
       } catch {
-        // 保存できない環境（プライベートモードなど）では、このページの間だけ切り替える。
+        // プライベートモードなどで保存できないときは、このページの間だけ切り替える。
       }
       reflect(choice);
       button.closest('details')?.removeAttribute('open');
@@ -64,7 +60,6 @@ function initHeader(): void {
     toggle?.setAttribute('aria-expanded', 'false');
   });
 
-  // ポップアップは 1 つだけ開き、外を押したら閉じる。
   const popovers = [...document.querySelectorAll<HTMLDetailsElement>('[data-popover]')];
   for (const popover of popovers) {
     popover.addEventListener('toggle', () => {
@@ -91,14 +86,12 @@ async function copy(button: HTMLElement): Promise<void> {
   try {
     await navigator.clipboard.writeText(button.dataset['copy'] ?? '');
   } catch {
-    // クリップボードを使えない環境では何もしない。値は画面上に見えている。
     return;
   }
   button.setAttribute('data-copied', '');
   setTimeout(() => button.removeAttribute('data-copied'), 1600);
 }
 
-/** `data-copy` を持つボタンで、その値をクリップボードにコピーする。 */
 function initCopy(): void {
   document.addEventListener('click', (event) => {
     const button = (event.target as Element).closest<HTMLElement>('[data-copy]');
@@ -106,7 +99,6 @@ function initCopy(): void {
   });
 }
 
-/** `data-reveal` を持つ要素を、画面に入ったときに現す。 */
 function initReveal(): void {
   const elements = document.querySelectorAll<HTMLElement>('[data-reveal]');
   if (prefersReducedMotion()) return;
@@ -123,7 +115,6 @@ function initReveal(): void {
   for (const element of elements) observer.observe(element);
 }
 
-/** 検索パレット。索引とパレットの処理は、初めて開くときに読み込む。 */
 function initPalette(): void {
   const dialog = document.querySelector<HTMLDialogElement>('[data-palette]');
   if (!dialog) return;
@@ -150,14 +141,12 @@ async function settle(transition: ViewTransition): Promise<void> {
   try {
     await transition.ready;
   } catch {
-    // タブが隠れているときなど、ブラウザが切り替えを省いた。ページの移動自体は完了している。
+    // タブが隠れているときは、ブラウザが切り替えを省いて拒否する。
   }
 }
 
-/** ページ移動の切り替え（`base.css` の `@view-transition`）が省かれたときの拒否を、未処理のまま残さない。 */
 function initViewTransition(): void {
   for (const type of ['pageswap', 'pagereveal'] as const) {
-    // `pageswap` の側も同じ形の `viewTransition` を持つ。
     window.addEventListener(type, (event) => {
       const { viewTransition } = event as PageRevealEvent;
       if (viewTransition) void settle(viewTransition);

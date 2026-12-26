@@ -1,16 +1,5 @@
-//! タブを窓の外へドラッグしている間、カーソルに追従する表示（OQ-43 / ADR-0017）。
-//!
-//! 窓の外にはページを描けない。
-//! 見た目のためだけに WebView をもう 1 枚作るのは重すぎるため、WebView を持たない Win32 のポップアップを 1 枚だけ使い、GDI でタブ名を描く。
-//! 作るのは最初にドラッグしたときの 1 回だけで、以後は隠して使い回す。
-//! 隠れている間は何も処理しない（アイドル時 CPU ≒ 0）。
-//!
-//! マウス入力は受け取らない（`WS_EX_TRANSPARENT` と、`WM_NCHITTEST` への `HTTRANSPARENT`）。
-//! 落とした先の判定（`tab_drag.rs`）はカーソル直下のウィンドウを見るため、ここが入力を受け取ると常にこの表示自身が当たる。
-//! 念のためカーソルの右下にずらして置き、カーソル直下には重ねない。
-//!
-//! 公開している関数はすべてメインスレッドで呼ぶこと（`AppHandle::run_on_main_thread`）。
-//! ウィンドウは作ったスレッドのメッセージループで動くため、他のスレッドで作ると描画されない。
+//! NOTE: 落とした先の判定はカーソル直下のウィンドウを見るため、この表示は入力を受け取らず、カーソルからもずらす。
+//! ウィンドウは作ったスレッドのメッセージループで動くため、メインスレッドで作る（ADR-0017）。
 #![cfg(windows)]
 
 use std::cell::RefCell;
@@ -39,7 +28,6 @@ use crate::tab_drag::GhostColors;
 
 const CLASS: PCWSTR = w!("MarxdownTabGhost");
 
-/// 論理ピクセルの既定 DPI。
 const BASE_DPI: u32 = 96;
 
 /// カーソルからずらす量（論理 px）。
@@ -50,18 +38,15 @@ const OFFSET_Y: f64 = 10.0;
 const PADDING_X: f64 = 10.0;
 const PADDING_Y: f64 = 5.0;
 
-/// 名前が長いときに切り詰める幅（論理 px）。タブの最大幅（`TabStrip.svelte` の `14rem`）に揃える。
+/// タブの最大幅（論理 px）。
 const MAX_TEXT_WIDTH: f64 = 224.0;
 
-/// 不透明度（0〜255）。
-/// 下にあるものが少し透けて見えることで、置かれたものではなく運んでいるものに見える。
 const ALPHA: u8 = 230;
 
 struct Ghost {
     hwnd: HWND,
     text: Vec<u16>,
     colors: GhostColors,
-    /// いまの大きさと字形を決めた DPI。0 は「まだ決めていない」。
     dpi: u32,
     font: Option<HFONT>,
     width: i32,
@@ -69,14 +54,9 @@ struct Ghost {
 }
 
 thread_local! {
-    /// メインスレッドでしか触らないため、ロックではなく `RefCell` で持つ。
     static GHOST: RefCell<Option<Ghost>> = const { RefCell::new(None) };
 }
 
-/// 表示する。まだ作っていなければここで作る。
-///
-/// 作れなければ何もしない。
-/// そのときに失われるのはドラッグ中の表示だけで、落とした後の動作（サテライトを作る / 他のウィンドウへ移す）は変わらない。
 pub fn show(label: &str, colors: GhostColors) {
     let ready = GHOST.with(|cell| {
         let mut slot = cell.borrow_mut();
@@ -88,7 +68,6 @@ pub fn show(label: &str, colors: GhostColors) {
         };
         ghost.text = label.encode_utf16().collect();
         ghost.colors = colors;
-        // 名前が変わったので大きさを測り直させる。
         ghost.dpi = 0;
         true
     });
@@ -97,17 +76,13 @@ pub fn show(label: &str, colors: GhostColors) {
     }
 }
 
-/// カーソルの位置へ動かす。表示していなければ表示する。
-///
-/// DPI の違うモニタへ移ったときは、字形と大きさをそのモニタに合わせて作り直す。
 pub fn follow() {
     let Some(cursor) = cursor() else {
         return;
     };
     let dpi = dpi_at(cursor);
 
-    // Win32 の呼び出しは借用を返してから行う。
-    // `SetWindowPos` は同期的にメッセージを送るため、借用したままだとウィンドウプロシージャ側の借用と衝突する。
+    // NOTE: `SetWindowPos` は同期的にメッセージを送るため、借用したままだとウィンドウプロシージャの借用と衝突する。
     let placement = GHOST.with(|cell| {
         let mut slot = cell.borrow_mut();
         let ghost = slot.as_mut()?;
@@ -139,7 +114,6 @@ pub fn follow() {
     }
 }
 
-/// 隠す。作っていなければ何もしない。
 pub fn hide() {
     let hwnd = GHOST.with(|cell| cell.borrow().as_ref().map(|ghost| ghost.hwnd));
     if let Some(hwnd) = hwnd {
@@ -148,7 +122,6 @@ pub fn hide() {
 }
 
 impl Ghost {
-    /// 指定の DPI で字形を作り、名前の幅から大きさを決める。
     fn layout(&mut self, dpi: u32) {
         if let Some(font) = message_font(dpi) {
             if let Some(old) = self.font.replace(font) {
@@ -192,7 +165,6 @@ impl Ghost {
             FillRect(hdc, &rect, background);
             let _ = DeleteObject(background.into());
 
-            // 高 DPI でも枠が細くなりすぎないよう、倍率ぶんの太さで描く。
             let border = CreateSolidBrush(rgb(self.colors.border));
             let mut frame = rect;
             for _ in 0..px(1.0, self.dpi).max(1) {
@@ -226,8 +198,7 @@ fn create() -> Option<Ghost> {
     register_class();
     let instance = unsafe { GetModuleHandleW(None) }.ok()?;
 
-    // `WS_EX_TOOLWINDOW` はタスクバーと `Alt+Tab` に出さないため。
-    // `WS_EX_NOACTIVATE` は、表示しても引き出している側のウィンドウからフォーカスを奪わないため。
+    // `WS_EX_TOOLWINDOW` はタスクバーと `Alt+Tab` に出さず、`WS_EX_NOACTIVATE` は元のウィンドウからフォーカスを奪わない。
     let hwnd = unsafe {
         CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
@@ -283,13 +254,11 @@ unsafe extern "system" fn ghost_proc(
     match msg {
         WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
-        // 全面を `WM_PAINT` で塗るため、背景は消さない（ちらつきの原因になる）。
+        // 全面を `WM_PAINT` で描画するため、ちらつきの原因になる背景の消去を行わない。
         WM_ERASEBKGND => LRESULT(1),
         WM_PAINT => {
             let mut ps = PAINTSTRUCT::default();
             let hdc = BeginPaint(hwnd, &mut ps);
-            // 借用中（`follow` の途中）に届いた場合は描かない。
-            // 借用を返した後で `follow` が無効化し直すため、描き漏れは残らない。
             GHOST.with(|cell| {
                 if let Ok(mut slot) = cell.try_borrow_mut() {
                     if let Some(ghost) = slot.as_mut() {
@@ -304,9 +273,6 @@ unsafe extern "system" fn ghost_proc(
     }
 }
 
-/// OS の UI フォント（メッセージボックスと同じもの）を、指定の DPI の大きさで作る。
-///
-/// 日本語のファイル名を描くため、決め打ちのフォント名は使わない。
 fn message_font(dpi: u32) -> Option<HFONT> {
     let mut metrics = NONCLIENTMETRICSW {
         cbSize: std::mem::size_of::<NONCLIENTMETRICSW>() as u32,
@@ -333,7 +299,6 @@ fn cursor() -> Option<POINT> {
     Some(point)
 }
 
-/// その点があるモニタの DPI。取れなければ既定の 96 を返す。
 fn dpi_at(point: POINT) -> u32 {
     let monitor = unsafe { MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST) };
     let (mut x, mut y) = (0, 0);
@@ -343,7 +308,6 @@ fn dpi_at(point: POINT) -> u32 {
     }
 }
 
-/// 論理ピクセルを、指定の DPI の物理ピクセルへ変換する。
 fn px(logical: f64, dpi: u32) -> i32 {
     (logical * f64::from(dpi) / f64::from(BASE_DPI)).round() as i32
 }

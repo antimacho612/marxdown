@@ -1,4 +1,3 @@
-<!-- スクロールに合わせて、文が前から順に明るくなる（`client/landing/scenes.ts`）。 -->
 <script lang="ts">
   import type { PageContext } from '../../context';
   import { splitEmphasis } from '../../lib/emphasis';
@@ -6,7 +5,6 @@
   const { ctx }: { ctx: PageContext } = $props();
   const m = $derived(ctx.m);
 
-  /** 明るくする単位。日本語は文節の区切りを持たないため、読点・句点・括弧の後ろで切る。 */
   function chunks(text: string): string[] {
     const pattern = ctx.route.locale === 'ja' ? /(?<=[、。」])/ : /(?<=\s)/;
     return text.split(pattern).filter((chunk) => chunk !== '');

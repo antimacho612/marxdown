@@ -1,21 +1,12 @@
-//! タブを窓の外へドラッグしている間の状態と、落とした先の判定（OQ-43 / ADR-0017）。
-//!
-//! ドラッグを追っているのは引き出した側のウィンドウだけである。
-//! ポインタを捕捉しているため、窓の外へ出た後もポインタイベントはそのウィンドウにしか届かない。
-//! 下にある他のウィンドウは何も受け取らないので、どのウィンドウの上にいるかの判定と、そのウィンドウへの強調の指示はここが担う。
+//! ポインタを捕捉している間、下にある他のウィンドウはイベントを受け取らないため、判定と強調の指示を Rust 側で行う（ADR-0017）。
 
 use std::sync::Mutex;
 
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
-/// 他のウィンドウの上にタブが来た / 離れた（ペイロードは `bool`）。宛先はそのウィンドウ 1 枚に限る。
 pub const EVENT_TAB_DRAG_OVER: &str = "marxdown://tab-drag-over";
 
-/// カーソルに追従する表示の配色（sRGB）。
-///
-/// 配色のトークンを解決するのはフロントである。
-/// 利用者の配色（`themes/`）はどの CSS の色表記でも書けるため、Rust 側で解釈しない。
 #[derive(Debug, Default, Clone, Copy, Deserialize)]
 pub struct GhostColors {
     pub background: [u8; 3],
@@ -23,22 +14,15 @@ pub struct GhostColors {
     pub border: [u8; 3],
 }
 
-/// 進行中のドラッグ。ポインタは 1 つなので、プロセス全体で同時に 1 つしか無い。
 #[derive(Default)]
 pub struct TabDrag(Mutex<Option<Session>>);
 
 struct Session {
-    /// 引き出した側のウィンドウ。落とした先の候補から除く。
     source: String,
-    /// いま下にある他のウィンドウ。強調を付けている先でもある。
     over: Option<String>,
 }
 
 impl TabDrag {
-    /// ドラッグを始める。
-    ///
-    /// 前のドラッグが終わらないまま始まることがある（ポインタの捕捉を失った場合など）。
-    /// そのとき残っている強調はここで外す。
     pub fn begin<R: Runtime>(&self, app: &AppHandle<R>, source: &str) {
         let stale = self.0.lock().ok().and_then(|mut guard| {
             guard.replace(Session {
@@ -51,10 +35,6 @@ impl TabDrag {
         }
     }
 
-    /// カーソルの下にある他のウィンドウを調べ直す。変わったときだけ強調を付け替える。
-    ///
-    /// ポインタが動くたびに呼ばれる。
-    /// 変わっていなければイベントを送らない。
     pub fn hover<R: Runtime>(&self, app: &AppHandle<R>) {
         let Some(source) = self.source() else {
             return;
@@ -82,14 +62,7 @@ impl TabDrag {
         }
     }
 
-    /// ドラッグを終える。強調を外し、落とした先のウィンドウのラベルを返す。
-    ///
-    /// 他のウィンドウの上でなければ `None` を返す。
-    /// 呼び出し側はその場合にサテライトを作る（`commands::open_satellite`）。
-    ///
-    /// `caller` は終える指示を送ってきたウィンドウである。
-    /// ポインタを窓の外へ出してすぐ離すと、開始（[`TabDrag::begin`]）より先に離したことになる場合がある。
-    /// そのときもカーソルの位置で判定できるよう、引き出した側として扱う。
+    /// NOTE: ポインタをすぐ離すと、開始より先に終了が届くことがある。
     pub fn end<R: Runtime>(&self, app: &AppHandle<R>, caller: &str) -> Option<String> {
         let session = self.0.lock().ok().and_then(|mut guard| guard.take());
         let source = match session {
@@ -104,10 +77,6 @@ impl TabDrag {
         window_under_cursor(app, &source)
     }
 
-    /// 閉じたウィンドウの分を片付ける。引き出した側が閉じた場合は `true` を返す。
-    ///
-    /// `true` のときは、カーソルに追従する表示を呼び出し側が消す必要がある。
-    /// 表示を消す指示（`tab_drag_end`）を送る側がもう存在しないためである。
     pub fn forget(&self, label: &str) -> bool {
         let Ok(mut guard) = self.0.lock() else {
             return false;
@@ -135,11 +104,6 @@ fn notify<R: Runtime>(app: &AppHandle<R>, label: &str, over: bool) {
     let _ = app.emit_to(label, EVENT_TAB_DRAG_OVER, over);
 }
 
-/// カーソルの下にある、このプロセスのウィンドウ。`except` は候補から除く。
-///
-/// Windows では `WindowFromPoint` で調べるため、重なり順が反映される。
-/// 他のアプリのウィンドウが上に重なっている場所では、下に Marxdown のウィンドウがあっても `None` になる。
-/// 見えていないウィンドウへタブが移ると、移ったことが分からないためである。
 #[cfg(windows)]
 fn window_under_cursor<R: Runtime>(app: &AppHandle<R>, except: &str) -> Option<String> {
     use windows::Win32::Foundation::POINT;
@@ -165,7 +129,7 @@ fn window_under_cursor<R: Runtime>(app: &AppHandle<R>, except: &str) -> Option<S
         .map(|(label, _)| label)
 }
 
-/// Windows 以外では重なり順を調べず、矩形に入っている最初のウィンドウを返す。
+/// NOTE: Windows 以外では重なり順を調べず、矩形に入る最初のウィンドウを返す。
 #[cfg(not(windows))]
 fn window_under_cursor<R: Runtime>(app: &AppHandle<R>, except: &str) -> Option<String> {
     let cursor = app.cursor_position().ok()?;

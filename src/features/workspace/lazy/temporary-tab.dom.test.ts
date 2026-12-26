@@ -20,10 +20,8 @@ import { keepTab, keepTabOf, openPathInTemporaryTab } from './temporary-tab.svel
 
 const original = getPlatform();
 
-/** 「破棄しますか」の返事。既定は破棄で、呼ばれた回数も数える。 */
 let confirmDiscard: ReturnType<typeof vi.fn>;
 
-/** ディスクの中身。テストの途中で書き換えて外部変更を作る。 */
 const disk = new Map<string, string>();
 
 function payload(path: string): DocumentPayload {
@@ -87,7 +85,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** 並びを「パス（仮タブなら `*` を付ける）」で表す。 */
 function strip(): string[] {
   return tabsStore.tabs.map((tab) => `${tabMeta(tab).path ?? ''}${tab.temporary ? '*' : ''}`);
 }

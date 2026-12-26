@@ -1,60 +1,39 @@
-//! Marp の自作テーマを読む（`marp.themes` / ADR-0023 §3.4）。
-//!
-//! 設定に並べた CSS ファイルかディレクトリの絶対パスを読む。
-//! ディレクトリは直下の `*.css` だけを読み、再帰しない（Marp CLI の `--theme-set` と同じ）。
-//!
-//! 読む対象を決めるのは設定だけである。
-//! 文書（信頼できない入力）が選べるのは登録済みのテーマの名前だけで、読むファイルを増やす経路は無い。
-//! 中身は検証しない。`/* @theme 名前 */` の有無とスライドの外へ出ないことはフロント側が判定する（`src/markdown/marp.ts` / `src/features/preview/lazy/marp.ts`）。
+//! 読むのは設定に並べたパスだけで、文書（信頼できない入力）からは増やせない（ADR-0023 §3.4）。
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-/// 1 ファイルの上限。marp-core の組み込みテーマで最大の gaia が約 15KB であり、その十数倍を許す。
 pub const MAX_THEME_BYTES: u64 = 256 * 1024;
 
-/// 読むファイルの上限。無関係なディレクトリを指したときに全ファイルを開かないためである。
 pub const MAX_THEMES: usize = 64;
 
-/// 読めたテーマ 1 つ。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarpTheme {
-    /// 正規化した後のパス。通知に出す。
     pub path: String,
     pub css: String,
 }
 
-/// 読めなかった理由。文言はフロント側（`src/i18n/`）が作る。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ProblemKind {
-    /// 絶対パスではない。
     NotAbsolute,
-    /// 存在しない。
     Missing,
-    /// 拡張子が `.css` ではない。
     NotCss,
-    /// [`MAX_THEME_BYTES`] を超える。
     TooLarge,
-    /// [`MAX_THEMES`] を超えた分。
     TooMany,
-    /// 権限が無い、UTF-8 として読めないなど。
     Unreadable,
 }
 
-/// 読めなかったもの 1 つ。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarpThemeProblem {
-    /// 設定に書かれたパス、またはディレクトリの中のファイルのパス。
     pub path: String,
     pub kind: ProblemKind,
 }
 
-/// 読み込みの結果。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarpThemes {
@@ -62,10 +41,6 @@ pub struct MarpThemes {
     pub problems: Vec<MarpThemeProblem>,
 }
 
-/// 設定に並べたパスからテーマを読む。
-///
-/// 1 つ読めなくても他は読む。読めなかったものは `problems` に入れて返す。
-/// 同じファイルを 2 度指していれば 1 度だけ読む。
 pub fn load(entries: &[String]) -> MarpThemes {
     let mut out = MarpThemes::default();
     let mut seen = HashSet::new();
@@ -92,7 +67,6 @@ pub fn load(entries: &[String]) -> MarpThemes {
     out
 }
 
-/// ディレクトリ直下の `*.css`。並びはファイル名の昇順にする（`themes.rs` の `load_all` と同じ理由）。
 fn css_files(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -155,7 +129,6 @@ impl MarpThemes {
 mod tests {
     use super::*;
 
-    /// 1 件ごとに独立したディレクトリを作る（`asset.rs` と同じ形）。
     fn temp_dir(tag: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("marxdown-marp-{}-{}", tag, std::process::id()));

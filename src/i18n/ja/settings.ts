@@ -1,4 +1,3 @@
-/** 設定画面だけが使う日本語の文言。`core.ts` と分けてある理由は `../settings.ts` にある。 */
 export const jaSettings = {
   title: '設定',
   close: '設定を閉じる',
@@ -25,7 +24,6 @@ export const jaSettings = {
   themeDark: 'ダーク',
   themeHint: 'ライトとダークを切り替えます。色の組み合わせは「配色」で、プレビューとエディターそれぞれに選べます。',
 
-  /** 選択肢の言語名は、表示言語によらずその言語自身で書く。 */
   language: {
     label: '表示言語',
     description:
@@ -271,7 +269,6 @@ export const jaSettings = {
   sampleBody: '本文とコードの見本',
   sampleList: 'リストの項目',
 
-  /** 説明文の末尾に付ける。括弧の形が言語ごとに違うため、括弧も文言に含める。 */
   defaultValue: (value: boolean) => `（既定: ${value ? 'オン' : 'オフ'}）`,
   reset: '既定に戻す',
   resetOf: (label: string) => `${label}を既定に戻す`,

@@ -1,15 +1,3 @@
-/**
- * VS Code 互換の編集と、キーの衝突（F-EDIT-04〜07）。
- *
- * キーの表（`features/editor/lazy/keymap.ts`）は型で検証されるが、押したときに何が起きるかは単体テストでは確かめられない。
- * ここで検証するのは、実際の打鍵が Monaco のキーバインド経由でコマンド・本文に届く経路と、`globalThis` のリスナ経由でアプリのコマンドに届く経路である。
- * 2 つの経路が同じキーを奪い合っていないことは、実際のキーイベントを流さないと確かめられない。
- *
- * 未保存の確認（`confirm_discard`）はここでは検証できない。
- * ネイティブのモーダルなので WebDriver から押せない（`quit.e2e.ts` と同じ制約）。
- * 表示したまま先へ進めないため、この spec からはダーティのまま開く操作をしない。
- * 組み立ては `src/features/document/discard.dom.test.ts` が検証している。
- */
 import { Key } from 'webdriverio';
 
 import {
@@ -22,13 +10,11 @@ import {
 } from '../helpers/app';
 import { WORK_DOC } from '../helpers/fixtures';
 
-/** エディターの本文を行の配列で。 */
 async function editorLines(): Promise<string[]> {
   const text = await editorText();
   return text.split('\n');
 }
 
-/** 本文が `before` から変わるまで待つ。変わった中身は expect が読める形で出す。 */
 async function waitForChange(before: string): Promise<void> {
   await browser.waitUntil(async () => (await editorText()) !== before, {
     timeout: 10_000,
@@ -36,7 +22,6 @@ async function waitForChange(before: string): Promise<void> {
   });
 }
 
-/** ライトペイン（アウトライン）が出ているか。 */
 async function rightPaneOpen(): Promise<boolean> {
   return browser.execute(() => document.querySelectorAll('.mx-rightpane').length === 1);
 }
@@ -44,17 +29,11 @@ async function rightPaneOpen(): Promise<boolean> {
 before(async () => {
   await openViaForward(WORK_DOC, '本文です。');
   await enterEditMode();
-  // 行操作は「どの行にあるか」で結果が変わる。毎回ここから始める。
   await focusEditorSurface();
   await browser.keys([Key.Control, Key.Home]);
 });
 
 describe('行操作 (F-EDIT-07)', () => {
-  /**
-   * Monaco の既定のキーバインドである。
-   *
-   * ここが失敗したら、外すキーを増やしたときに誤って外したということである。
-   */
   it('Shift+Alt+↓ で行を複製する', async () => {
     await browser.keys([Key.Shift, Key.Alt, Key.ArrowDown]);
 
@@ -63,13 +42,7 @@ describe('行操作 (F-EDIT-07)', () => {
     expect(lines[1]).toBe('# E2E');
   });
 
-  /**
-   * 複製の直後に取り消す。
-   * 2 つ操作してから 1 回取り消すのでは検証にならない。
-   *
-   * どのエンジンも、近い時刻の変更を 1 つの取り消し単位にまとめる。
-   * E2E の打鍵はその間隔を必ず下回るので、複製 → 削除 → `Ctrl+Z` と並べると両方まとめて取り消され、結果が「何も操作していない状態」と一致してしまう。
-   */
+  /** NOTE: エンジンは近い時刻の変更を 1 つの取り消し単位にまとめるため、操作 1 回ごとに取り消しを検証する。 */
   it('Ctrl+Z で元に戻る (F-EDIT-04)', async () => {
     await browser.keys([Key.Control, 'z']);
 
@@ -89,7 +62,6 @@ describe('行操作 (F-EDIT-07)', () => {
 
 describe('検索と置換 (F-EDIT-05)', () => {
   it('Ctrl+F でエディターの検索パネルが開く', async () => {
-    // Preview を見ているときは本文検索が開く。同じキーで別のものが開く（`features/mode/find.ts`）。ここは Edit なのでエディター側。
     await browser.keys([Key.Control, 'f']);
 
     await browser.waitUntil(() => isSearchPanelOpen(), {
@@ -108,11 +80,6 @@ describe('検索と置換 (F-EDIT-05)', () => {
     });
   });
 
-  /**
-   * 入力欄にフォーカスがあるまま閉じられることが要点である。
-   *
-   * Monaco の `closeFindWidget` は「エディターにフォーカスがある」ことだけを条件にする（ウィジェットの入力欄もその内側）。
-   */
   it('置換欄に居るまま Escape で閉じられる', async () => {
     await browser.keys([Key.Escape]);
 
@@ -124,10 +91,6 @@ describe('検索と置換 (F-EDIT-05)', () => {
 });
 
 describe('アプリのキーとエディターのキーが取り合わない', () => {
-  /**
-   * キーの有効範囲は「入力中かどうか」ではなく「どちらの表に書いてあるか」で決まる（`app/commands.ts` / `features/editor/lazy/keymap.ts`）。
-   * Edit モードでも、アプリの表にあるキー（ペイン・アウトライン・戻る/進む）は有効である。
-   */
   it('Edit モードでもアプリのキーが効く（Ctrl+Alt+B でペイン開閉）', async () => {
     const before = await rightPaneOpen();
 
@@ -137,15 +100,10 @@ describe('アプリのキーとエディターのキーが取り合わない', (
       timeoutMsg: 'Edit モードでペインのキーが効かなかった',
     });
 
-    // 元に戻す。次のテストが見る面を変えない。
     await browser.keys([Key.Control, Key.Alt, 'b']);
     await browser.waitUntil(async () => (await rightPaneOpen()) === before, { timeout: 10_000 });
   });
 
-  /**
-   * プレビュー内検索のパネルは `document.body` にある。
-   * 閉じずに Edit へ移ると非表示の面の上に残り、`F3` / `Escape` がエディター側と競合する。
-   */
   it('Preview で開いた検索は、Edit へ切り替えると閉じる', async () => {
     await browser.keys([Key.Control, Key.Shift, 'v']);
     await browser.waitUntil(() => browser.execute(() => document.documentElement.dataset['mxMode'] === 'preview'), {
@@ -167,19 +125,8 @@ describe('アプリのキーとエディターのキーが取り合わない', (
   });
 });
 
-/**
- * Markdown の書式（F-EDIT-08〜10）。
- *
- * ここで検証するのは「キーが届くか」だけである。
- * どんな文字列になるかの境界条件は `src/features/editor/lazy/format.test.ts` と `list.test.ts` がすべて検証している。
- * E2E で 1 パターンずつ確かめるのは遅いうえ、届くことの証明にしかならない。
- *
- * 逆に届くことは E2E でしか確かめられない。`Ctrl+Alt+n` は Windows で AltGr として扱われうるし、`` Ctrl+Shift+` `` は US 配列では `~` として届く。
- */
 describe('Markdown 書式 (F-EDIT-08)', () => {
   before(async () => {
-    // 先に編集面へフォーカスを戻す。
-    // 直前の describe は検索パネルを操作しており、フォーカスがエディターから外れたままになっている。
     await focusEditorSurface();
     await browser.keys([Key.Control, 'a']);
     await browser.keys('書式の確認');
@@ -205,7 +152,6 @@ describe('Markdown 書式 (F-EDIT-08)', () => {
     });
   });
 
-  /** `Ctrl+1`〜`9` はタブ切り替えに要るので、見出しは `Ctrl+Alt+n`。 */
   it('Ctrl+Alt+2 で見出しになる', async () => {
     await browser.keys([Key.Control, Key.Alt, '2']);
 
@@ -225,13 +171,6 @@ describe('Markdown 書式 (F-EDIT-08)', () => {
   });
 });
 
-/**
- * リストの継続入力と採番（F-EDIT-09, 10）。
- *
- * 実装は自前（`features/editor/lazy/enter.ts`）である。
- * 組み立ての正しさは `enter.test.ts` が検証しているため、ここで検証するのは「キーが本当に届くか」だけである。
- * `Enter` は Monaco の入力経路を横取りしているので、通しでしか確かめられない。
- */
 describe('リストの継続入力 (F-EDIT-09, 10)', () => {
   before(async () => {
     await focusEditorSurface();
@@ -249,12 +188,6 @@ describe('リストの継続入力 (F-EDIT-09, 10)', () => {
     });
   });
 
-  /**
-   * 続きの項目は振り直さない（`src/features/editor/lazy/enter.ts` の決定）。
-   *
-   * 触れば「編集していない箇所のバイト列が変わる」ことになり、N-CMP-03 に反する。
-   * Markdown は `1.` が並んでいても正しく採番して描くので、実害も無い。
-   */
   it('途中に挿んでも、続きの番号は触らない', async () => {
     await browser.keys([Key.Control, Key.Home]);
     await browser.keys([Key.End]);
@@ -266,13 +199,6 @@ describe('リストの継続入力 (F-EDIT-09, 10)', () => {
     });
   });
 
-  /**
-   * 空の項目で押したら、続けずにリストを終了する。
-   *
-   * 最後の行が記法で始まっていないことだけを確認する。
-   * ちょうどの文字列で突き合わせると、リストの途中か末尾か・tight か loose かで結果が変わる実装の細部まで固定することになり、変更のたびに失敗する。
-   * F-EDIT-09 が求めているのは「リストを抜けられること」であって、空行がどこに入るかではない。
-   */
   it('空の項目で Enter を押すとリストを抜ける', async () => {
     await browser.keys([Key.Control, Key.End]);
     await browser.keys([Key.Enter]);
@@ -284,7 +210,6 @@ describe('リストの継続入力 (F-EDIT-09, 10)', () => {
     expect(lines.at(-1)).not.toMatch(/^\s*\d+[.)] /);
   });
 
-  /** `1. ` の下は 3 文字下げないと入れ子にならない（`list.ts`）。 */
   it('Tab は記法の幅ぶん下げる', async () => {
     await browser.keys([Key.Control, 'a']);
     await browser.keys('1. a');

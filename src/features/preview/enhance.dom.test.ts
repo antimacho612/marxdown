@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * スコープ外の画像を許可する導線（ADR-0006）。
- *
- * 検証するのは 3 つである。
- * 解決後のパスを出していること（何を許可するのか判断できないと意味がない）、見つからないだけの画像には許可ボタンを出さないこと、そして許可の単位がディレクトリなので 1 クリックで同じ場所の他の画像も表示されることである。
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getPlatform, setPlatform, type Platform } from '@/platform';
@@ -13,7 +7,6 @@ import { enhance } from './enhance';
 
 const original = getPlatform();
 
-/** スコープ外として拒む。`path` は symlink まで解決した後のパスである。 */
 function outOfScope(path: string): unknown {
   return { kind: 'out-of-scope', message: `許可されたディレクトリの外を参照している: ${path}`, path };
 }
@@ -89,7 +82,6 @@ describe('拒まれた画像', () => {
   });
 
   it('同じディレクトリの他の画像も、押し直さずに表示される', async () => {
-    // 許可されたディレクトリの直下だけを通す。`resolveAsset` の振る舞いを Rust 側に合わせる。
     setPlatform({
       ...original,
       resolveAsset: (href: string) => {
@@ -108,7 +100,6 @@ describe('拒まれた画像', () => {
     await vi.waitFor(() => {
       expect(element.querySelectorAll('.mx-image-blocked__allow')).toHaveLength(2);
     });
-    // 押すのは 1 つだけ。
     element.querySelector<HTMLButtonElement>('.mx-image-blocked__allow')?.click();
 
     await vi.waitFor(() => {

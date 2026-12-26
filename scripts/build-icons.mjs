@@ -1,26 +1,5 @@
 #!/usr/bin/env node
-/**
- * アプリアイコンを 3 枚のマスター SVG から組み立てる。
- *
- * `tauri icon` は 1 枚のソースを縮小して全サイズを出力するため、サイズごとにマスターを使い分けることが 1 コマンドではできない。
- * このスクリプトはマスターごとに実行して、出力先ごとにどれを採るか振り分ける。
- *
- *   src-tauri/icons/source-plate.svg        円の台座つき（128px 以上）
- *   src-tauri/icons/source-plate-small.svg  円の台座つき（64px 以下）。余白を詰め、効果を省いてある
- *   src-tauri/icons/source.svg              台座なし（Linux の 32 / 64 png のみ）
- *
- * 台座版の境界を 64 / 128 の間に置いたのは ICO の標準サイズに合わせたため。
- *
- * Windows から見えるものはすべて台座つきにしてある。
- * 実体は `icon.ico` と MSIX のタイル画像で、タスクバー・エクスプローラ・Alt+Tab・トレイはすべて `icon.ico` を使う。
- * トレイは `default_window_icon()` を使い回し、tauri-codegen が .ico を優先するため、Windows ではそれが .ico になる。
- * 透過のまま残すのは `32x32.png` / `64x64.png` の 2 枚だけで、これは Linux 側の作法。
- *
- * `icon.ico` は中に複数解像度を含む。マスターを混在させるにはコンテナを自前で組む必要があるため、ここで PNG を並べて書き出している（PNG 埋め込み ICO。Vista 以降が対応）。
- *
- * 使い方:
- *   pnpm icons
- */
+/** `tauri icon` はサイズごとにマスターを使い分けられないため、PNG と ICO をここで組み立てる。 */
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,7 +14,6 @@ const FLAT = join(ICONS, 'source.svg');
 const PLATE = join(ICONS, 'source-plate.svg');
 const PLATE_SMALL = join(ICONS, 'source-plate-small.svg');
 
-/** `icon.ico` に詰める解像度と、それぞれどちらのマスターから採るか。 */
 const ICO_SIZES = [
   { size: 16, small: true },
   { size: 24, small: true },
@@ -46,7 +24,6 @@ const ICO_SIZES = [
   { size: 256, small: false },
 ];
 
-/** `tauri icon` の既定セットのうち、大サイズの台座版で上書きするもの。 */
 const PLATE_FILES = [
   '128x128.png',
   '128x128@2x.png',
@@ -61,15 +38,8 @@ const PLATE_FILES = [
   'Square310x310Logo.png',
 ];
 
-/**
- * `tauri icon` の既定セットのうち、小サイズの台座版で上書きするもの。
- * どれも実寸が 64px 以下の MSIX タイル画像（StoreLogo は 50px）。
- */
 const PLATE_SMALL_FILES = ['StoreLogo.png', 'Square30x30Logo.png', 'Square44x44Logo.png'];
 
-/**
- * 台座を敷かずに残すもの。Linux のパネル / ドックは透過アイコンが作法で、`tauri.conf.json` の `icon` 配列経由で `default_window_icon()` に入るのもこちら。
- */
 const FLAT_FILES = ['32x32.png', '64x64.png'];
 
 function run(source, out, sizes) {
@@ -78,18 +48,12 @@ function run(source, out, sizes) {
   execFileSync(process.execPath, [CLI, ...args], { stdio: 'pipe' });
 }
 
-/**
- * PNG のバイト列を ICO コンテナに詰める。
- *
- * 各エントリのサイズは PNG の IHDR から読む。引数と食い違ったら止める。
- * ここが気づかれずにずれると、Windows が間違った解像度を選んでエクスプローラだけぼやけるという、原因を追いにくい不具合になる。
- */
 function buildIco(entries) {
   const DIR = 6;
   const ENTRY = 16;
   const header = Buffer.alloc(DIR + ENTRY * entries.length);
-  header.writeUInt16LE(0, 0); // reserved
-  header.writeUInt16LE(1, 2); // type: icon
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
   header.writeUInt16LE(entries.length, 4);
 
   let offset = header.length;
@@ -100,10 +64,10 @@ function buildIco(entries) {
     const at = DIR + ENTRY * i;
     header.writeUInt8(size >= 256 ? 0 : size, at); // 256 は 0 で表す
     header.writeUInt8(size >= 256 ? 0 : size, at + 1);
-    header.writeUInt8(0, at + 2); // パレット無し
-    header.writeUInt8(0, at + 3); // reserved
-    header.writeUInt16LE(1, at + 4); // planes
-    header.writeUInt16LE(32, at + 6); // bpp
+    header.writeUInt8(0, at + 2);
+    header.writeUInt8(0, at + 3);
+    header.writeUInt16LE(1, at + 4);
+    header.writeUInt16LE(32, at + 6);
     header.writeUInt32LE(png.length, at + 8);
     header.writeUInt32LE(offset, at + 12);
     offset += png.length;
@@ -119,12 +83,10 @@ const smallExtra = mkdtempSync(join(tmpdir(), 'mx-icon-small-p-'));
 const plateExtra = mkdtempSync(join(tmpdir(), 'mx-icon-plate-p-'));
 
 try {
-  // 既定セット（png 各サイズ / ico / icns / Square*）
   run(FLAT, flatDir);
   run(PLATE, plateDir);
   run(PLATE_SMALL, smallDir);
 
-  // ICO に要るが既定セットに無い解像度
   run(PLATE_SMALL, smallExtra, [16, 24, 48]);
   run(PLATE, plateExtra, [256]);
 
@@ -138,7 +100,7 @@ try {
       try {
         return readFileSync(join(d, `${size}x${size}.png`));
       } catch {
-        /* 次の候補へ */
+        /* 次の候補を試す。 */
       }
     }
     throw new Error(`${size}px の PNG がどちらの出力にも無い`);

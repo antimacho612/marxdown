@@ -1,9 +1,3 @@
-/**
- * ウィンドウの見本（`components/AppWindow.svelte`）を操作する。
- *
- * 表示モード・タブ・エクスプローラーの切り替えは、アプリと同じく即座に行う。
- * 動きを付けるのは、押したキーの表示と本文のスクロールだけである。
- */
 import type { Timeline } from './motion';
 
 export type Mode = 'preview' | 'edit' | 'split';
@@ -39,7 +33,6 @@ export class MockWindow {
     return this.root.querySelector<HTMLElement>(`.mw__code[data-doc="${id}"]`);
   }
 
-  /** タブを開いて前面にする。`flash` を付けると、開いたタブの位置を一瞬示す。 */
   open(id: string, { flash = false }: { flash?: boolean } = {}): void {
     const tab = this.tab(id);
     if (!tab) return;
@@ -52,7 +45,6 @@ export class MockWindow {
     this.activate(id);
   }
 
-  /** 指定したタブだけを開いた状態にする。 */
   only(ids: readonly string[], active: string): void {
     for (const tab of this.root.querySelectorAll<HTMLElement>('[data-tab]')) {
       tab.hidden = !ids.includes(tab.dataset['tab'] ?? '');
@@ -80,7 +72,6 @@ export class MockWindow {
     this.root.dataset['explorer'] = show ? 'shown' : 'hidden';
   }
 
-  /** 押したキーを表示する。`Ctrl+Shift+P` の形で渡す。 */
   keys(combo: string, label = ''): void {
     const overlay = this.root.querySelector<HTMLElement>('[data-keys]');
     if (!overlay) return;
@@ -96,7 +87,6 @@ export class MockWindow {
   }
 }
 
-/** 要素の中を、指定した位置までなめらかにスクロールする。 */
 export async function scrollWithin(
   timeline: Timeline,
   container: HTMLElement,
@@ -109,7 +99,6 @@ export async function scrollWithin(
   if (Math.abs(distance) < 1) return;
 
   const began = performance.now();
-  // 中断されたら、その位置で止める。止めた後の `wait` が中断を呼び出し側へ伝える。
   await new Promise<void>((resolve) => {
     const step = (now: number) => {
       if (timeline.cancelled) {
@@ -127,7 +116,6 @@ export async function scrollWithin(
   await timeline.wait(0);
 }
 
-/** `container` の中で、`element` の上端が `offset` の位置に来るスクロール量。 */
 export function offsetWithin(container: HTMLElement, element: Element, offset = 24): number {
   const zoom = Number(getComputedStyle(container.closest('.mw') ?? container).zoom) || 1;
   const delta = (element.getBoundingClientRect().top - container.getBoundingClientRect().top) / zoom;

@@ -1,4 +1,3 @@
-/** 設定画面だけが使う英語の文言。キーの構成は `ja/settings.ts` に合わせる。 */
 import type { SettingsMessages } from '../types';
 
 export const enSettings = {

@@ -1,10 +1,6 @@
 /**
- * 表示モードの決定と切り替え（F-MODE-01, 02, 06, 07）。
- *
- * ここにあるのはモードの値と切り替え手続きだけである。
- * エディターは `features/editor/open-editor.ts` 経由の動的 import で読み込み、直接 import すると `editor` チャンクが `main` に含まれる。
- * 表示の切り替えは `data-mx-mode` 属性で CSS が行い要素の付け外しはしない（エディターを破棄すると Undo 履歴が消えてしまう）。
- * `display: none` された要素は `scrollTop` を保てないため、非表示にする直前にスクロール位置を保存し、戻すときに再設定する。
+ * NOTE: エディターを破棄すると Undo 履歴が失われるため、表示は属性で切り替える。
+ * `display: none` の要素は `scrollTop` を保てないため、保存して戻す。
  */
 import { cancelLiveRender, renderNow, type StoredMeta } from '@/features/document';
 import { mountEditorLazily, relayoutEditorLazily, setSplitSyncLazily } from '@/features/editor';
@@ -15,78 +11,42 @@ import { closePreviewFind } from './find';
 
 const PREVIEW_SELECTOR = '#mx-preview';
 
-/**
- * `Ctrl+Shift+V` が戻る先。
- *
- * Split から Preview へ移り、そこから戻ると Split に戻る。
- * 戻り先は直前の編集モードであり、常に Edit ではない。
- */
 let lastEditingMode: Exclude<ViewMode, 'preview'> = 'edit';
 
-/**
- * 順送りの並び（`Ctrl+Shift+M`）。
- *
- * WYSIWYG（F-MODE-04）は未実装であるため並びに含めない（操作しても何も起きない位置ができるため）。
- *
- * TODO: WYSIWYG を実装したら要素を 1 つ追加する。
- */
+/** TODO: WYSIWYG（F-MODE-04）を実装したら要素を追加する。 */
 const CYCLE: ViewMode[] = ['preview', 'edit', 'split'];
 
-/** プレビューを離れたときのスクロール位置。 */
 let previewScroll = 0;
 
-/**
- * 起動時のモードを決める（F-MODE-07）。
- *
- * 優先順位は、CLI で `--mode` が指定されていればそれに従い、次にファイル単位の記憶（設定 ON 時 / F-MODE-08）、ファイルが読み取り専用なら Preview、それ以外は既定の Preview、の順である。
- *
- * TODO: ファイル単位の記憶と設定キー `defaultMode` は未実装である。
- * 既定値が `"preview"` であるため、現状の結果は既定の Preview と同じになる。
- */
+/** TODO: ファイル単位の記憶（F-MODE-08）と設定キー `defaultMode` は未実装である。 */
 export function decideInitialMode(bootstrap: Bootstrap | null, meta: StoredMeta | null): ViewMode {
   if (bootstrap?.mode) return bootstrap.mode;
   if (meta?.readonly === true) return 'preview';
   return 'preview';
 }
 
-/**
- * 起動時に 1 回だけ適用する。シェルを描画するより前に呼ぶこと。
- *
- * 後から適用すると、Preview の面が 1 フレーム描画されてからエディターへ差し替わる（倍率やペインと同じ理由）。
- */
 export function initMode(mode: ViewMode): void {
   viewStore.mode = mode;
   if (mode !== 'preview') lastEditingMode = mode;
   applyModeAttribute(mode);
 }
 
-/**
- * モードを変える。エディターが必要なモードでは、その時点でチャンクを取得する。
- *
- * 取得を待つ間は前のモードを表示したままにする。
- * 先に切り替えると、初回だけ空の面が数百 ms 表示される。
- */
+/** 空の面を表示しないよう、マウントしてから切り替える。 */
 export async function setMode(mode: ViewMode): Promise<void> {
   if (viewStore.mode === mode) return;
 
   if (mode !== 'preview') {
-    // `open-editor` は `main` にある（動的 import の 1 行だけを持つ入口）。
-    // ここを動的 import にすると、rolldown が静的と動的の両方から参照されていると判断し、分割が行われなくなる（INEFFECTIVE_DYNAMIC_IMPORT）。
-    // 遅延しているのはその先の `./lazy/editor` である。
     await mountEditorLazily();
     lastEditingMode = mode;
   }
 
-  // Split でもプレビューは表示されている。
-  // Preview モードかどうかで判定すると、Split へ移るたびに検索が閉じ、スクロール位置が保存されてしまう。
-  // 非表示になるのは Edit のときだけである。
+  // NOTE: モードで判定すると、Preview と Split の間の移動でも検索が閉じ、スクロール位置が保存される。
   const wasVisible = isPreviewVisible(viewStore.mode);
   const willBeVisible = isPreviewVisible(mode);
 
   if (wasVisible && !willBeVisible) {
     previewScroll = previewScrollTop();
-    // プレビュー内検索を閉じる。
-    // パネルは `document.body` にあるため、非表示の面の上に残る（`features/mode/find.ts`）。
+    // NOTE: パネルは `document.body` にあるため、閉じないと非表示の面の上に残る。
     closePreviewFind();
   }
 
@@ -95,71 +55,39 @@ export async function setMode(mode: ViewMode): Promise<void> {
 
   if (!wasVisible && willBeVisible) restorePreviewScroll();
 
-  // Monaco は `display: none` の間、寸法を保持しない（ADR-0009）。
-  // プレビューのスクロール位置を戻すのと同じ理由・同じ位置で、レイアウトを測り直させる。
-  // エディターが表示されるモードに入るときだけ実行するため、ここでチャンクは増えない。
   if (isEditorVisible(mode)) void relayoutEditorLazily();
 
-  // スクロール同期は Split でのみ意味を持つ。
-  // 片方の面しか表示されていないときに購読を残さない（N-PERF-05）。
   void setSplitSyncLazily(mode === 'split');
 
-  // Edit の間はプレビューの DOM を作り直していない（表示していない面に対して paint しないため / `document/live.ts`）。
-  // 表示する側へ戻った時点で 1 回だけ描画する。
-  //
-  // Preview と Split の間の移動では再描画しない。
-  // どちらでも面は表示されており、入力内容はその都度反映されている。
-  //
-  // ここに到達した時点で再描画の予約が残っていることがある（入力直後に切り替えた場合）。
-  // ここで再描画するため、その予約は不要になる。
+  // NOTE: Edit の間はプレビューを描画していないため、ここで描画する。
   if (!wasVisible && willBeVisible) {
     cancelLiveRender();
     void renderNow();
   }
 }
 
-/**
- * Split をトグルする（`Ctrl+\`）。
- *
- * VS Code の「エディターを分割」に対応する。Split から抜ける先は Edit である。
- * Preview へ戻すと分割の解除ではなく閲覧側への移動になり、もう一度押しても元の面に戻れない。
- */
 export async function toggleSplit(): Promise<void> {
   await setMode(viewStore.mode === 'split' ? 'edit' : 'split');
 }
 
-/** 表示モードを順送りする（`Ctrl+Shift+M`）。対象は `CYCLE` の 3 つ。 */
 export async function cycleMode(): Promise<void> {
   const at = CYCLE.indexOf(viewStore.mode);
   const next = CYCLE[(at + 1) % CYCLE.length] ?? 'preview';
   await setMode(next);
 }
 
-/**
- * Preview ⇄ 直前の編集モード（`Ctrl+Shift+V`）。
- *
- * 最も使用頻度の高いトグルである。
- * 閲覧と編集の往復が中心ユースケースであるため、最も押しやすいキーを割り当てている。
- */
 export async function togglePreview(): Promise<void> {
   await setMode(viewStore.mode === 'preview' ? lastEditingMode : 'preview');
 }
 
-/**
- * `<html>` に属性を設定する。この値を参照するのは CSS だけである。
- *
- * `data-theme` と同じ形にしてあるため、`themes/` に置いた配色からモードごとの指定も書ける（ADR-0014 の範囲外だが、制限する理由もない）。
- */
 function applyModeAttribute(mode: ViewMode): void {
   document.documentElement.dataset['mxMode'] = mode;
 }
 
-/** プレビューの面が表示されているか。Split でも表示されている。 */
 export function isPreviewVisible(mode: ViewMode): boolean {
   return mode !== 'edit';
 }
 
-/** エディターの面が表示されているか。 */
 export function isEditorVisible(mode: ViewMode): boolean {
   return mode !== 'preview';
 }
@@ -168,12 +96,7 @@ function previewScrollTop(): number {
   return document.querySelector<HTMLElement>(PREVIEW_SELECTOR)?.scrollTop ?? 0;
 }
 
-/**
- * プレビューのスクロールを戻す。
- *
- * `display: none` から戻した直後はレイアウトが未確定であり、`scrollTop` を代入しても上限で切り詰められる。
- * そのため次のフレームで設定し直す。
- */
+/** NOTE: 属性の変更直後はレイアウトが確定していないため、次のフレームで設定し直す。 */
 function restorePreviewScroll(): void {
   const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
   if (!container || previewScroll === 0) return;
@@ -184,7 +107,6 @@ function restorePreviewScroll(): void {
   });
 }
 
-/** テスト用。直前の編集モードとスクロール位置の記憶を初期化する。 */
 export function resetMode(): void {
   lastEditingMode = 'edit';
   previewScroll = 0;
