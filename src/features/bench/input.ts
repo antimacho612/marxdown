@@ -1,13 +1,7 @@
 /** NOTE: 遅延を計測から漏らさないよう、実行時刻ではなく予定時刻を起点にする。 */
 /* NOTE: 並行に実行すると予定の時刻に入力できず、計測が成立しない。 */
 /* eslint-disable no-await-in-loop */
-import {
-  documentStore,
-  getParser,
-  liveRenderDebug,
-  observeLiveRender,
-  type LiveRenderTiming,
-} from '@/features/document';
+import { documentStore, liveRender, type LiveRenderTiming } from '@/features/document';
 import { setMode } from '@/features/mode';
 import { viewStore } from '@/features/view';
 import { previewElement } from '@/lib/preview-element';
@@ -138,7 +132,7 @@ export async function runInputBench(): Promise<void> {
     mode = viewStore.mode;
 
     const startedAt = performance.now();
-    observeLiveRender((timing: LiveRenderTiming) => {
+    liveRender.observer = (timing: LiveRenderTiming) => {
       renders++;
       if (timing.scheduledAt < startedAt) return;
       void nextFrame().then((frameAt) => {
@@ -151,7 +145,7 @@ export async function runInputBench(): Promise<void> {
         });
         return frameAt;
       });
-    });
+    };
 
     const random = seeded(PLAN.seed);
     let cursor = performance.now();
@@ -182,7 +176,7 @@ export async function runInputBench(): Promise<void> {
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   } finally {
-    observeLiveRender(null);
+    liveRender.observer = null;
   }
 
   const report = {
@@ -192,8 +186,7 @@ export async function runInputBench(): Promise<void> {
     diagnostics: {
       renders,
       mode,
-      live: liveRenderDebug(),
-      hasParser: getParser() !== null,
+      live: liveRender.counts,
       hasMeta: documentStore.meta !== null,
       hasContainer: previewElement() !== null,
     },

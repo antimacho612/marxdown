@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { DirEntry, TreeNode } from '@/platform';
 
-import { filterStore, parseExtensions, resetFilter, visibleEntries, visibleTree } from './filter.svelte';
+import { filterStore, parseExtensions, visibleEntries, visibleTree } from './filter.svelte';
 
 function file(name: string): DirEntry {
   return { name, path: `C:/work/${name}`, dir: false };
@@ -27,7 +27,7 @@ function names(entries: readonly DirEntry[]): string[] {
 }
 
 beforeEach(() => {
-  resetFilter();
+  Object.assign(filterStore, { markdownOnly: false, extensionsInput: '', extensionsOpen: false });
 });
 
 describe('parseExtensions', () => {

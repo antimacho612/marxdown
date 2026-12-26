@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { documentStore } from '@/features/document';
+import { noticeStore } from '@/lib/notices.svelte';
 import { DEFAULT_PANES, DEFAULT_SETTINGS, type Bootstrap, type SettingsLoad } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
@@ -44,12 +44,12 @@ function bootstrapWith(settings: Partial<Bootstrap>): Bootstrap {
 
 beforeEach(() => {
   settingsStore.values = DEFAULT_SETTINGS;
-  documentStore.notice = null;
+  noticeStore.current = null;
 });
 
 describe('設定ストア', () => {
   it('設定の値だけを持つ', () => {
-    expect(stateKeys()).toEqual(['values']);
+    expect(stateKeys()).toEqual(['values', 'saved']);
   });
 
   it('bootstrap から同期的に初期化する（IPC 往復を作らない）', () => {
@@ -86,7 +86,7 @@ describe('壊れた settings.json の通知', () => {
   it('消えないエラー通知と「ファイルを開く」を出す', () => {
     reportSettingsProblem({ path: 'C:/conf/settings.json', message: 'expected `,`' });
 
-    const notice = documentStore.notice;
+    const notice = noticeStore.current;
     expect(notice?.level).toBe('error');
     expect(notice?.actions?.map((a) => a.label)).toEqual(['ファイルを開く']);
   });
@@ -96,14 +96,14 @@ describe('壊れた settings.json の通知', () => {
     stubPlatform({ settings: { openSettingsFile } });
 
     reportSettingsProblem({ path: 'C:/conf/settings.json', message: 'expected `,`' });
-    documentStore.notice?.actions?.[0]?.run();
+    noticeStore.current?.actions?.[0]?.run();
 
     expect(openSettingsFile).toHaveBeenCalledOnce();
   });
 
   it('壊れていなければ何も出さない', () => {
     reportSettingsProblem(null);
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
   });
 });
 
@@ -127,7 +127,7 @@ describe('settings.json の読み直し', () => {
     await refreshSettings();
 
     expect(settingsStore.values.theme).toBe('dark');
-    expect(documentStore.notice?.level).toBe('error');
+    expect(noticeStore.current?.level).toBe('error');
   });
 
   it('直ったら壊れている通知を下げる', async () => {
@@ -136,7 +136,7 @@ describe('settings.json の読み直し', () => {
 
     await refreshSettings();
 
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
   });
 
   it('読み直せなくても直前の値のまま動き続ける', async () => {

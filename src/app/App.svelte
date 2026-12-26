@@ -4,6 +4,7 @@
   import { LeftPane, RightPane } from '@/features/panes';
   import { isSatellite, SplitDivider, viewStore } from '@/features/view';
   import { Explorer, TabStrip, Welcome, workspace } from '@/features/workspace';
+  import { noticeStore } from '@/lib/notices.svelte';
 
   import NoticeBar from './NoticeBar.svelte';
   import StatusBar from './StatusBar.svelte';
@@ -18,8 +19,8 @@
 
 <TitleBar center={workspace.tabs.length > 0 ? tabs : undefined} />
 
-{#if documentStore.notice}
-  <NoticeBar notice={documentStore.notice} />
+{#if noticeStore.current}
+  <NoticeBar notice={noticeStore.current} />
 {/if}
 
 {#if !meta && !isSatellite()}

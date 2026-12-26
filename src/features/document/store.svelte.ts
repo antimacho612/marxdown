@@ -13,17 +13,6 @@ export function toMeta(payload: StoredPayload): StoredMeta {
   return { path, eol, bom, encoding, mtimeMs, size, readonly };
 }
 
-export interface NoticeAction {
-  label: string;
-  run: () => void;
-}
-
-export interface Notice {
-  level: 'info' | 'warning' | 'error';
-  message: string;
-  actions?: NoticeAction[];
-}
-
 export const STATUS_MESSAGE_MS = 3000;
 
 /** 行も列も 1 始まりで、Monaco の値をそのまま持つ。 */
@@ -47,7 +36,6 @@ class DocumentStore {
   stats = $state<RenderStats | null>(null);
   textStats = $state<TextStats | null>(null);
   cursor = $state<CursorPosition | null>(null);
-  notice = $state<Notice | null>(null);
 
   #statusMessage = $state<string | null>(null);
 

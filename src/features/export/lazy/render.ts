@@ -11,11 +11,8 @@ export interface RenderOptions {
   baseDir: string;
 }
 
-export async function render(options: RenderOptions): Promise<HTMLElement | null> {
-  const parser = getParser();
-  if (!parser) return null;
-
-  const parsed = await parser.parse(getDocumentText(), getParseOptions());
+export async function render(options: RenderOptions): Promise<HTMLElement> {
+  const parsed = await getParser().parse(getDocumentText(), getParseOptions());
   if (parsed.marp) throw new Error(t.export.marpUnsupported);
   const root = document.createElement('div');
 

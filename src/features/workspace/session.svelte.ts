@@ -4,8 +4,6 @@ import { getPlatform } from '@/platform';
 
 import { workspace } from './workspace.svelte';
 
-let written = '';
-
 /** 表示中のタブ以外は、枠だけを並べて読み込まない。読み込むと表示が一時的に移り、その間に開いたファイルと競合する。 */
 export function restoreSession(paths: readonly string[], active: number): void {
   for (const [index, path] of paths.entries()) {
@@ -15,6 +13,8 @@ export function restoreSession(paths: readonly string[], active: number): void {
 
 export function watchSession(): () => void {
   if (isSatellite()) return noop;
+
+  let written = '';
 
   return $effect.root(() => {
     $effect(() => {
@@ -38,7 +38,3 @@ export function watchSession(): () => void {
 }
 
 function noop(): void {}
-
-export function resetSessionWatch(): void {
-  written = '';
-}

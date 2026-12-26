@@ -1,11 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { render, resetMarkdownIt } from '../pipeline';
-import { loadSyntax, resetSyntax, SYNTAX_NAMES, type SyntaxName } from './syntax';
+import { render } from '../pipeline';
+import { loadSyntax, SYNTAX_NAMES, type SyntaxName } from './syntax';
 
 async function renderWith(text: string, names: readonly string[]): Promise<string> {
   await loadSyntax(names);
-  resetMarkdownIt();
   return render(text, { syntax: names }).html;
 }
 
@@ -23,11 +22,6 @@ const SAMPLES: Record<SyntaxName, { source: string; expected: string | RegExp }>
   subscript: { source: 'H~2~O', expected: '<sub>2</sub>' },
   superscript: { source: 'x^2^', expected: '<sup>2</sup>' },
 };
-
-beforeEach(() => {
-  resetSyntax();
-  resetMarkdownIt();
-});
 
 describe('既定では 1 つも効かない', () => {
   it.each([
@@ -88,8 +82,13 @@ describe('壊れた指定', () => {
     expect(render('本文', { syntax: ['この記法は無い'] }).html).toContain('本文');
   });
 
-  it('読み込む前に描画しても本文は出る', () => {
-    expect(render('H~2~O', { syntax: ['subscript'] }).html).toContain('H~2~O');
+  it('読み込む前に描画しても、読み込んだ後の描画には反映される', async () => {
+    vi.resetModules();
+    const fresh = await import('../pipeline');
+    expect(fresh.render('H~2~O', { syntax: ['subscript'] }).html).toContain('H~2~O');
+
+    await fresh.loadSyntax(['subscript']);
+    expect(fresh.render('H~2~O', { syntax: ['subscript'] }).html).toContain('<sub>2</sub>');
   });
 });
 

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { documentStore } from '@/features/document';
-  import { recentStore, workspace, workspaceRoot } from '@/features/workspace';
+  import { documentStore, recentStore } from '@/features/document';
+  import { workspace, workspaceRoot } from '@/features/workspace';
   import { t } from '@/i18n';
   import { getPlatform } from '@/platform';
 

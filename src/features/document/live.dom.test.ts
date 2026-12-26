@@ -29,18 +29,17 @@ function parsed(): ParseResult {
   };
 }
 
-vi.mock('./opener', () => ({
+vi.mock('./parser', () => ({
   getParser: () => ({
     parse: () => {
       parses++;
       return Promise.resolve(parsed());
     },
-    dispose: () => {},
   }),
   getParseOptions: () => ({ breaks: false, syntax: [] }),
 }));
 
-const { latestOutline, renderNow, resetLiveRender, scheduleLiveRender } = await import('./live');
+const { LiveRenderer } = await import('./live');
 const { previewSurface } = await import('@/features/preview');
 
 const META: DocumentMeta = {
@@ -78,9 +77,10 @@ function paragraphs(): Element[] {
 }
 
 let container: HTMLElement;
+let live: InstanceType<typeof LiveRenderer>;
 
 beforeEach(async () => {
-  resetLiveRender();
+  live = new LiveRenderer();
   document.body.innerHTML = '<div id="mx-preview"></div>';
   const found = document.querySelector<HTMLElement>('#mx-preview');
   if (!found) throw new Error('#mx-preview が無い');
@@ -103,7 +103,7 @@ describe('再描画とスクロール位置 (#148 / #159)', () => {
   it('文書の長さが変わらない入力では、スクロール位置が一度も変わらない', async () => {
     texts[3] = '段落 3 を編集';
 
-    await renderNow();
+    await live.renderNow();
     await flushIdle();
 
     expect(container.scrollTop).toBe(700);
@@ -115,7 +115,7 @@ describe('再描画とスクロール位置 (#148 / #159)', () => {
     const before = paragraphs();
     texts[3] = '段落 3 を編集';
 
-    await renderNow();
+    await live.renderNow();
 
     const after = paragraphs();
     expect(after.filter((p, index) => p === before[index])).toHaveLength(BLOCKS - 1);
@@ -126,7 +126,7 @@ describe('再描画とスクロール位置 (#148 / #159)', () => {
     const before = paragraphs();
     texts.push('段落 5');
 
-    await renderNow();
+    await live.renderNow();
 
     expect(container.scrollTop).toBe(700);
     expect(paragraphs().slice(0, BLOCKS)).toEqual(before);
@@ -140,8 +140,8 @@ describe('latestOutline', () => {
     viewStore.mode = 'edit';
     headings = [HEADING];
 
-    scheduleLiveRender();
-    const outline = await latestOutline();
+    live.schedule();
+    const outline = await live.latestOutline();
 
     expect(parses).toBe(1);
     expect(outline).toEqual([HEADING]);
@@ -150,7 +150,7 @@ describe('latestOutline', () => {
   it('本文が変わっていなければパースしない', async () => {
     viewStore.mode = 'edit';
 
-    await latestOutline();
+    await live.latestOutline();
 
     expect(parses).toBe(0);
   });
@@ -158,8 +158,8 @@ describe('latestOutline', () => {
   it('Split で予約中の再描画は前倒しし、2 回パースしない', async () => {
     headings = [HEADING];
 
-    scheduleLiveRender();
-    const outline = await latestOutline();
+    live.schedule();
+    const outline = await live.latestOutline();
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     expect(parses).toBe(1);
@@ -170,9 +170,9 @@ describe('latestOutline', () => {
     viewStore.mode = 'edit';
     headings = [HEADING];
 
-    scheduleLiveRender();
-    const running = renderNow();
-    const outline = await latestOutline();
+    live.schedule();
+    const running = live.renderNow();
+    const outline = await live.latestOutline();
     await running;
 
     expect(parses).toBe(1);
@@ -182,8 +182,8 @@ describe('latestOutline', () => {
   it('Preview ではパースしない', async () => {
     viewStore.mode = 'preview';
 
-    scheduleLiveRender();
-    await latestOutline();
+    live.schedule();
+    await live.latestOutline();
 
     expect(parses).toBe(0);
   });

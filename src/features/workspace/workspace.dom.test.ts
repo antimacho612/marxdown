@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { configureOpener, documentStore, setDirty, type StoredMeta } from '@/features/document';
+import { documentStore, setDirty, type StoredMeta } from '@/features/document';
 import { initWindowRole, viewStore } from '@/features/view';
-import type { MarkdownParser } from '@/markdown/parser';
+import { noticeStore } from '@/lib/notices.svelte';
 import { getPlatform, type DocumentPayload, type Platform, type RecentEntry } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
-import { recentHooks } from './opened';
-import { workspace, type Tab } from './workspace.svelte';
+import { closeAllTabs } from '../../../tests/workspace';
+import { workspace, Workspace, type Tab } from './workspace.svelte';
+
+vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
 
 let confirmDiscard: Mock<Platform['lifecycle']['confirmDiscard']>;
 
@@ -19,22 +21,7 @@ function payload(path: string): DocumentPayload {
   return { path, content, eol: 'lf', bom: false, encoding: 'utf8', mtimeMs: 1, size: content.length, readonly: false };
 }
 
-function fakeParser(): MarkdownParser {
-  return {
-    parse: (text) =>
-      Promise.resolve({
-        blocks: [`<p>${text.length}</p>`],
-        outline: [],
-        frontMatter: null,
-        frontMatterHtml: null,
-        parseMs: 0.1,
-        textStats: { chars: text.length, words: 1, readingMinutes: 1 },
-      }),
-    dispose: () => {},
-  };
-}
-
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     cb(0);
     return 0;
@@ -63,8 +50,7 @@ beforeEach(() => {
   documentStore.meta = null;
   documentStore.eolOverride = null;
   setDirty(false);
-  workspace.reset();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
+  await closeAllTabs();
 });
 
 afterEach(() => {
@@ -354,6 +340,7 @@ describe('閉じる（続き）', () => {
   });
 
   it('閉じたタブを開き直せる (Ctrl+Shift+T)', async () => {
+    const workspace = new Workspace();
     await workspace.openHere('C:/work/a.md');
     await workspace.openPath('C:/work/b.md');
     await workspace.close(workspace.activeId ?? 0);
@@ -453,7 +440,7 @@ describe('外部で削除・リネームされたタブ', () => {
     expect(documentStore.meta?.path).toBe('C:/work/b.md');
     expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual(['C:/work/b.md']);
     expect(workspace.active?.text).toBe('# b\n');
-    expect(documentStore.notice?.level).toBe('error');
+    expect(noticeStore.current?.level).toBe('error');
   });
 
   it('未保存のタブは読み直さないので、消えていても切り替えられる', async () => {

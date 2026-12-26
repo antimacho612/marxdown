@@ -5,6 +5,7 @@ import { DocumentSession, documentStore } from '@/features/document';
 import type { EditScope } from '@/features/editor';
 import { previewSurface } from '@/features/preview';
 import { viewStore } from '@/features/view';
+import { noticeStore } from '@/lib/notices.svelte';
 import type { Bootstrap, DocumentMeta } from '@/platform';
 
 const mountEditorLazily = vi.fn(() => Promise.resolve());
@@ -18,7 +19,7 @@ vi.mock('@/features/editor', () => ({
   setSplitSyncLazily: (on: boolean) => setSplitSyncLazily(on),
 }));
 
-const { cycleMode, decideInitialMode, initMode, mountInitialEditor, resetMode, setMode, togglePreview, toggleSplit } =
+const { cycleMode, decideInitialMode, initMode, mountInitialEditor, setMode, togglePreview, toggleSplit } =
   await import('./mode');
 
 function meta(overrides: Partial<DocumentMeta> = {}): DocumentMeta {
@@ -54,7 +55,6 @@ function bootstrap(overrides: Partial<Bootstrap> = {}): Bootstrap {
 beforeEach(async () => {
   mountEditorLazily.mockClear();
   setEditScopeLazily.mockClear();
-  resetMode();
   document.body.innerHTML = '<div id="mx-preview"></div>';
   await show(documentStore.session);
   initMode('preview');
@@ -264,7 +264,7 @@ describe('表示の切り替えを待つ間の操作', () => {
     await edit;
     expect(viewStore.mode).toBe('preview');
     expect(document.documentElement.dataset['mxMode']).toBe('preview');
-    expect(documentStore.notice?.level).toBe('error');
+    expect(noticeStore.current?.level).toBe('error');
 
     await setMode('edit');
     expect(viewStore.mode).toBe('edit');

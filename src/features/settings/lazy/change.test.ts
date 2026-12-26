@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { documentStore } from '@/features/document';
+import { noticeStore } from '@/lib/notices.svelte';
 import { DEFAULT_SETTINGS, type Settings } from '@/platform';
 
 import { stubPlatform } from '../../../../tests/platform';
@@ -16,7 +16,7 @@ function stubWrite(impl: (patch: Record<string, unknown>) => Promise<Settings>) 
 
 beforeEach(() => {
   settingsStore.values = DEFAULT_SETTINGS;
-  documentStore.notice = null;
+  noticeStore.current = null;
   document.documentElement.removeAttribute('style');
   delete document.documentElement.dataset['theme'];
 });
@@ -83,7 +83,7 @@ describe('設定の変更 (F-CONF-05)', () => {
     changeSetting('theme', 'dark');
     await flushSettingWrites();
 
-    expect(documentStore.notice?.level).toBe('error');
-    expect(documentStore.notice?.message).toBe('settings.json を読み込めないため、設定を保存できません');
+    expect(noticeStore.current?.level).toBe('error');
+    expect(noticeStore.current?.message).toBe('settings.json を読み込めないため、設定を保存できません');
   });
 });

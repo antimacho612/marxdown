@@ -1,17 +1,21 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { noticeStore } from '@/lib/notices.svelte';
 import type { DocumentMeta, SaveResult, WriteRequest } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
+import { emptySession } from './session.svelte';
 import { documentStore } from './store.svelte';
-import { resetDocumentText, setDocumentText } from './text';
+import { detachEditor, setDocumentText } from './text';
 
-const rereadPath = vi.fn((_session: unknown, _path: string) => Promise.resolve({ parseMs: 0, paintMs: 0, blocks: 1 }));
+const readAndOpen = vi.fn((_session: unknown, _path: string) => Promise.resolve({ parseMs: 0, paintMs: 0, blocks: 1 }));
 
-vi.mock('./open', () => ({
-  rereadPath: (session: unknown, path: string) => rereadPath(session, path),
-  describeOpenError: String,
+vi.mock('./load', () => ({
+  canReread: () => true,
+  isOpened: () => true,
+  readAndOpen: (session: unknown, path: string) => readAndOpen(session, path),
+  rereadOptions: () => ({}),
 }));
 
 const { markDirty, setDirty } = await import('./dirty');
@@ -48,12 +52,13 @@ beforeEach(() => {
   writes = [];
   picked = null;
   result = { status: 'saved', mtimeMs: 2000, size: 20 };
-  rereadPath.mockClear();
-  resetDocumentText();
+  readAndOpen.mockClear();
+  detachEditor();
+  documentStore.session = emptySession();
   documentStore.meta = { ...META };
   setDirty(false);
   documentStore.eolOverride = null;
-  documentStore.notice = null;
+  noticeStore.current = null;
   documentStore.statusMessage = null;
   stubDisk();
 });
@@ -125,7 +130,7 @@ describe('保存に成功したとき', () => {
 
   it('通知を出さない（うるさくしない）', async () => {
     await saveCurrent();
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
   });
 });
 
@@ -137,7 +142,7 @@ describe('衝突したとき (N-REL-02)', () => {
   it('消えない警告を出し、上書きと再読み込みを選ばせる', async () => {
     await saveCurrent();
 
-    const notice = documentStore.notice;
+    const notice = noticeStore.current;
     expect(notice?.level).toBe('warning');
     expect(notice?.actions?.map((a) => a.label)).toHaveLength(2);
   });
@@ -152,7 +157,7 @@ describe('衝突したとき (N-REL-02)', () => {
     await saveCurrent();
     result = { status: 'saved', mtimeMs: 12_345, size: 5 };
 
-    documentStore.notice?.actions?.[0]?.run();
+    noticeStore.current?.actions?.[0]?.run();
     await vi.waitFor(() => expect(writes).toHaveLength(2));
 
     expect(writes[1]?.expectedMtimeMs).toBe(9999);
@@ -161,7 +166,7 @@ describe('衝突したとき (N-REL-02)', () => {
   it('選ばなければ何も起きない', async () => {
     await saveCurrent();
     expect(writes).toHaveLength(1);
-    expect(documentStore.notice).not.toBeNull();
+    expect(noticeStore.current).not.toBeNull();
   });
 });
 
@@ -189,14 +194,14 @@ describe('名前を付けて保存 (F-EDIT-02)', () => {
   it('保存できたら、その先を開き直す', async () => {
     picked = 'C:/notes/b.md';
     await saveAs();
-    expect(rereadPath).toHaveBeenCalledWith(documentStore.session, 'C:/notes/b.md');
+    expect(readAndOpen).toHaveBeenCalledWith(documentStore.session, 'C:/notes/b.md');
   });
 
   it('衝突したら開き直さない', async () => {
     picked = 'C:/notes/b.md';
     result = { status: 'conflict', diskMtimeMs: 1 };
     await saveAs();
-    expect(rereadPath).not.toHaveBeenCalled();
+    expect(readAndOpen).not.toHaveBeenCalled();
   });
 
   it('まだ保存していない文書では、Ctrl+S が名前を訊きに行く', async () => {

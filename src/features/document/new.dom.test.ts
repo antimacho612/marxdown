@@ -1,35 +1,23 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recentHooks, recentStore, workspace } from '@/features/workspace';
-import type { MarkdownParser } from '@/markdown/parser';
+import { workspace } from '@/features/workspace';
+import { noticeStore } from '@/lib/notices.svelte';
 
 import { stubPlatform } from '../../../tests/platform';
+import { closeAllTabs } from '../../../tests/workspace';
+import { recentStore } from './recent.svelte';
 
-const { configureOpener } = await import('./opener');
+vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
+
 const { documentStore } = await import('./store.svelte');
 const { setDirty } = await import('./dirty');
-
-function fakeParser(): MarkdownParser {
-  return {
-    parse: (text) =>
-      Promise.resolve({
-        blocks: [`<p>${text.length}</p>`],
-        outline: [],
-        frontMatter: null,
-        frontMatterHtml: null,
-        parseMs: 0.1,
-        textStats: { chars: text.length, words: 0, readingMinutes: 1 },
-      }),
-    dispose: () => {},
-  };
-}
 
 const pushRecent = vi.fn(() => Promise.resolve([]));
 const watchPath = vi.fn(() => Promise.resolve());
 const confirmDiscard = vi.fn(() => Promise.resolve('discard' as const));
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     cb(0);
     return 0;
@@ -38,7 +26,7 @@ beforeEach(() => {
 
   document.body.innerHTML = '<div id="mx-preview"></div>';
   documentStore.meta = null;
-  documentStore.notice = null;
+  noticeStore.current = null;
   documentStore.statusMessage = null;
   documentStore.eolOverride = null;
   setDirty(false);
@@ -49,8 +37,7 @@ beforeEach(() => {
   confirmDiscard.mockClear();
 
   stubPlatform({ files: { pushRecent, watchPath }, lifecycle: { confirmDiscard, setDirty: () => Promise.resolve() } });
-  workspace.reset();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
+  await closeAllTabs();
 });
 
 describe('新規ファイル', () => {

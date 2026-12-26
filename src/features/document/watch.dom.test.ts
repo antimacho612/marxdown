@@ -1,16 +1,19 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recentHooks, recentStore, workspace } from '@/features/workspace';
+import { workspace } from '@/features/workspace';
 import { t } from '@/i18n';
-import type { MarkdownParser } from '@/markdown/parser';
+import { noticeStore } from '@/lib/notices.svelte';
 import type { DocumentPayload, FileChange } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
+import { closeAllTabs } from '../../../tests/workspace';
 import { setDirty } from './dirty';
-import { configureOpener } from './opener';
+import { recentStore } from './recent.svelte';
 import { documentStore } from './store.svelte';
 import { installFileWatch } from './watch';
+
+vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
 
 function payload(path: string, content = '# hello\n'): DocumentPayload {
   return {
@@ -22,21 +25,6 @@ function payload(path: string, content = '# hello\n'): DocumentPayload {
     mtimeMs: 1,
     size: content.length,
     readonly: false,
-  };
-}
-
-function fakeParser(): MarkdownParser {
-  return {
-    parse: (text) =>
-      Promise.resolve({
-        blocks: [`<p>${text.length}</p>`],
-        outline: [],
-        frontMatter: null,
-        frontMatterHtml: null,
-        parseMs: 0.5,
-        textStats: { chars: text.length, words: 1, readingMinutes: 1 },
-      }),
-    dispose: () => {},
   };
 }
 
@@ -71,7 +59,7 @@ function changed(path: string, kind: FileChange['kind'] = 'modified'): FileChang
   return { path, mtimeMs: 2, kind };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     cb(0);
     return 0;
@@ -80,13 +68,12 @@ beforeEach(() => {
 
   document.body.innerHTML = '<div id="mx-preview"></div>';
   documentStore.meta = null;
-  documentStore.notice = null;
+  noticeStore.current = null;
   documentStore.statusMessage = null;
   setDirty(false);
   recentStore.entries = [];
 
-  workspace.reset();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
+  await closeAllTabs();
 });
 
 describe('外部変更の自動反映', () => {
@@ -98,7 +85,7 @@ describe('外部変更の自動反映', () => {
     h.emit(changed('C:/work/a.md'));
     await vi.waitFor(() => expect(documentStore.statusMessage).toBe(t.open.reloadedExternal));
 
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
     expect(h.readDocument).toHaveBeenCalledWith('C:/work/a.md', undefined);
   });
 
@@ -117,14 +104,14 @@ describe('外部変更の自動反映', () => {
     const h = install();
     await workspace.openHere('C:/work/a.md');
     h.readDocument.mockClear();
-    documentStore.notice = null;
+    noticeStore.current = null;
     documentStore.statusMessage = null;
 
     h.emit(changed('C:/work/a.md', 'removed'));
     await Promise.resolve();
 
     expect(h.readDocument).not.toHaveBeenCalled();
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
     expect(documentStore.statusMessage).toBeNull();
     expect(documentStore.meta?.path).toBe('C:/work/a.md');
   });
@@ -173,9 +160,9 @@ describe('編集中に外部変更が来たとき', () => {
 
     // NOTE: `notice` にリテラルを代入すると、以降の型が `null` に狭まる。
     h.emit(changed('C:/work/a.md'));
-    await vi.waitFor(() => expect(documentStore.notice).not.toBeNull());
+    await vi.waitFor(() => expect(noticeStore.current).not.toBeNull());
 
-    const notice = documentStore.notice;
+    const notice = noticeStore.current;
     expect(h.readDocument).not.toHaveBeenCalled();
     expect(notice).toMatchObject({ level: 'warning', message: t.open.changedExternally });
   });
@@ -187,9 +174,9 @@ describe('編集中に外部変更が来たとき', () => {
     h.readDocument.mockClear();
 
     h.emit(changed('C:/work/a.md'));
-    await vi.waitFor(() => expect(documentStore.notice?.actions).toHaveLength(2));
+    await vi.waitFor(() => expect(noticeStore.current?.actions).toHaveLength(2));
 
-    documentStore.notice?.actions?.[0]?.run();
+    noticeStore.current?.actions?.[0]?.run();
     await vi.waitFor(() => expect(h.readDocument).toHaveBeenCalledWith('C:/work/a.md', undefined));
     expect(documentStore.isDirty).toBe(false);
   });
@@ -201,10 +188,10 @@ describe('編集中に外部変更が来たとき', () => {
     h.readDocument.mockClear();
 
     h.emit(changed('C:/work/a.md'));
-    await vi.waitFor(() => expect(documentStore.notice?.actions).toHaveLength(2));
+    await vi.waitFor(() => expect(noticeStore.current?.actions).toHaveLength(2));
 
-    documentStore.notice?.actions?.[1]?.run();
-    expect(documentStore.notice).toBeNull();
+    noticeStore.current?.actions?.[1]?.run();
+    expect(noticeStore.current).toBeNull();
     expect(documentStore.isDirty).toBe(true);
     expect(h.readDocument).not.toHaveBeenCalled();
   });

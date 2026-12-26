@@ -2,14 +2,15 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { configureOpener, setDirty, setDocumentText } from '@/features/document';
-import type { MarkdownParser } from '@/markdown/parser';
+import { setDirty, setDocumentText } from '@/features/document';
 import type { DocumentPayload, WriteRequest } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
-import { recentHooks } from './opened';
+import { closeAllTabs } from '../../../tests/workspace';
 import { saveThenCloseWindow, saveThenQuit, watchUnsaved } from './unsaved.svelte';
 import { workspace } from './workspace.svelte';
+
+vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
 
 let calls: string[];
 let disk: Map<string, string>;
@@ -22,21 +23,6 @@ function payload(path: string): DocumentPayload {
   return { path, content, eol: 'lf', bom: false, encoding: 'utf8', mtimeMs: 1, size: content.length, readonly: false };
 }
 
-function fakeParser(): MarkdownParser {
-  return {
-    parse: () =>
-      Promise.resolve({
-        blocks: [],
-        outline: [],
-        frontMatter: null,
-        frontMatterHtml: null,
-        parseMs: 0.1,
-        textStats: { chars: 0, words: 0, readingMinutes: 0 },
-      }),
-    dispose: () => {},
-  };
-}
-
 function edit(text: string): void {
   setDocumentText(text);
   setDirty(true);
@@ -47,13 +33,13 @@ function dirtyReports(): string[] {
   return calls.filter((call) => call.startsWith('dirty:'));
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     cb(0);
     return 0;
   });
   document.body.innerHTML = '<div id="mx-preview"></div>';
-  workspace.reset();
+  await closeAllTabs();
   calls = [];
   disk = new Map();
   picked = null;
@@ -87,15 +73,6 @@ beforeEach(() => {
       },
     },
   });
-
-  configureOpener({
-    parser: fakeParser(),
-    softBreak: () => false,
-    syntax: () => ({}),
-    frontMatter: () => 'hidden',
-    marpThemes: () => [],
-    ...recentHooks(),
-  } as unknown as Parameters<typeof configureOpener>[0]);
 
   stopWatch = watchUnsaved();
 });

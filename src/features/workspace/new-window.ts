@@ -1,6 +1,7 @@
-import { documentStore, getDocumentText, scrollTopOf, type StoredMeta } from '@/features/document';
+import { getDocumentText, scrollTopOf, type StoredMeta } from '@/features/document';
 import { viewStore } from '@/features/view';
 import { t } from '@/i18n';
+import { noticeStore } from '@/lib/notices.svelte';
 import { getPlatform, type Eol, type ViewMode } from '@/platform';
 
 import { isShown, workspace, type Tab } from './workspace.svelte';
@@ -60,7 +61,7 @@ async function prepareHandoff(tab: Tab, unsaved: Unsaved | null): Promise<Handof
 
   const text = unsaved?.text ?? null;
   if (unsaved === null || text === null) {
-    documentStore.notice = { level: 'warning', message: t.window.textUnavailable };
+    noticeStore.current = { level: 'warning', message: t.window.textUnavailable };
     return null;
   }
 
@@ -69,7 +70,7 @@ async function prepareHandoff(tab: Tab, unsaved: Unsaved | null): Promise<Handof
   try {
     return { transfer: await getPlatform().windows.stashTransfer(JSON.stringify(payload)) };
   } catch {
-    documentStore.notice = { level: 'error', message: t.window.failed };
+    noticeStore.current = { level: 'error', message: t.window.failed };
     return null;
   }
 }
@@ -79,7 +80,7 @@ export async function takeTabTransfer(id: number): Promise<TabTransfer | null> {
     const raw = await getPlatform().windows.takeTransfer(id);
     return raw === null ? null : (JSON.parse(raw) as TabTransfer);
   } catch {
-    documentStore.notice = { level: 'error', message: t.window.moveFailed };
+    noticeStore.current = { level: 'error', message: t.window.moveFailed };
     return null;
   }
 }
@@ -100,7 +101,7 @@ async function spawnSatellite(options: {
     await getPlatform().windows.openSatellite(options);
     return true;
   } catch {
-    documentStore.notice = { level: 'error', message: t.window.failed };
+    noticeStore.current = { level: 'error', message: t.window.failed };
     return false;
   }
 }

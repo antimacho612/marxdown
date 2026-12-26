@@ -1,5 +1,5 @@
-import { documentStore } from '@/features/document';
 import { t } from '@/i18n';
+import { noticeStore } from '@/lib/notices.svelte';
 import { getPlatform, type GhostColors, type TabArrival, type TabDragGhost } from '@/platform';
 
 import { handOff, takeTabTransfer, type TabTransfer } from '../new-window';
@@ -11,7 +11,7 @@ export async function moveTabToWindow(id: number, target: string): Promise<boole
       await getPlatform().windows.sendTabToWindow(target, handoff);
       return true;
     } catch {
-      documentStore.notice = { level: 'error', message: t.window.moveFailed };
+      noticeStore.current = { level: 'error', message: t.window.moveFailed };
       return false;
     }
   });

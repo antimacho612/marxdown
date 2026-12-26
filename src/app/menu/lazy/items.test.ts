@@ -2,9 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { registerAppCommands } from '@/app/commands';
-import { documentStore } from '@/features/document';
+import { documentStore, recentStore } from '@/features/document';
 import { initWindowRole, viewStore } from '@/features/view';
-import { recentStore } from '@/features/workspace';
 import type { DocumentMeta } from '@/platform';
 
 import { buildMenu, MENU_RECENT_SHOWN, type MenuAction, type MenuGroup, type MenuItem } from './items';

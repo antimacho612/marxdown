@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { documentStore } from '@/features/document';
+import { noticeStore } from '@/lib/notices.svelte';
 import type { Platform } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
@@ -42,9 +43,6 @@ beforeEach(() => {
     currentPath: () => documentStore.meta?.path ?? '',
     open: (path, anchor) => void openPathSpy(path, anchor === undefined ? {} : { anchor }),
     openInNewWindow: (path) => void openInNewWindowSpy(path),
-    notify: (notice) => {
-      documentStore.notice = notice;
-    },
   });
 
   documentStore.meta = {
@@ -56,7 +54,7 @@ beforeEach(() => {
     size: 1,
     readonly: false,
   };
-  documentStore.notice = null;
+  noticeStore.current = null;
 });
 
 afterEach(() => {
@@ -135,7 +133,7 @@ describe('リンククリックの分岐', () => {
 
     expect(spies.openLocalFile).not.toHaveBeenCalled();
 
-    const notice = documentStore.notice;
+    const notice = noticeStore.current;
     expect(notice?.level).toBe('info');
     expect(notice?.actions?.map((a) => a.label)).toEqual(['開く', 'エクスプローラーで表示']);
 
@@ -157,7 +155,7 @@ describe('リンククリックの分岐', () => {
     expect(spies.openExternal).not.toHaveBeenCalled();
     expect(spies.openLocalFile).not.toHaveBeenCalled();
     expect(openPathSpy).not.toHaveBeenCalled();
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
   });
 
   it('どの分岐でも既定動作を止める（ページ遷移させない / N-SEC-04）', () => {

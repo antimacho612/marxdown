@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import { noticeStore } from '@/lib/notices.svelte';
 import { getPlatform } from '@/platform';
 
 import { reloadCurrent } from './open';
@@ -9,8 +10,8 @@ let reloading = false;
 /** 読み込み中に届いた変更は、終わった後に読み直す。 */
 let missedChange = false;
 
-export function installFileWatch(): void {
-  getPlatform().files.onFileChanged((change) => {
+export function installFileWatch(): () => void {
+  return getPlatform().files.onFileChanged((change) => {
     // 開き直した直後に、前のファイルのイベントが遅れて届くことがある。
     if (change.path !== documentStore.meta?.path) return;
 
@@ -27,12 +28,12 @@ export function installFileWatch(): void {
 }
 
 function offerReloadChoice(): void {
-  documentStore.notice = {
+  noticeStore.current = {
     level: 'warning',
     message: t.open.changedExternally,
     actions: [
       { label: t.open.reloadAction, run: () => void discardAndReload() },
-      { label: t.open.ignoreAction, run: () => (documentStore.notice = null) },
+      { label: t.open.ignoreAction, run: () => (noticeStore.current = null) },
     ],
   };
 }

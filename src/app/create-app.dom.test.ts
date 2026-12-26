@@ -6,31 +6,25 @@ import type * as editor from '@/features/editor';
 import { settingsStore } from '@/features/settings';
 import { workspace } from '@/features/workspace';
 import { t } from '@/i18n';
-import { resetShortcuts } from '@/lib/shortcuts';
-import { DEFAULT_PANES, DEFAULT_SETTINGS, type Bootstrap, type DocumentPayload } from '@/platform';
+import { noticeStore } from '@/lib/notices.svelte';
+import {
+  DEFAULT_PANES,
+  DEFAULT_SETTINGS,
+  getPlatform,
+  setPlatform,
+  type Bootstrap,
+  type DocumentPayload,
+} from '@/platform';
 
 import { stubPlatform } from '../../tests/platform';
-import { startup } from './bootstrap';
+import { closeAllTabs } from '../../tests/workspace';
+import { createApp, type App } from './create-app';
+import { beforePaint } from './startup/before-paint';
 
 /** NOTE: Monaco の動的 import がテストの終了後に始まると、環境の破棄後のモジュール解決になり失敗する。 */
 vi.mock('@/features/editor', async (importOriginal) => ({
   ...(await importOriginal<typeof editor>()),
   preloadEditor: () => Promise.resolve(),
-}));
-
-vi.mock('@/markdown/parser', () => ({
-  createParser: () => ({
-    parse: (text: string) =>
-      Promise.resolve({
-        blocks: [`<p>${String(text.length)}</p>`],
-        outline: [],
-        frontMatter: null,
-        frontMatterHtml: null,
-        parseMs: 0.1,
-        textStats: { chars: text.length, words: 1, readingMinutes: 1 },
-      }),
-    dispose: () => {},
-  }),
 }));
 
 const BROKEN = { path: 'C:\\conf\\settings.json', message: 'expected `,`' };
@@ -62,25 +56,33 @@ function bootstrapWith(patch: Partial<Bootstrap>): Bootstrap {
   };
 }
 
+let app: App | null = null;
+
+async function start(renderShell = () => {}): Promise<void> {
+  app = createApp(getPlatform());
+  await app.start(renderShell);
+}
+
 function startWith(bootstrap: Bootstrap): void {
   stubPlatform({ lifecycle: { getBootstrap: () => bootstrap } });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   document.body.replaceChildren();
   const preview = document.createElement('div');
   preview.id = 'mx-preview';
   document.body.append(preview);
-  documentStore.notice = null;
+  noticeStore.current = null;
   documentStore.statusMessage = null;
-  workspace.reset();
+  await closeAllTabs();
   settingsStore.values = DEFAULT_SETTINGS;
   document.documentElement.removeAttribute('style');
   delete document.documentElement.dataset['theme'];
 });
 
 afterEach(() => {
-  resetShortcuts();
+  app?.dispose();
+  app = null;
 });
 
 function documentAt(path: string): DocumentPayload {
@@ -117,7 +119,7 @@ describe('2 枚目以降のタブ', () => {
     });
     startWith(bootstrap);
 
-    await startup(() => {});
+    await start();
 
     await vi.waitFor(() => {
       expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md']);
@@ -132,7 +134,7 @@ describe('2 枚目以降のタブ', () => {
     });
     startWith(bootstrap);
 
-    await startup(() => {});
+    await start();
 
     await vi.waitFor(() => {
       expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md', 'C:/notes/c.md']);
@@ -155,7 +157,7 @@ describe('2 枚目以降のタブ', () => {
       },
     });
 
-    await startup(() => {});
+    await start();
 
     await vi.waitFor(() => {
       expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual([
@@ -193,7 +195,7 @@ describe('2 枚目以降のタブ', () => {
       },
     });
 
-    await startup(() => {});
+    await start();
 
     await vi.waitFor(() => {
       expect(workspace.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md', null, null]);
@@ -221,9 +223,9 @@ describe('startup', () => {
       }),
     );
 
-    await startup(() => {});
+    await start();
 
-    expect(documentStore.notice?.message).toBe(t.settings.broken);
+    expect(noticeStore.current?.message).toBe(t.settings.broken);
   });
 
   it('本文を描くより前に、設定が見た目へ当たっている', async () => {
@@ -234,7 +236,7 @@ describe('startup', () => {
       }),
     );
 
-    await startup(() => {
+    await start(() => {
       seen.push(document.documentElement.dataset['theme']);
       seen.push(document.documentElement.style.getPropertyValue('--mx-content-width'));
     });
@@ -251,11 +253,81 @@ describe('startup', () => {
       }),
     );
 
-    await startup(() => {
+    await start(() => {
       seen.push(document.querySelector<HTMLStyleElement>('style#mx-preview-theme')?.textContent ?? '');
     });
 
     expect(seen[0]).toContain("[data-mx-theme='mine']");
     expect(seen[0]).toContain('--mx-color-bg: #101010;');
+  });
+});
+
+describe('起動の 3 段', () => {
+  it('描画の前の段は、IPC を呼ばない', () => {
+    const calls: string[] = [];
+    const recorded = <T extends object>(service: T, name: string): T =>
+      new Proxy(service, {
+        get: (target, key, receiver) => {
+          calls.push(`${name}.${String(key)}`);
+          return Reflect.get(target, key, receiver) as unknown;
+        },
+      });
+    const { kind, ...services } = getPlatform();
+    setPlatform({
+      kind,
+      ...(Object.fromEntries(
+        Object.entries(services).map(([name, service]) => [name, recorded(service, name)]),
+      ) as typeof services),
+    });
+    const stops: (() => void)[] = [];
+
+    beforePaint(bootstrapWith({ document: documentAt('C:/notes/a.md'), workspaceRoot: 'C:/notes' }), (stop) =>
+      stops.push(stop),
+    );
+    for (const stop of stops) stop();
+
+    expect(calls).toEqual([]);
+  });
+
+  it('Rust 側の通知は、`ready()` の後に購読する', async () => {
+    const order: string[] = [];
+    const subscribe = (name: string) => () => {
+      order.push(name);
+      return () => {};
+    };
+    stubPlatform({
+      files: { onFileChanged: subscribe('files') },
+      settings: { onSettingsChanged: subscribe('settings') },
+      lifecycle: {
+        getBootstrap: () => bootstrapWith({}),
+        onSaveAndQuit: subscribe('quit'),
+        ready: () => {
+          order.push('ready');
+          return Promise.resolve();
+        },
+      },
+    });
+
+    await start(() => order.push('shell'));
+
+    expect(order.slice(0, 2)).toEqual(['shell', 'ready']);
+    expect(order.slice(2).toSorted()).toEqual(['files', 'quit', 'settings']);
+  });
+
+  it('破棄すると、キーと購読が外れる', async () => {
+    const stopped = vi.fn();
+    startWith(bootstrapWith({}));
+    stubPlatform({ files: { onFileChanged: () => stopped } });
+    await start();
+    const press = (): boolean =>
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '\\', ctrlKey: true, bubbles: true, cancelable: true }),
+      );
+    expect(press()).toBe(false);
+
+    app?.dispose();
+
+    expect(stopped).toHaveBeenCalledOnce();
+    expect(press()).toBe(true);
   });
 });

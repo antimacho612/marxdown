@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { documentStore } from '@/features/document';
 import { t } from '@/i18n';
+import { noticeStore } from '@/lib/notices.svelte';
 
 import { applyPreviewTheme, awaitPreviewTheme, enableThemeNotices, primePreviewTheme } from './index';
 
@@ -11,7 +11,7 @@ function style(): HTMLStyleElement | null {
 }
 
 beforeEach(() => {
-  documentStore.notice = null;
+  noticeStore.current = null;
 });
 
 describe('bootstrap 由来の配色 (ADR-0014)', () => {
@@ -47,11 +47,11 @@ describe('bootstrap 由来の配色 (ADR-0014)', () => {
     applyPreviewTheme('escaping');
 
     expect(style()?.textContent).toBe('');
-    expect(documentStore.notice, '起動中は出さない').toBeNull();
+    expect(noticeStore.current, '起動中は出さない').toBeNull();
 
     enableThemeNotices();
 
-    expect(documentStore.notice?.message).toBe(t.themes.rejected);
-    expect(documentStore.notice?.level).toBe('warning');
+    expect(noticeStore.current?.message).toBe(t.themes.rejected);
+    expect(noticeStore.current?.level).toBe('warning');
   });
 });

@@ -2,7 +2,7 @@
  * NOTE: Preview へ切り替えても、Undo 履歴を保つため破棄しない。
  * Monaco は EOL を推定するため、LF を明示して読み書きしないと CRLF が混ざる（N-CMP-03）。
  */
-import { attachEditor, getDocumentText, isTextDirty, scheduleLiveRender, setDirty } from '@/features/document';
+import { attachEditor, getDocumentText, isTextDirty, liveRender, setDirty } from '@/features/document';
 import { settingsStore } from '@/features/settings';
 import { attachEditorScrollPort, startScrollSync, stopScrollSync } from '@/features/view';
 
@@ -68,7 +68,7 @@ function createTabModel(documentId: string, text: string): TabModel {
       // 表示していないモデルの変更は無視する。
       if (model !== currentModel()) return;
       setDirty(model.getAlternativeVersionId() !== entry.cleanVersionId);
-      scheduleLiveRender();
+      liveRender.schedule();
     }),
   };
   return entry;

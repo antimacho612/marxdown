@@ -8,10 +8,39 @@ import { viewStore } from '@/features/view';
 
 const EDITOR_SELECTOR = '#mx-editor';
 
-let closePreview: (() => void) | null = null;
+export class Find {
+  #closePreview: (() => void) | null = null;
 
-/** NOTE: 開いたことが無いのに閉じる処理を呼ぶと、`editor` チャンクが読み込まれる。 */
-let editorSearchOpened = false;
+  /** NOTE: 開いたことが無いのに閉じる処理を呼ぶと、`editor` チャンクが読み込まれる。 */
+  #editorSearchOpened = false;
+
+  async open(): Promise<void> {
+    if (targetOf() === 'preview') {
+      if (this.#editorSearchOpened) await closeEditorSearchLazily();
+      this.#closePreview = await openSearchLazily();
+      return;
+    }
+    await this.#openInEditor(false);
+  }
+
+  async openReplace(): Promise<void> {
+    if (viewStore.mode === 'preview') return;
+    await this.#openInEditor(true);
+  }
+
+  closePreview(): void {
+    this.#closePreview?.();
+    this.#closePreview = null;
+  }
+
+  async #openInEditor(replace: boolean): Promise<void> {
+    this.closePreview();
+    this.#editorSearchOpened = true;
+    await openEditorSearchLazily(replace);
+  }
+}
+
+export const find = new Find();
 
 function editorHasFocus(): boolean {
   const host = document.querySelector<HTMLElement>(EDITOR_SELECTOR);
@@ -23,37 +52,4 @@ function targetOf(): 'preview' | 'editor' {
   if (viewStore.mode === 'preview') return 'preview';
   if (viewStore.mode === 'edit') return 'editor';
   return editorHasFocus() ? 'editor' : 'preview';
-}
-
-export async function openFind(): Promise<void> {
-  if (targetOf() === 'preview') {
-    await closeEditorFind();
-    closePreview = await openSearchLazily();
-    return;
-  }
-  closePreviewFind();
-  editorSearchOpened = true;
-  await openEditorSearchLazily(false);
-}
-
-export async function openReplace(): Promise<void> {
-  if (viewStore.mode === 'preview') return;
-  closePreviewFind();
-  editorSearchOpened = true;
-  await openEditorSearchLazily(true);
-}
-
-export function closePreviewFind(): void {
-  closePreview?.();
-  closePreview = null;
-}
-
-async function closeEditorFind(): Promise<void> {
-  if (!editorSearchOpened) return;
-  await closeEditorSearchLazily();
-}
-
-export function resetFind(): void {
-  closePreview = null;
-  editorSearchOpened = false;
 }

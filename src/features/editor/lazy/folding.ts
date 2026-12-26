@@ -2,7 +2,7 @@
  * NOTE: provider を登録すると、Monaco は字下げと region の印による折りたたみを行わなくなる。
  * 範囲は行を走査せず、アウトラインと同じ見出しから作る。
  */
-import { latestOutline } from '@/features/document';
+import { liveRender } from '@/features/document';
 
 import { headingRanges } from './heading-ranges';
 import { MARKDOWN_LANGUAGE_ID, monaco } from './monaco';
@@ -16,7 +16,7 @@ export function installHeadingFolding(editor: monaco.editor.IStandaloneCodeEdito
     onDidChange: changed.event,
     async provideFoldingRanges(model, _context, token) {
       if (model !== editor.getModel()) return [];
-      const outline = await latestOutline();
+      const outline = await liveRender.latestOutline();
       if (token.isCancellationRequested || model.isDisposed()) return [];
       return headingRanges(outline, model.getLineCount(), (line) => model.getLineFirstNonWhitespaceColumn(line) === 0);
     },

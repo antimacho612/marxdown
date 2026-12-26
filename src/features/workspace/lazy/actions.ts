@@ -1,6 +1,8 @@
-import { describeOpenError, documentStore, notifyStatus } from '@/features/document';
+import { documentStore, notifyStatus } from '@/features/document';
 import { t } from '@/i18n';
+import { describeOpenError } from '@/i18n/describe-error';
 import { loadExplorerMessages, tExplorer } from '@/i18n/explorer';
+import { noticeStore } from '@/lib/notices.svelte';
 import { dirOf, relocatePath, splitPath } from '@/lib/path';
 import { getPlatform, type DirEntry } from '@/platform';
 
@@ -14,7 +16,7 @@ import { withDefaultExtension } from './name';
 import { forgetPaths, selection, selectOnly } from './selection.svelte';
 
 function fail(e: unknown, subject: string): void {
-  documentStore.notice = { level: 'error', message: tExplorer.operationFailed(describeOpenError(e, subject)) };
+  noticeStore.current = { level: 'error', message: tExplorer.operationFailed(describeOpenError(e, subject)) };
 }
 
 export function findEntry(path: string): DirEntry | null {

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { DirEntry, Platform } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
-import { reloadTree, resetTree, setTreeRoot, setTreeRootFromFile, toggleDir, treeStore } from './tree.svelte';
+import { reloadTree, setTreeRoot, setTreeRootFromFile, toggleDir, treeStore } from './tree.svelte';
 
 let disk: Record<string, DirEntry[]> = {};
 
@@ -18,11 +18,11 @@ const INITIAL: Record<string, DirEntry[]> = {
 
 let listDir: Mock<Platform['explorer']['listDir']>;
 
-beforeEach(() => {
+beforeEach(async () => {
   disk = structuredClone(INITIAL);
   listDir = vi.fn((path: string) => Promise.resolve(disk[path] ?? []));
   stubPlatform({ explorer: { listDir } });
-  resetTree();
+  await setTreeRoot(null);
 });
 
 describe('基点', () => {

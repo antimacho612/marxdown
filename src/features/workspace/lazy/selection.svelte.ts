@@ -55,13 +55,3 @@ export function forgetPaths(removed: readonly string[]): void {
   const paths = clipboard.paths.filter((path) => !gone(path));
   selection.clipboard = paths.length === 0 ? null : { ...clipboard, paths };
 }
-
-export function resetSelection(): void {
-  selection.selected = [];
-  selection.anchor = null;
-  selection.clipboard = null;
-  selection.editing = null;
-  selection.dropTarget = null;
-  selection.refocus = null;
-  selection.menu = null;
-}

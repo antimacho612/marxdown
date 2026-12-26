@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { documentStore, type Notice, type NoticeAction } from '@/features/document';
   import { t } from '@/i18n';
   import CloseIcon from '@/lib/CloseIcon.svelte';
+  import { noticeStore, type Notice, type NoticeAction } from '@/lib/notices.svelte';
 
   const { notice }: { notice: Notice } = $props();
 
   function dismiss(): void {
-    documentStore.notice = null;
+    noticeStore.current = null;
   }
 
   function runAction(action: NoticeAction): void {

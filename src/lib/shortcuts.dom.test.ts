@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { bindKeys, resetShortcuts } from './shortcuts';
+import { bindKeys, type Binding } from './shortcuts';
+
+const unbinds: (() => void)[] = [];
+
+function bind(bindings: Binding[]): () => void {
+  const unbind = bindKeys(bindings);
+  unbinds.push(unbind);
+  return unbind;
+}
 
 afterEach(() => {
-  resetShortcuts();
+  for (const unbind of unbinds.splice(0)) unbind();
   document.body.replaceChildren();
 });
 
@@ -17,7 +25,7 @@ function press(init: KeyboardEventInit & { key: string }, target: EventTarget = 
 describe('bindKeys', () => {
   it('修飾子つきのキーで発火し、既定動作を止める', () => {
     const run = vi.fn();
-    bindKeys([{ key: 'Ctrl+O', run }]);
+    bind([{ key: 'Ctrl+O', run }]);
 
     const event = press({ key: 'o', ctrlKey: true });
 
@@ -27,7 +35,7 @@ describe('bindKeys', () => {
 
   it('修飾子が足りなければ発火しない', () => {
     const run = vi.fn();
-    bindKeys([{ key: 'Ctrl+O', run }]);
+    bind([{ key: 'Ctrl+O', run }]);
 
     press({ key: 'o' });
 
@@ -36,7 +44,7 @@ describe('bindKeys', () => {
 
   it('大文字小文字を区別しない', () => {
     const run = vi.fn();
-    bindKeys([{ key: 'Ctrl+Shift+P', run }]);
+    bind([{ key: 'Ctrl+Shift+P', run }]);
 
     press({ key: 'P', ctrlKey: true, shiftKey: true });
 
@@ -45,7 +53,7 @@ describe('bindKeys', () => {
 
   it('Ctrl+= は Shift の有無と + 表記の両方を受ける', () => {
     const run = vi.fn();
-    bindKeys([{ key: 'Ctrl+=', run }]);
+    bind([{ key: 'Ctrl+=', run }]);
 
     press({ key: '=', ctrlKey: true });
     press({ key: '+', ctrlKey: true, shiftKey: true });
@@ -55,7 +63,7 @@ describe('bindKeys', () => {
 
   it('入力欄にフォーカスがあっても発火する', () => {
     const run = vi.fn();
-    bindKeys([{ key: 'Ctrl+O', run }]);
+    bind([{ key: 'Ctrl+O', run }]);
 
     const input = document.createElement('input');
     document.body.append(input);
@@ -66,7 +74,7 @@ describe('bindKeys', () => {
 
   it('contenteditable の要素でも発火する', () => {
     const run = vi.fn();
-    bindKeys([{ key: 'Ctrl+S', run }]);
+    bind([{ key: 'Ctrl+S', run }]);
 
     const editor = document.createElement('div');
     editor.contentEditable = 'true';
@@ -80,7 +88,7 @@ describe('bindKeys', () => {
 
   it('IME 変換中のキーは無視する', () => {
     const run = vi.fn();
-    bindKeys([{ key: 'Ctrl+O', run }]);
+    bind([{ key: 'Ctrl+O', run }]);
 
     press({ key: 'o', ctrlKey: true, isComposing: true });
 
@@ -89,8 +97,8 @@ describe('bindKeys', () => {
 
   it('後から登録したバインドが先に試される', () => {
     const order: string[] = [];
-    bindKeys([{ key: 'Ctrl+O', run: () => void order.push('first') }]);
-    bindKeys([{ key: 'Ctrl+O', run: () => void order.push('second') }]);
+    bind([{ key: 'Ctrl+O', run: () => void order.push('first') }]);
+    bind([{ key: 'Ctrl+O', run: () => void order.push('second') }]);
 
     press({ key: 'o', ctrlKey: true });
 
@@ -99,8 +107,8 @@ describe('bindKeys', () => {
 
   it('false を返したバインドは 1 つ前へ処理を渡す', () => {
     const order: string[] = [];
-    bindKeys([{ key: 'Ctrl+O', run: () => void order.push('first') }]);
-    bindKeys([
+    bind([{ key: 'Ctrl+O', run: () => void order.push('first') }]);
+    bind([
       {
         key: 'Ctrl+O',
         run: () => {
@@ -117,7 +125,7 @@ describe('bindKeys', () => {
 
   it('解除すると発火しなくなる', () => {
     const run = vi.fn();
-    const dispose = bindKeys([{ key: 'Ctrl+O', run }]);
+    const dispose = bind([{ key: 'Ctrl+O', run }]);
 
     dispose();
     press({ key: 'o', ctrlKey: true });

@@ -1,12 +1,11 @@
 <script lang="ts">
+  import { recentStore } from '@/features/document';
   import { t } from '@/i18n';
   import { runCommand, shortcutOf } from '@/lib/commands';
   import Icon from '@/lib/Icon.svelte';
   import Mark from '@/lib/Mark.svelte';
   import { splitPath } from '@/lib/path';
   import { formatShortcut } from '@/lib/shortcuts';
-
-  import { recentStore } from './recent.svelte';
 
   const RECENT_SHOWN = 6;
 

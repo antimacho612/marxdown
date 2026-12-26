@@ -6,8 +6,11 @@ import { initWindowRole } from '@/features/view';
 import type { Platform } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
+import { closeAllTabs } from '../../../tests/workspace';
 import TabStrip from './TabStrip.svelte';
 import { createTab, workspace, type Tab } from './workspace.svelte';
+
+vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
 
 const STRIP_BOTTOM = 33;
 const TAB_WIDTH = 100;
@@ -45,8 +48,8 @@ function order(): number[] {
   return workspace.tabs.map((t) => t.id);
 }
 
-beforeEach(() => {
-  workspace.reset();
+beforeEach(async () => {
+  await closeAllTabs();
   initWindowRole(null);
   captured = [];
   openSatellite = vi.fn(() => Promise.resolve());

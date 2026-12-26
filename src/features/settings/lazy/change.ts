@@ -1,5 +1,5 @@
-import { describeOpenError, documentStore } from '@/features/document';
-import { reloadTree } from '@/features/workspace';
+import { describeOpenError } from '@/i18n/describe-error';
+import { noticeStore } from '@/lib/notices.svelte';
 import {
   clampSetting,
   DEFAULT_SETTINGS,
@@ -55,18 +55,14 @@ async function persist(): Promise<void> {
     saved = await getPlatform().settings.writeSettings(patch);
   } catch (e) {
     // NOTE: 画面には反映されて見えるため、書き込みの失敗は必ず通知する。
-    documentStore.notice = { level: 'error', message: describeOpenError(e, '') };
+    noticeStore.current = { level: 'error', message: describeOpenError(e, '') };
     return;
   }
 
   // 保存の間に変更があれば、古い結果で上書きしない。
   if (Object.keys(pending).length > 0) return;
 
-  settingsStore.values = saved;
-  applyAppearance(saved);
-
-  // 打鍵のたびに読み直さないよう、保存の後に行う。
-  if ('explorer.exclude' in patch) void reloadTree();
+  settingsStore.sync(saved);
 }
 
 export async function flushSettingWrites(): Promise<void> {

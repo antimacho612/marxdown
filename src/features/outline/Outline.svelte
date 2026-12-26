@@ -2,7 +2,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { documentStore, refreshOutlineOnOpen, setOutlineOnScreen } from '@/features/document';
+  import { documentStore, liveRender } from '@/features/document';
   import { previewSurface } from '@/features/preview';
   import { settingsStore } from '@/features/settings';
   import { viewStore } from '@/features/view';
@@ -94,10 +94,12 @@
   });
 
   $effect(() => {
-    setOutlineOnScreen(true);
+    liveRender.outlineOnScreen = true;
     // NOTE: `viewStore.mode` を追跡すると、モードを切り替えるたびにパースが実行される。
-    untrack(() => void refreshOutlineOnOpen());
-    return () => setOutlineOnScreen(false);
+    untrack(() => void liveRender.refreshOutlineOnOpen());
+    return () => {
+      liveRender.outlineOnScreen = false;
+    };
   });
 
   $effect(() => {

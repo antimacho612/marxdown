@@ -6,13 +6,13 @@ const STEP_THRESHOLD = 100;
 const LINE_HEIGHT_PX = 16;
 const PAGE_HEIGHT_PX = 400;
 
-let accumulated = 0;
-
 /**
  * NOTE: `passive: false` でないと WebView のページズームを止められない。
  * Monaco がバブリングの前に伝播を止めるため、捕捉フェーズで登録する。
  */
 export function installWheelZoom(): () => void {
+  let accumulated = 0;
+
   const onWheel = (event: WheelEvent) => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
@@ -36,10 +36,7 @@ export function installWheelZoom(): () => void {
   };
 
   globalThis.addEventListener('wheel', onWheel, { capture: true, passive: false });
-  return () => {
-    globalThis.removeEventListener('wheel', onWheel, { capture: true });
-    accumulated = 0;
-  };
+  return () => globalThis.removeEventListener('wheel', onWheel, { capture: true });
 }
 
 function normalize(event: WheelEvent): number {

@@ -7,19 +7,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mountEditor } from '@/features/editor/lazy/editor';
-import { recentHooks, saveThenQuit, workspace, type Tab } from '@/features/workspace';
-import type { MarkdownParser } from '@/markdown/parser';
+import { saveThenQuit, workspace, type Tab } from '@/features/workspace';
+import { noticeStore } from '@/lib/notices.svelte';
 import type { DocumentPayload, FileChange, Platform, SaveResult, WriteRequest } from '@/platform';
 
+import { parse, parsed } from '../../../tests/parser';
 import { stubPlatform } from '../../../tests/platform';
+import { closeAllTabs } from '../../../tests/workspace';
 import { setDirty } from './dirty';
-import { renderNow } from './live';
+import { liveRender } from './live';
 import { reloadCurrent } from './open';
-import { configureOpener } from './opener';
 import { saveAs, saveCurrent } from './save';
 import { documentStore } from './store.svelte';
 import { getDocumentText } from './text';
 import { installFileWatch } from './watch';
+
+vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
 
 vi.mock('@/features/editor/lazy/palette', () => ({
   installEditorPalette: () => Promise.resolve(),
@@ -72,21 +75,6 @@ async function writeDocument(request: WriteRequest): Promise<SaveResult> {
   disk.set(request.path, { content: request.content, mtimeMs });
   return { status: 'saved', mtimeMs, size: request.content.length };
 }
-
-const parser: MarkdownParser = {
-  parse: async (text) => {
-    await parses.get(text)?.passed;
-    return {
-      blocks: [text],
-      outline: [],
-      frontMatter: null,
-      frontMatterHtml: null,
-      parseMs: 0,
-      textStats: { chars: 1, words: 1, readingMinutes: 1 },
-    };
-  },
-  dispose: () => {},
-};
 
 document.body.innerHTML = '<div id="mx-preview"></div><div id="mx-editor"></div>';
 // jsdom は Range の座標計算を持たない。
@@ -166,14 +154,15 @@ beforeEach(async () => {
     lifecycle: { confirmDiscard, quitApp, setDirty: () => Promise.resolve() },
   });
 
-  // eslint-disable-next-line no-await-in-loop -- 閉じると隣のタブの読み込みが始まるため、直列に閉じる
-  for (const { id } of workspace.tabs) await workspace.close(id, { confirm: false });
   documentStore.meta = null;
   documentStore.eolOverride = null;
-  documentStore.notice = null;
+  noticeStore.current = null;
   setDirty(false);
-  workspace.reset();
-  configureOpener({ parser, softBreak: () => false, syntax: () => [], ...recentHooks() });
+  await closeAllTabs();
+  parse.mockImplementation(async (text) => {
+    await parses.get(text)?.passed;
+    return parsed(text, { blocks: [text] });
+  });
   await workspace.openPaths(['a.md', 'b.md', 'c.md']);
 });
 
@@ -253,7 +242,7 @@ describe('保存を待つ間の操作', () => {
     expect(await Promise.all([first, second])).toEqual([true, true]);
     expect(diskText('c')).toBe('edit 2');
     expect(documentStore.isDirty).toBe(false);
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
   });
 
   it('名前を付けて保存している間に打った文字は、新しいファイルの未保存の変更として残る', async () => {
@@ -284,8 +273,8 @@ describe('保存を待つ間の操作', () => {
     gate.open();
     await saving;
 
-    expect(documentStore.notice?.level).toBe('warning');
-    expect(documentStore.notice?.actions).toBeUndefined();
+    expect(noticeStore.current?.level).toBe('warning');
+    expect(noticeStore.current?.actions).toBeUndefined();
     expect(diskText('c')).toBe('external');
     expect(tab('c').isDirty).toBe(true);
   });
@@ -407,7 +396,7 @@ describe('切り替え先の読み込みを待つ間の操作', () => {
     type('edit c');
     const parse = createGate();
     parses.set('edit c', parse);
-    const rendering = renderNow();
+    const rendering = liveRender.renderNow();
     await workspace.activate(tab('b').id);
     parse.open();
     await rendering;
@@ -462,7 +451,7 @@ describe('再読み込みを待つ間の編集', () => {
     await untilWaiting();
     type('edit c');
     gate.open();
-    await vi.waitFor(() => expect(documentStore.notice?.actions).toHaveLength(2));
+    await vi.waitFor(() => expect(noticeStore.current?.actions).toHaveLength(2));
 
     expect(confirmDiscard).not.toHaveBeenCalled();
     expect(getDocumentText()).toBe('edit c');

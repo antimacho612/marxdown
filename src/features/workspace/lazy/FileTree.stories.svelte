@@ -5,8 +5,8 @@
 
   import { treeStore } from '../tree.svelte';
   import FileTree from './FileTree.svelte';
-  import { resetFilter } from './filter.svelte';
-  import { resetSelection, selection, type Editing } from './selection.svelte';
+  import { filterStore } from './filter.svelte';
+  import { selection, type Editing } from './selection.svelte';
 
   const { Story } = defineMeta({
     title: '画面/ファイルツリー',
@@ -30,8 +30,16 @@
       treeStore.expanded = expanded;
       treeStore.loading = [];
       treeStore.focusPath = null;
-      resetFilter();
-      resetSelection();
+      Object.assign(filterStore, { markdownOnly: false, extensionsInput: '', extensionsOpen: false });
+      Object.assign(selection, {
+        selected: [],
+        anchor: null,
+        clipboard: null,
+        editing: null,
+        dropTarget: null,
+        refocus: null,
+        menu: null,
+      });
     };
   }
 

@@ -14,18 +14,23 @@ export function closeWindow(): void {
   void getPlatform().windows.closeWindow();
 }
 
-export function installWindowState(): void {
-  const platform = getPlatform();
-  platform.windows.onWindowMaximizedChanged((maximized) => {
+export function installWindowState(): () => void {
+  const { windows } = getPlatform();
+  const stopMaximized = windows.onWindowMaximizedChanged((maximized) => {
     viewStore.maximized = maximized;
   });
-  platform.windows.onMaximizeHoverChanged((hovered) => {
+  const stopHover = windows.onMaximizeHoverChanged((hovered) => {
     viewStore.maximizeHovered = hovered;
   });
-  void platform.windows.isWindowMaximized().then((maximized) => {
+  void windows.isWindowMaximized().then((maximized) => {
     viewStore.maximized = maximized;
     return maximized;
   });
+
+  return () => {
+    stopMaximized();
+    stopHover();
+  };
 }
 
 const SNAP_REPORT_DEBOUNCE_MS = 120;

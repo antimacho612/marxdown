@@ -1,6 +1,7 @@
 /** NOTE: `onDidPaste` は貼り付けの後に発火し、Undo が 2 回に分かれて選択範囲も失われるため使わない。 */
 import { documentStore } from '@/features/document';
 import { t } from '@/i18n';
+import { noticeStore } from '@/lib/notices.svelte';
 import { getPlatform } from '@/platform';
 
 import { byRange, runEdit, textAt, type MarkdownEdit } from './edits';
@@ -63,7 +64,7 @@ async function pasteImage(editor: monaco.editor.IStandaloneCodeEditor, file: Fil
     runEdit(editor, imageLink(relative), 'markdown.paste');
   } catch {
     // 参照先の無いリンクを残さないよう、保存に成功してから挿入する。
-    documentStore.notice = { level: 'error', message: t.editor.pasteImageFailed };
+    noticeStore.current = { level: 'error', message: t.editor.pasteImageFailed };
   }
 }
 

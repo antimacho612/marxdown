@@ -42,9 +42,3 @@ export function visibleTree(nodes: readonly TreeNode[]): TreeNode[] {
     node.children.length === 0 ? node : { ...node, children: visibleTree(node.children) },
   );
 }
-
-export function resetFilter(): void {
-  filterStore.markdownOnly = false;
-  filterStore.extensionsInput = '';
-  filterStore.extensionsOpen = false;
-}
