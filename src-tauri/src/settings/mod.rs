@@ -1,7 +1,10 @@
 //! `settings.json` は利用者が書くファイルのため、読めないときも上書きしない。
 //! 版は持たず、互換性はキー単位で保つ。
 
+mod rules;
 mod schema;
+#[cfg(test)]
+pub(crate) mod table;
 
 use std::path::{Path, PathBuf};
 
@@ -143,7 +146,7 @@ mod tests {
         assert_eq!(loaded.values.extra.len(), 2);
 
         let patched = loaded.values.patched(serde_json::Map::from_iter([(
-            KEY_THEME.to_string(),
+            "theme".to_string(),
             serde_json::Value::from("light"),
         )]));
         save(&p, &patched).unwrap();

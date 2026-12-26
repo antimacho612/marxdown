@@ -1,190 +1,81 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-pub const KEY_THEME: &str = "theme";
+use super::rules::*;
 
 pub const DEFAULT_THEME_ID: &str = "default";
-
-pub const KEY_EDITOR_BRACKET_PAIR_COLORIZATION_ENABLED: &str =
-    "editor.bracketPairColorization.enabled";
-pub const KEY_EDITOR_CURSOR_BLINKING: &str = "editor.cursorBlinking";
-pub const KEY_EDITOR_CURSOR_STYLE: &str = "editor.cursorStyle";
-pub const KEY_EDITOR_CURSOR_SURROUNDING_LINES: &str = "editor.cursorSurroundingLines";
-pub const KEY_EDITOR_FIND_SHOW_MATCHES_IN_SCROLLBAR: &str = "editor.find.showMatchesInScrollbar";
-pub const KEY_EDITOR_FONT_FAMILY: &str = "editor.fontFamily";
-pub const KEY_EDITOR_FONT_LIGATURES: &str = "editor.fontLigatures";
-pub const KEY_EDITOR_FONT_SIZE: &str = "editor.fontSize";
-pub const KEY_EDITOR_GUIDES_INDENTATION: &str = "editor.guides.indentation";
-pub const KEY_EDITOR_INSERT_SPACES: &str = "editor.insertSpaces";
-pub const KEY_EDITOR_LETTER_SPACING: &str = "editor.letterSpacing";
-pub const KEY_EDITOR_LINE_HEIGHT: &str = "editor.lineHeight";
-pub const KEY_EDITOR_LINE_NUMBERS: &str = "editor.lineNumbers";
-pub const KEY_EDITOR_MINIMAP_ENABLED: &str = "editor.minimap.enabled";
-pub const KEY_EDITOR_PADDING_TOP: &str = "editor.padding.top";
-pub const KEY_EDITOR_PASTE_IMAGE_DIRECTORY: &str = "editor.pasteImage.directory";
-pub const KEY_EDITOR_RENDER_CONTROL_CHARACTERS: &str = "editor.renderControlCharacters";
-pub const KEY_EDITOR_RENDER_LINE_HIGHLIGHT: &str = "editor.renderLineHighlight";
-pub const KEY_EDITOR_RENDER_WHITESPACE: &str = "editor.renderWhitespace";
-pub const KEY_EDITOR_RULERS: &str = "editor.rulers";
-pub const KEY_EDITOR_SCROLL_BEYOND_LAST_LINE: &str = "editor.scrollBeyondLastLine";
-pub const KEY_EDITOR_STICKY_SCROLL_ENABLED: &str = "editor.stickyScroll.enabled";
-pub const KEY_EDITOR_THEME: &str = "editor.theme";
-pub const KEY_EDITOR_TAB_SIZE: &str = "editor.tabSize";
-pub const KEY_EDITOR_WORD_SEGMENTER_LOCALES: &str = "editor.wordSegmenterLocales";
-pub const KEY_EDITOR_WORD_SEPARATORS: &str = "editor.wordSeparators";
-pub const KEY_EDITOR_WORD_WRAP: &str = "editor.wordWrap";
-pub const KEY_EDITOR_WORD_WRAP_COLUMN: &str = "editor.wordWrapColumn";
-pub const KEY_EDITOR_WORD_WRAP_INDICATOR: &str = "editor.wordWrapIndicator";
-pub const KEY_EDITOR_WRAPPING_INDENT: &str = "editor.wrappingIndent";
-
-pub const KEY_EXPLORER_EXCLUDE: &str = "explorer.exclude";
-pub const KEY_EXPLORER_TEMPORARY_TAB: &str = "explorer.temporaryTab";
-
-pub const KEY_MARKDOWN_ABBREVIATIONS: &str = "markdown.abbreviations";
-pub const KEY_MARKDOWN_DEFINITION_LISTS: &str = "markdown.definitionLists";
-pub const KEY_MARKDOWN_INSERTIONS: &str = "markdown.insertions";
-pub const KEY_MARKDOWN_MARKS: &str = "markdown.marks";
-pub const KEY_MARKDOWN_MULTILINE_TABLES: &str = "markdown.multilineTables";
-pub const KEY_MARKDOWN_SUBSCRIPT: &str = "markdown.subscript";
-pub const KEY_MARKDOWN_SUPERSCRIPT: &str = "markdown.superscript";
-
-pub const KEY_MARP_THEMES: &str = "marp.themes";
-
-pub const KEY_OUTLINE_MAX_DEPTH: &str = "outline.maxDepth";
-
-pub const KEY_PREVIEW_CODE_FONT_FAMILY: &str = "preview.codeFontFamily";
-pub const KEY_PREVIEW_FONT_FAMILY: &str = "preview.fontFamily";
-pub const KEY_PREVIEW_FONT_SIZE: &str = "preview.fontSize";
-pub const KEY_PREVIEW_FRONT_MATTER: &str = "preview.frontMatter";
-pub const KEY_PREVIEW_LINE_HEIGHT: &str = "preview.lineHeight";
-pub const KEY_PREVIEW_MAX_WIDTH: &str = "preview.maxWidth";
-pub const KEY_PREVIEW_SOFT_BREAK: &str = "preview.softBreak";
-pub const KEY_PREVIEW_TABLE_STYLE: &str = "preview.tableStyle";
-pub const KEY_PREVIEW_THEME: &str = "preview.theme";
-
-pub const KEY_UI_LANGUAGE: &str = "ui.language";
-
-pub const KEY_UPDATE_AUTO_CHECK: &str = "update.autoCheck";
-
-pub const KEY_WINDOW_CLOSE_TO_TRAY: &str = "window.closeToTray";
-pub const KEY_WINDOW_LAUNCH_AT_LOGIN: &str = "window.launchAtLogin";
-
-pub const DEFAULT_FONT_SIZE: f64 = 16.0;
-pub const DEFAULT_LINE_HEIGHT: f64 = 1.75;
-pub const DEFAULT_MAX_WIDTH: f64 = 72.0;
-
-pub const DEFAULT_EDITOR_FONT_SIZE: f64 = 14.0;
-pub const DEFAULT_EDITOR_LINE_HEIGHT: f64 = 1.6;
-pub const DEFAULT_EDITOR_PADDING_TOP: f64 = 12.0;
-pub const DEFAULT_EDITOR_TAB_SIZE: f64 = 2.0;
 pub const DEFAULT_EDITOR_PASTE_IMAGE_DIRECTORY: &str = "${documentFileName}.assets";
-pub const DEFAULT_EDITOR_WORD_SEPARATORS: &str = r#"`~!@#$%^&*()-=+[{]}\|;:'",.<>/?"#;
-pub const DEFAULT_EDITOR_WORD_WRAP_COLUMN: f64 = 80.0;
-/// NOTE: 空のままでは、日本語の文が句読点か空白まで 1 語として扱われる。
-pub const DEFAULT_EDITOR_WORD_SEGMENTER_LOCALE: &str = "ja";
 
-pub const DEFAULT_OUTLINE_MAX_DEPTH: f64 = 6.0;
-
-const FONT_SIZE_RANGE: (f64, f64) = (8.0, 72.0);
-const LINE_HEIGHT_RANGE: (f64, f64) = (1.0, 3.0);
-const MAX_WIDTH_RANGE: (f64, f64) = (20.0, 200.0);
-const LETTER_SPACING_RANGE: (f64, f64) = (-2.0, 10.0);
-const TAB_SIZE_RANGE: (f64, f64) = (1.0, 8.0);
-const WORD_WRAP_COLUMN_RANGE: (f64, f64) = (20.0, 500.0);
-const CURSOR_SURROUNDING_LINES_RANGE: (f64, f64) = (0.0, 30.0);
-const PADDING_TOP_RANGE: (f64, f64) = (0.0, 100.0);
-const RULER_RANGE: (f64, f64) = (1.0, 500.0);
-const OUTLINE_MAX_DEPTH_RANGE: (f64, f64) = (1.0, 6.0);
-
-const RULERS_MAX: usize = 8;
-
-/// 長さは BCP 47 の実装が最低限扱うべき値（RFC 5646 §4.4.1）に合わせる。
-const WORD_SEGMENTER_LOCALES_MAX: usize = 8;
-const LOCALE_TAG_MAX_LEN: usize = 35;
-
-const EXCLUDE_MAX: usize = crate::glob::MAX_PATTERNS;
-
-const MARP_THEMES_MAX: usize = 32;
-const MARP_THEME_PATH_MAX_LEN: usize = 1024;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
-    #[default]
     System,
     Light,
     Dark,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum UiLanguage {
-    #[default]
     Auto,
     Ja,
     En,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum TableStyle {
-    #[default]
     Lines,
     Grid,
     Zebra,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum FrontMatterStyle {
-    #[default]
     Table,
     Code,
     Hidden,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum WordWrap {
     Off,
-    #[default]
     On,
     WordWrapColumn,
     Bounded,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum WrappingIndent {
     None,
-    #[default]
     Same,
     Indent,
     DeepIndent,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum LineNumbers {
     Off,
-    #[default]
     On,
     Relative,
     Interval,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum RenderWhitespace {
-    #[default]
     None,
     Boundary,
     Selection,
@@ -192,22 +83,20 @@ pub enum RenderWhitespace {
     All,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum RenderLineHighlight {
     None,
     Gutter,
-    #[default]
     Line,
     All,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub enum CursorStyle {
-    #[default]
     Line,
     Block,
     Underline,
@@ -216,11 +105,10 @@ pub enum CursorStyle {
     UnderlineThin,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum CursorBlinking {
-    #[default]
     Blink,
     Smooth,
     Phase,
@@ -241,347 +129,119 @@ pub enum Ruler {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct Settings {
-    #[serde(rename = "theme")]
-    pub theme: Theme,
+/// 1 行が設定 1 つを表し、`キー => フィールド: 型 = 既定値, 読み取り方;` の順に書く。
+/// フロントエンドの型と表（`SETTINGS_SCHEMA`）も、この定義から生成する。
+macro_rules! settings {
+    ($($(#[$doc:meta])* $key:literal => $field:ident: $type:ty = $default:expr, $rule:expr;)+) => {
+        #[derive(Debug, Clone, PartialEq, Serialize)]
+        #[cfg_attr(test, derive(ts_rs::TS))]
+        pub struct Settings {
+            $($(#[$doc])* #[serde(rename = $key)] pub $field: $type,)+
 
-    #[serde(rename = "editor.bracketPairColorization.enabled")]
-    pub editor_bracket_pair_colorization_enabled: bool,
-    #[serde(rename = "editor.cursorBlinking")]
-    pub editor_cursor_blinking: CursorBlinking,
-    #[serde(rename = "editor.cursorStyle")]
-    pub editor_cursor_style: CursorStyle,
-    #[serde(rename = "editor.cursorSurroundingLines")]
-    pub editor_cursor_surrounding_lines: f64,
-    #[serde(rename = "editor.find.showMatchesInScrollbar")]
-    pub editor_find_show_matches_in_scrollbar: bool,
-    #[serde(rename = "editor.fontFamily")]
-    pub editor_font_family: String,
-    #[serde(rename = "editor.fontLigatures")]
-    pub editor_font_ligatures: bool,
-    #[serde(rename = "editor.fontSize")]
-    pub editor_font_size: f64,
-    #[serde(rename = "editor.guides.indentation")]
-    pub editor_guides_indentation: bool,
-    #[serde(rename = "editor.insertSpaces")]
-    pub editor_insert_spaces: bool,
-    #[serde(rename = "editor.letterSpacing")]
-    pub editor_letter_spacing: f64,
-    #[serde(rename = "editor.lineHeight")]
-    pub editor_line_height: f64,
-    #[serde(rename = "editor.lineNumbers")]
-    pub editor_line_numbers: LineNumbers,
-    #[serde(rename = "editor.minimap.enabled")]
-    pub editor_minimap_enabled: bool,
-    #[serde(rename = "editor.padding.top")]
-    pub editor_padding_top: f64,
-    #[serde(rename = "editor.pasteImage.directory")]
-    pub editor_paste_image_directory: String,
-    #[serde(rename = "editor.renderControlCharacters")]
-    pub editor_render_control_characters: bool,
-    #[serde(rename = "editor.renderLineHighlight")]
-    pub editor_render_line_highlight: RenderLineHighlight,
-    #[serde(rename = "editor.renderWhitespace")]
-    pub editor_render_whitespace: RenderWhitespace,
-    #[serde(rename = "editor.rulers")]
-    pub editor_rulers: Vec<Ruler>,
-    #[serde(rename = "editor.scrollBeyondLastLine")]
-    pub editor_scroll_beyond_last_line: bool,
-    #[serde(rename = "editor.stickyScroll.enabled")]
-    pub editor_sticky_scroll_enabled: bool,
-    /// 選択肢に `themes/` のファイルを含み、存在を判定できないため、文字列で持つ（ADR-0014）。
-    #[serde(rename = "editor.theme")]
-    pub editor_theme: String,
-    #[serde(rename = "editor.tabSize")]
-    pub editor_tab_size: f64,
-    #[serde(rename = "editor.wordSegmenterLocales")]
-    pub editor_word_segmenter_locales: Vec<String>,
-    #[serde(rename = "editor.wordSeparators")]
-    pub editor_word_separators: String,
-    #[serde(rename = "editor.wordWrap")]
-    pub editor_word_wrap: WordWrap,
-    #[serde(rename = "editor.wordWrapColumn")]
-    pub editor_word_wrap_column: f64,
-    #[serde(rename = "editor.wordWrapIndicator")]
-    pub editor_word_wrap_indicator: bool,
-    #[serde(rename = "editor.wrappingIndent")]
-    pub editor_wrapping_indent: WrappingIndent,
+            #[serde(flatten)]
+            #[cfg_attr(test, ts(skip))]
+            pub extra: Map<String, Value>,
+        }
 
-    #[serde(rename = "explorer.exclude")]
-    pub explorer_exclude: Vec<String>,
-    #[serde(rename = "explorer.temporaryTab")]
-    pub explorer_temporary_tab: bool,
+        impl Default for Settings {
+            fn default() -> Self {
+                Self { $($field: $default,)+ extra: Map::new() }
+            }
+        }
 
-    #[serde(rename = "markdown.abbreviations")]
-    pub markdown_abbreviations: bool,
-    #[serde(rename = "markdown.definitionLists")]
-    pub markdown_definition_lists: bool,
-    #[serde(rename = "markdown.insertions")]
-    pub markdown_insertions: bool,
-    #[serde(rename = "markdown.marks")]
-    pub markdown_marks: bool,
-    #[serde(rename = "markdown.multilineTables")]
-    pub markdown_multiline_tables: bool,
-    #[serde(rename = "markdown.subscript")]
-    pub markdown_subscript: bool,
-    #[serde(rename = "markdown.superscript")]
-    pub markdown_superscript: bool,
+        impl Settings {
+            pub(super) fn from_map(mut map: Map<String, Value>) -> Self {
+                Self {
+                    $($field: map.remove($key).and_then(|raw| $rule.read(raw)).unwrap_or_else(|| $default),)+
+                    extra: map,
+                }
+            }
 
-    #[serde(rename = "marp.themes")]
-    pub marp_themes: Vec<String>,
-
-    #[serde(rename = "outline.maxDepth")]
-    pub outline_max_depth: f64,
-
-    #[serde(rename = "preview.codeFontFamily")]
-    pub preview_code_font_family: String,
-    #[serde(rename = "preview.fontFamily")]
-    pub preview_font_family: String,
-    #[serde(rename = "preview.fontSize")]
-    pub preview_font_size: f64,
-    #[serde(rename = "preview.frontMatter")]
-    pub preview_front_matter: FrontMatterStyle,
-    #[serde(rename = "preview.lineHeight")]
-    pub preview_line_height: f64,
-    /// 単位は `ch`。
-    #[serde(rename = "preview.maxWidth")]
-    pub preview_max_width: f64,
-    #[serde(rename = "preview.softBreak")]
-    pub preview_soft_break: bool,
-    #[serde(rename = "preview.tableStyle")]
-    pub preview_table_style: TableStyle,
-    #[serde(rename = "preview.theme")]
-    pub preview_theme: String,
-
-    #[serde(rename = "ui.language")]
-    pub ui_language: UiLanguage,
-
-    #[serde(rename = "update.autoCheck")]
-    pub update_auto_check: bool,
-
-    #[serde(rename = "window.closeToTray")]
-    pub window_close_to_tray: bool,
-
-    #[serde(rename = "window.launchAtLogin")]
-    pub window_launch_at_login: bool,
-
-    #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
-    pub extra: Map<String, Value>,
+            #[cfg(test)]
+            pub(super) fn describe() -> Vec<(&'static str, super::table::Entry)> {
+                use super::table::Describe;
+                vec![$(($key, $rule.describe($default)),)+]
+            }
+        }
+    };
 }
 
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            theme: Theme::default(),
+settings! {
+    "theme" => theme: Theme = Theme::System, Choice;
 
-            editor_bracket_pair_colorization_enabled: false,
-            editor_cursor_blinking: CursorBlinking::default(),
-            editor_cursor_style: CursorStyle::default(),
-            editor_cursor_surrounding_lines: 0.0,
-            editor_find_show_matches_in_scrollbar: true,
-            editor_font_family: String::new(),
-            editor_font_ligatures: true,
-            editor_font_size: DEFAULT_EDITOR_FONT_SIZE,
-            editor_guides_indentation: true,
-            editor_insert_spaces: true,
-            editor_letter_spacing: 0.0,
-            editor_line_height: DEFAULT_EDITOR_LINE_HEIGHT,
-            editor_line_numbers: LineNumbers::default(),
-            editor_minimap_enabled: false,
-            editor_padding_top: DEFAULT_EDITOR_PADDING_TOP,
-            editor_paste_image_directory: DEFAULT_EDITOR_PASTE_IMAGE_DIRECTORY.to_owned(),
-            editor_render_control_characters: true,
-            editor_render_line_highlight: RenderLineHighlight::default(),
-            editor_render_whitespace: RenderWhitespace::default(),
-            editor_rulers: Vec::new(),
-            editor_scroll_beyond_last_line: true,
-            editor_sticky_scroll_enabled: true,
-            editor_theme: DEFAULT_THEME_ID.to_owned(),
-            editor_tab_size: DEFAULT_EDITOR_TAB_SIZE,
-            editor_word_segmenter_locales: vec![DEFAULT_EDITOR_WORD_SEGMENTER_LOCALE.to_owned()],
-            editor_word_separators: DEFAULT_EDITOR_WORD_SEPARATORS.to_owned(),
-            editor_word_wrap: WordWrap::default(),
-            editor_word_wrap_column: DEFAULT_EDITOR_WORD_WRAP_COLUMN,
-            editor_word_wrap_indicator: false,
-            editor_wrapping_indent: WrappingIndent::default(),
+    "editor.bracketPairColorization.enabled" => editor_bracket_pair_colorization_enabled: bool = false, Toggle;
+    "editor.cursorBlinking" => editor_cursor_blinking: CursorBlinking = CursorBlinking::Blink, Choice;
+    "editor.cursorStyle" => editor_cursor_style: CursorStyle = CursorStyle::Line, Choice;
+    "editor.cursorSurroundingLines" => editor_cursor_surrounding_lines: f64 = 0.0, Integer(0.0..=30.0);
+    "editor.find.showMatchesInScrollbar" => editor_find_show_matches_in_scrollbar: bool = true, Toggle;
+    /// 空文字は `tokens.css` のコード用フォントを表す。
+    "editor.fontFamily" => editor_font_family: String = String::new(), Text;
+    "editor.fontLigatures" => editor_font_ligatures: bool = true, Toggle;
+    "editor.fontSize" => editor_font_size: f64 = 14.0, Number(8.0..=72.0);
+    "editor.guides.indentation" => editor_guides_indentation: bool = true, Toggle;
+    "editor.insertSpaces" => editor_insert_spaces: bool = true, Toggle;
+    "editor.letterSpacing" => editor_letter_spacing: f64 = 0.0, Number(-2.0..=10.0);
+    /// 倍率。Monaco は 0 より大きく 8 未満の値を倍率と解釈する。
+    "editor.lineHeight" => editor_line_height: f64 = 1.6, Number(1.0..=3.0);
+    "editor.lineNumbers" => editor_line_numbers: LineNumbers = LineNumbers::On, Choice;
+    "editor.minimap.enabled" => editor_minimap_enabled: bool = false, Toggle;
+    "editor.padding.top" => editor_padding_top: f64 = 12.0, Integer(0.0..=100.0);
+    "editor.pasteImage.directory" => editor_paste_image_directory: String = DEFAULT_EDITOR_PASTE_IMAGE_DIRECTORY.to_owned(), Text;
+    "editor.renderControlCharacters" => editor_render_control_characters: bool = true, Toggle;
+    "editor.renderLineHighlight" => editor_render_line_highlight: RenderLineHighlight = RenderLineHighlight::Line, Choice;
+    "editor.renderWhitespace" => editor_render_whitespace: RenderWhitespace = RenderWhitespace::None, Choice;
+    "editor.rulers" => editor_rulers: Vec<Ruler> = Vec::new(), Rulers { columns: 1.0..=500.0, max_length: 8 };
+    "editor.scrollBeyondLastLine" => editor_scroll_beyond_last_line: bool = true, Toggle;
+    "editor.stickyScroll.enabled" => editor_sticky_scroll_enabled: bool = true, Toggle;
+    /// 選択肢に `themes/` のファイルを含み、存在を判定できないため、文字列で持つ（ADR-0014）。
+    "editor.theme" => editor_theme: String = DEFAULT_THEME_ID.to_owned(), ThemeId;
+    "editor.tabSize" => editor_tab_size: f64 = 2.0, Integer(1.0..=8.0);
+    // NOTE: 空では、日本語の文が句読点か空白まで 1 語として扱われる。
+    // 長さの上限は BCP 47 の実装が最低限扱うべき値（RFC 5646 §4.4.1）に合わせる。
+    "editor.wordSegmenterLocales" => editor_word_segmenter_locales: Vec<String> = vec!["ja".to_owned()], Locales { max_length: 8, max_item_length: 35 };
+    "editor.wordSeparators" => editor_word_separators: String = r#"`~!@#$%^&*()-=+[{]}\|;:'",.<>/?"#.to_owned(), Text;
+    "editor.wordWrap" => editor_word_wrap: WordWrap = WordWrap::On, Choice;
+    "editor.wordWrapColumn" => editor_word_wrap_column: f64 = 80.0, Integer(20.0..=500.0);
+    "editor.wordWrapIndicator" => editor_word_wrap_indicator: bool = false, Toggle;
+    "editor.wrappingIndent" => editor_wrapping_indent: WrappingIndent = WrappingIndent::Same, Choice;
 
-            explorer_exclude: Vec::new(),
-            explorer_temporary_tab: true,
+    "explorer.exclude" => explorer_exclude: Vec<String> = Vec::new(), Patterns;
+    "explorer.temporaryTab" => explorer_temporary_tab: bool = true, Toggle;
 
-            markdown_abbreviations: false,
-            markdown_definition_lists: false,
-            markdown_insertions: false,
-            markdown_marks: false,
-            markdown_multiline_tables: false,
-            markdown_subscript: false,
-            markdown_superscript: false,
+    "markdown.abbreviations" => markdown_abbreviations: bool = false, Toggle;
+    "markdown.definitionLists" => markdown_definition_lists: bool = false, Toggle;
+    "markdown.insertions" => markdown_insertions: bool = false, Toggle;
+    "markdown.marks" => markdown_marks: bool = false, Toggle;
+    "markdown.multilineTables" => markdown_multiline_tables: bool = false, Toggle;
+    "markdown.subscript" => markdown_subscript: bool = false, Toggle;
+    "markdown.superscript" => markdown_superscript: bool = false, Toggle;
 
-            marp_themes: Vec::new(),
+    "marp.themes" => marp_themes: Vec<String> = Vec::new(), Paths { max_length: 32, max_item_length: 1024 };
 
-            outline_max_depth: DEFAULT_OUTLINE_MAX_DEPTH,
+    "outline.maxDepth" => outline_max_depth: f64 = 6.0, Integer(1.0..=6.0);
 
-            // NOTE: 具体的なフォント名を書くと、そのフォントが無い環境で `tokens.css` の混植スタックが無効になる。
-            preview_code_font_family: String::new(),
-            preview_font_family: String::new(),
-            preview_font_size: DEFAULT_FONT_SIZE,
-            preview_front_matter: FrontMatterStyle::default(),
-            preview_line_height: DEFAULT_LINE_HEIGHT,
-            preview_max_width: DEFAULT_MAX_WIDTH,
-            preview_soft_break: false,
-            preview_table_style: TableStyle::default(),
-            preview_theme: DEFAULT_THEME_ID.to_owned(),
+    // NOTE: 具体的なフォント名を書くと、そのフォントが無い環境で `tokens.css` の混植スタックが無効になる。
+    /// 空文字は `tokens.css` のコード用フォントを表す。
+    "preview.codeFontFamily" => preview_code_font_family: String = String::new(), Text;
+    "preview.fontFamily" => preview_font_family: String = String::new(), Text;
+    "preview.fontSize" => preview_font_size: f64 = 16.0, Number(8.0..=72.0);
+    "preview.frontMatter" => preview_front_matter: FrontMatterStyle = FrontMatterStyle::Table, Choice;
+    "preview.lineHeight" => preview_line_height: f64 = 1.75, Number(1.0..=3.0);
+    /// 単位は `ch`。
+    "preview.maxWidth" => preview_max_width: f64 = 72.0, Number(20.0..=200.0);
+    "preview.softBreak" => preview_soft_break: bool = false, Toggle;
+    "preview.tableStyle" => preview_table_style: TableStyle = TableStyle::Lines, Choice;
+    "preview.theme" => preview_theme: String = DEFAULT_THEME_ID.to_owned(), ThemeId;
 
-            ui_language: UiLanguage::default(),
+    "ui.language" => ui_language: UiLanguage = UiLanguage::Auto, Choice;
 
-            update_auto_check: true,
+    "update.autoCheck" => update_auto_check: bool = true, Toggle;
 
-            window_close_to_tray: true,
-            window_launch_at_login: false,
-
-            extra: Map::new(),
-        }
-    }
+    "window.closeToTray" => window_close_to_tray: bool = true, Toggle;
+    "window.launchAtLogin" => window_launch_at_login: bool = false, Toggle;
 }
 
 impl Settings {
-    pub(super) fn from_map(mut map: Map<String, Value>) -> Self {
-        let d = Self::default();
-        Self {
-            theme: take(&mut map, KEY_THEME).unwrap_or(d.theme),
-
-            editor_bracket_pair_colorization_enabled: take(
-                &mut map,
-                KEY_EDITOR_BRACKET_PAIR_COLORIZATION_ENABLED,
-            )
-            .unwrap_or(d.editor_bracket_pair_colorization_enabled),
-            editor_cursor_blinking: take(&mut map, KEY_EDITOR_CURSOR_BLINKING)
-                .unwrap_or(d.editor_cursor_blinking),
-            editor_cursor_style: take(&mut map, KEY_EDITOR_CURSOR_STYLE)
-                .unwrap_or(d.editor_cursor_style),
-            editor_cursor_surrounding_lines: take_int(
-                &mut map,
-                KEY_EDITOR_CURSOR_SURROUNDING_LINES,
-                CURSOR_SURROUNDING_LINES_RANGE,
-            )
-            .unwrap_or(d.editor_cursor_surrounding_lines),
-            editor_find_show_matches_in_scrollbar: take(
-                &mut map,
-                KEY_EDITOR_FIND_SHOW_MATCHES_IN_SCROLLBAR,
-            )
-            .unwrap_or(d.editor_find_show_matches_in_scrollbar),
-            editor_font_family: take(&mut map, KEY_EDITOR_FONT_FAMILY)
-                .unwrap_or(d.editor_font_family),
-            editor_font_ligatures: take(&mut map, KEY_EDITOR_FONT_LIGATURES)
-                .unwrap_or(d.editor_font_ligatures),
-            editor_font_size: take_number(&mut map, KEY_EDITOR_FONT_SIZE, FONT_SIZE_RANGE)
-                .unwrap_or(d.editor_font_size),
-            editor_guides_indentation: take(&mut map, KEY_EDITOR_GUIDES_INDENTATION)
-                .unwrap_or(d.editor_guides_indentation),
-            editor_insert_spaces: take(&mut map, KEY_EDITOR_INSERT_SPACES)
-                .unwrap_or(d.editor_insert_spaces),
-            editor_letter_spacing: take_number(
-                &mut map,
-                KEY_EDITOR_LETTER_SPACING,
-                LETTER_SPACING_RANGE,
-            )
-            .unwrap_or(d.editor_letter_spacing),
-            editor_line_height: take_number(&mut map, KEY_EDITOR_LINE_HEIGHT, LINE_HEIGHT_RANGE)
-                .unwrap_or(d.editor_line_height),
-            editor_line_numbers: take(&mut map, KEY_EDITOR_LINE_NUMBERS)
-                .unwrap_or(d.editor_line_numbers),
-            editor_minimap_enabled: take(&mut map, KEY_EDITOR_MINIMAP_ENABLED)
-                .unwrap_or(d.editor_minimap_enabled),
-            editor_padding_top: take_int(&mut map, KEY_EDITOR_PADDING_TOP, PADDING_TOP_RANGE)
-                .unwrap_or(d.editor_padding_top),
-            editor_paste_image_directory: take(&mut map, KEY_EDITOR_PASTE_IMAGE_DIRECTORY)
-                .unwrap_or(d.editor_paste_image_directory),
-            editor_render_control_characters: take(&mut map, KEY_EDITOR_RENDER_CONTROL_CHARACTERS)
-                .unwrap_or(d.editor_render_control_characters),
-            editor_render_line_highlight: take(&mut map, KEY_EDITOR_RENDER_LINE_HIGHLIGHT)
-                .unwrap_or(d.editor_render_line_highlight),
-            editor_render_whitespace: take(&mut map, KEY_EDITOR_RENDER_WHITESPACE)
-                .unwrap_or(d.editor_render_whitespace),
-            editor_rulers: take_rulers(&mut map).unwrap_or(d.editor_rulers),
-            editor_scroll_beyond_last_line: take(&mut map, KEY_EDITOR_SCROLL_BEYOND_LAST_LINE)
-                .unwrap_or(d.editor_scroll_beyond_last_line),
-            editor_sticky_scroll_enabled: take(&mut map, KEY_EDITOR_STICKY_SCROLL_ENABLED)
-                .unwrap_or(d.editor_sticky_scroll_enabled),
-            editor_theme: take_theme_id(&mut map, KEY_EDITOR_THEME).unwrap_or(d.editor_theme),
-            editor_tab_size: take_int(&mut map, KEY_EDITOR_TAB_SIZE, TAB_SIZE_RANGE)
-                .unwrap_or(d.editor_tab_size),
-            editor_word_segmenter_locales: take_word_segmenter_locales(&mut map)
-                .unwrap_or(d.editor_word_segmenter_locales),
-            editor_word_separators: take(&mut map, KEY_EDITOR_WORD_SEPARATORS)
-                .unwrap_or(d.editor_word_separators),
-            editor_word_wrap: take(&mut map, KEY_EDITOR_WORD_WRAP).unwrap_or(d.editor_word_wrap),
-            editor_word_wrap_column: take_int(
-                &mut map,
-                KEY_EDITOR_WORD_WRAP_COLUMN,
-                WORD_WRAP_COLUMN_RANGE,
-            )
-            .unwrap_or(d.editor_word_wrap_column),
-            editor_word_wrap_indicator: take(&mut map, KEY_EDITOR_WORD_WRAP_INDICATOR)
-                .unwrap_or(d.editor_word_wrap_indicator),
-            editor_wrapping_indent: take(&mut map, KEY_EDITOR_WRAPPING_INDENT)
-                .unwrap_or(d.editor_wrapping_indent),
-
-            explorer_exclude: take_exclude(&mut map).unwrap_or(d.explorer_exclude),
-            explorer_temporary_tab: take(&mut map, KEY_EXPLORER_TEMPORARY_TAB)
-                .unwrap_or(d.explorer_temporary_tab),
-
-            markdown_abbreviations: take(&mut map, KEY_MARKDOWN_ABBREVIATIONS)
-                .unwrap_or(d.markdown_abbreviations),
-            markdown_definition_lists: take(&mut map, KEY_MARKDOWN_DEFINITION_LISTS)
-                .unwrap_or(d.markdown_definition_lists),
-            markdown_insertions: take(&mut map, KEY_MARKDOWN_INSERTIONS)
-                .unwrap_or(d.markdown_insertions),
-            markdown_marks: take(&mut map, KEY_MARKDOWN_MARKS).unwrap_or(d.markdown_marks),
-            markdown_multiline_tables: take(&mut map, KEY_MARKDOWN_MULTILINE_TABLES)
-                .unwrap_or(d.markdown_multiline_tables),
-            markdown_subscript: take(&mut map, KEY_MARKDOWN_SUBSCRIPT)
-                .unwrap_or(d.markdown_subscript),
-            markdown_superscript: take(&mut map, KEY_MARKDOWN_SUPERSCRIPT)
-                .unwrap_or(d.markdown_superscript),
-
-            marp_themes: take_marp_themes(&mut map).unwrap_or(d.marp_themes),
-
-            outline_max_depth: take_int(&mut map, KEY_OUTLINE_MAX_DEPTH, OUTLINE_MAX_DEPTH_RANGE)
-                .unwrap_or(d.outline_max_depth),
-
-            preview_code_font_family: take(&mut map, KEY_PREVIEW_CODE_FONT_FAMILY)
-                .unwrap_or(d.preview_code_font_family),
-            preview_font_family: take(&mut map, KEY_PREVIEW_FONT_FAMILY)
-                .unwrap_or(d.preview_font_family),
-            preview_font_size: take_number(&mut map, KEY_PREVIEW_FONT_SIZE, FONT_SIZE_RANGE)
-                .unwrap_or(d.preview_font_size),
-            preview_front_matter: take(&mut map, KEY_PREVIEW_FRONT_MATTER)
-                .unwrap_or(d.preview_front_matter),
-            preview_line_height: take_number(&mut map, KEY_PREVIEW_LINE_HEIGHT, LINE_HEIGHT_RANGE)
-                .unwrap_or(d.preview_line_height),
-            preview_max_width: take_number(&mut map, KEY_PREVIEW_MAX_WIDTH, MAX_WIDTH_RANGE)
-                .unwrap_or(d.preview_max_width),
-            preview_soft_break: take(&mut map, KEY_PREVIEW_SOFT_BREAK)
-                .unwrap_or(d.preview_soft_break),
-            preview_table_style: take(&mut map, KEY_PREVIEW_TABLE_STYLE)
-                .unwrap_or(d.preview_table_style),
-            preview_theme: take_theme_id(&mut map, KEY_PREVIEW_THEME).unwrap_or(d.preview_theme),
-
-            ui_language: take(&mut map, KEY_UI_LANGUAGE).unwrap_or(d.ui_language),
-
-            update_auto_check: take(&mut map, KEY_UPDATE_AUTO_CHECK).unwrap_or(d.update_auto_check),
-
-            window_close_to_tray: take(&mut map, KEY_WINDOW_CLOSE_TO_TRAY)
-                .unwrap_or(d.window_close_to_tray),
-            window_launch_at_login: take(&mut map, KEY_WINDOW_LAUNCH_AT_LOGIN)
-                .unwrap_or(d.window_launch_at_login),
-
-            extra: map,
-        }
-    }
-
     pub(super) fn to_map(&self) -> Map<String, Value> {
         match serde_json::to_value(self) {
             Ok(Value::Object(map)) => map,
@@ -602,135 +262,17 @@ impl Settings {
     }
 }
 
-fn take<T: serde::de::DeserializeOwned>(map: &mut Map<String, Value>, key: &str) -> Option<T> {
-    serde_json::from_value(map.remove(key)?).ok()
-}
-
-fn take_number(map: &mut Map<String, Value>, key: &str, range: (f64, f64)) -> Option<f64> {
-    let value: f64 = take(map, key)?;
-    value.is_finite().then(|| value.clamp(range.0, range.1))
-}
-
-fn take_int(map: &mut Map<String, Value>, key: &str, range: (f64, f64)) -> Option<f64> {
-    take_number(map, key, range).map(f64::round)
-}
-
-/// 打ち間違いと未適用を利用者が区別できるよう、知らない値も保持する（ADR-0014）。
-fn take_theme_id(map: &mut Map<String, Value>, key: &str) -> Option<String> {
-    let value: String = take(map, key)?;
-    let ok = !value.is_empty()
-        && value.len() <= 64
-        && value
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    ok.then_some(value)
-}
-
-fn take_rulers(map: &mut Map<String, Value>) -> Option<Vec<Ruler>> {
-    let values: Vec<Ruler> = take(map, KEY_EDITOR_RULERS)?;
-    Some(
-        values
-            .into_iter()
-            .filter_map(sanitize_ruler)
-            .take(RULERS_MAX)
-            .collect(),
-    )
-}
-
-fn sanitize_ruler(ruler: Ruler) -> Option<Ruler> {
-    let clamp = |v: f64| {
-        v.is_finite()
-            .then(|| v.clamp(RULER_RANGE.0, RULER_RANGE.1).round())
-    };
-    match ruler {
-        Ruler::Column(column) => clamp(column).map(Ruler::Column),
-        Ruler::Styled { column, color } => Some(Ruler::Styled {
-            column: clamp(column)?,
-            color: color.filter(|c| is_hex_color(c)),
-        }),
-    }
-}
-
-/// NOTE: Monaco は色を検証せずに `box-shadow` へ埋め込むため、任意の文字列を通すと編集面を塗りつぶせる。
-fn is_hex_color(value: &str) -> bool {
-    value.strip_prefix('#').is_some_and(|hex| {
-        matches!(hex.len(), 3 | 4 | 6 | 8) && hex.bytes().all(|b| b.is_ascii_hexdigit())
-    })
-}
-
-fn take_word_segmenter_locales(map: &mut Map<String, Value>) -> Option<Vec<String>> {
-    let values: Vec<String> = match map.remove(KEY_EDITOR_WORD_SEGMENTER_LOCALES)? {
-        Value::String(one) => vec![one],
-        other => serde_json::from_value(other).ok()?,
-    };
-    Some(
-        values
-            .into_iter()
-            .map(|v| v.trim().to_owned())
-            .filter(|v| {
-                !v.is_empty()
-                    && v.len() <= LOCALE_TAG_MAX_LEN
-                    && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-            })
-            .take(WORD_SEGMENTER_LOCALES_MAX)
-            .collect(),
-    )
-}
-
-fn take_exclude(map: &mut Map<String, Value>) -> Option<Vec<String>> {
-    let values: Vec<String> = take(map, KEY_EXPLORER_EXCLUDE)?;
-    Some(
-        values
-            .into_iter()
-            .filter(|v| !v.trim().is_empty())
-            .take(EXCLUDE_MAX)
-            .collect(),
-    )
-}
-
-fn take_marp_themes(map: &mut Map<String, Value>) -> Option<Vec<String>> {
-    let values: Vec<String> = take(map, KEY_MARP_THEMES)?;
-    Some(
-        values
-            .into_iter()
-            .map(|v| v.trim().to_owned())
-            .filter(|v| !v.is_empty() && v.chars().count() <= MARP_THEME_PATH_MAX_LEN)
-            .take(MARP_THEMES_MAX)
-            .collect(),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_defaults_match_the_frontend_table() {
-        let path =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/settings-default.json");
-        let actual = serde_json::to_value(Settings::default()).unwrap();
-
-        if std::env::var_os("UPDATE_SETTINGS_FIXTURE").is_some() {
-            std::fs::write(
-                &path,
-                format!("{}\n", serde_json::to_string_pretty(&actual).unwrap()),
-            )
-            .unwrap();
-            return;
-        }
-
-        let expected: Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(actual, expected, "{}", path.display());
-    }
 
     #[test]
     fn missing_keys_fall_back_to_defaults() {
         let s = Settings::from_map(serde_json::from_str(r#"{"theme":"dark"}"#).unwrap());
 
         assert_eq!(s.theme, Theme::Dark);
-        assert_eq!(s.preview_font_size, DEFAULT_FONT_SIZE);
-        assert_eq!(s.editor_font_size, DEFAULT_EDITOR_FONT_SIZE);
+        assert_eq!(s.preview_font_size, 16.0);
+        assert_eq!(s.editor_font_size, 14.0);
         assert!(s.window_close_to_tray, "常駐が既定（ADR-0004）");
         assert!(
             !s.window_launch_at_login,
@@ -751,7 +293,7 @@ mod tests {
             serde_json::from_str(r#"{"editor.tabSize":"ふたつ","editor.wordWrap":"off"}"#).unwrap(),
         );
 
-        assert_eq!(s.editor_tab_size, DEFAULT_EDITOR_TAB_SIZE, "キー単位で倒す");
+        assert_eq!(s.editor_tab_size, 2.0, "キー単位で倒す");
         assert_eq!(s.editor_word_wrap, WordWrap::Off);
     }
 
@@ -802,8 +344,8 @@ mod tests {
         };
 
         let map = s.to_map();
-        assert_eq!(map[KEY_EDITOR_CURSOR_STYLE], Value::from("block-outline"));
-        assert_eq!(map[KEY_EDITOR_WORD_WRAP], Value::from("bounded"));
+        assert_eq!(map["editor.cursorStyle"], Value::from("block-outline"));
+        assert_eq!(map["editor.wordWrap"], Value::from("bounded"));
         assert_eq!(Settings::from_map(map), s);
     }
 
@@ -828,18 +370,18 @@ mod tests {
                 .unwrap(),
         );
         assert_eq!(s.preview_theme, "my-own-theme");
-        assert_eq!(s.to_map()[KEY_PREVIEW_THEME], Value::from("my-own-theme"));
+        assert_eq!(s.to_map()["preview.theme"], Value::from("my-own-theme"));
         assert_eq!(s.editor_theme, "another");
-        assert_eq!(s.to_map()[KEY_EDITOR_THEME], Value::from("another"));
+        assert_eq!(s.to_map()["editor.theme"], Value::from("another"));
     }
 
     #[test]
     fn a_theme_that_could_escape_the_selector_falls_back() {
         for bad in ["dark';}html{display:none}", "", "a b", "../../etc"] {
-            for key in [KEY_PREVIEW_THEME, KEY_EDITOR_THEME] {
+            for key in ["preview.theme", "editor.theme"] {
                 let mut map = Map::new();
                 map.insert(key.to_owned(), Value::from(bad));
-                map.insert(KEY_THEME.to_owned(), Value::from("dark"));
+                map.insert("theme".to_owned(), Value::from("dark"));
 
                 let s = Settings::from_map(map);
                 assert_eq!(s.preview_theme, DEFAULT_THEME_ID, "{key} {bad}");
@@ -858,9 +400,9 @@ mod tests {
             .unwrap(),
         );
 
-        assert_eq!(s.preview_font_size, FONT_SIZE_RANGE.0);
-        assert_eq!(s.preview_max_width, MAX_WIDTH_RANGE.1);
-        assert_eq!(s.editor_tab_size, TAB_SIZE_RANGE.1);
+        assert_eq!(s.preview_font_size, 8.0);
+        assert_eq!(s.preview_max_width, 200.0);
+        assert_eq!(s.editor_tab_size, 8.0);
     }
 
     #[test]
@@ -921,7 +463,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            s.to_map()[KEY_EDITOR_RULERS],
+            s.to_map()["editor.rulers"],
             serde_json::json!([80.0, { "column": 100.0, "color": "#ff000080" }, { "column": 120.0 }])
         );
     }
@@ -936,7 +478,7 @@ mod tests {
             "red, 0 0 0 9999px red",
             "#fff; x",
         ] {
-            let json = serde_json::json!({ KEY_EDITOR_RULERS: [{ "column": 80, "color": bad }] });
+            let json = serde_json::json!({ "editor.rulers": [{ "column": 80, "color": bad }] });
             let s = Settings::from_map(json.as_object().unwrap().clone());
 
             assert_eq!(
@@ -950,34 +492,45 @@ mod tests {
         }
 
         for good in ["#fff", "#ffff", "#A0b1C2", "#a0b1c2d3"] {
-            assert!(is_hex_color(good), "{good}");
+            let json = serde_json::json!({ "editor.rulers": [{ "column": 80, "color": good }] });
+            let s = Settings::from_map(json.as_object().unwrap().clone());
+
+            assert_eq!(
+                s.editor_rulers,
+                [Ruler::Styled {
+                    column: 80.0,
+                    color: Some(good.to_owned())
+                }]
+            );
         }
     }
 
     #[test]
     fn exclude_patterns_drop_the_blank_ones_and_are_capped() {
-        let mut list: Vec<String> = (0..EXCLUDE_MAX + 4).map(|i| format!("d{i}")).collect();
+        let mut list: Vec<String> = (0..crate::glob::MAX_PATTERNS + 4)
+            .map(|i| format!("d{i}"))
+            .collect();
         list.insert(0, "  ".into());
-        let json = serde_json::json!({ KEY_EXPLORER_EXCLUDE: list });
+        let json = serde_json::json!({ "explorer.exclude": list });
 
         let s = Settings::from_map(json.as_object().unwrap().clone());
 
-        assert_eq!(s.explorer_exclude.len(), EXCLUDE_MAX);
+        assert_eq!(s.explorer_exclude.len(), crate::glob::MAX_PATTERNS);
         assert_eq!(s.explorer_exclude[0], "d0", "空白だけの行は落ちる");
     }
 
     #[test]
     fn marp_themes_drop_the_blank_ones_and_are_capped() {
-        let mut list: Vec<String> = (0..MARP_THEMES_MAX + 4)
+        let mut list: Vec<String> = (0..32 + 4)
             .map(|i| format!("C:\\themes\\{i}.css"))
             .collect();
         list.insert(0, "  ".into());
-        list.insert(1, "a".repeat(MARP_THEME_PATH_MAX_LEN + 1));
-        let json = serde_json::json!({ KEY_MARP_THEMES: list });
+        list.insert(1, "a".repeat(1024 + 1));
+        let json = serde_json::json!({ "marp.themes": list });
 
         let s = Settings::from_map(json.as_object().unwrap().clone());
 
-        assert_eq!(s.marp_themes.len(), MARP_THEMES_MAX);
+        assert_eq!(s.marp_themes.len(), 32);
         assert_eq!(s.marp_themes[0], "C:\\themes\\0.css");
     }
 
@@ -1000,20 +553,15 @@ mod tests {
 
     #[test]
     fn locales_drop_malformed_tags_and_are_capped() {
-        let mut list: Vec<String> = (0..WORD_SEGMENTER_LOCALES_MAX + 2)
-            .map(|i| format!("x-{i}"))
-            .collect();
+        let mut list: Vec<String> = (0..8 + 2).map(|i| format!("x-{i}")).collect();
         list.insert(0, " ja ".into());
         list.insert(1, "ja;drop".into());
-        list.insert(2, "a".repeat(LOCALE_TAG_MAX_LEN + 1));
-        let json = serde_json::json!({ KEY_EDITOR_WORD_SEGMENTER_LOCALES: list });
+        list.insert(2, "a".repeat(35 + 1));
+        let json = serde_json::json!({ "editor.wordSegmenterLocales": list });
 
         let s = Settings::from_map(json.as_object().unwrap().clone());
 
-        assert_eq!(
-            s.editor_word_segmenter_locales.len(),
-            WORD_SEGMENTER_LOCALES_MAX
-        );
+        assert_eq!(s.editor_word_segmenter_locales.len(), 8);
         assert_eq!(
             s.editor_word_segmenter_locales[0], "ja",
             "前後の空白は取り除く"
@@ -1044,13 +592,13 @@ mod tests {
         );
 
         let patched = settings.patched(Map::from_iter([
-            (KEY_THEME.to_string(), Value::Null),
-            (KEY_EDITOR_TAB_SIZE.to_string(), Value::Null),
+            ("theme".to_string(), Value::Null),
+            ("editor.tabSize".to_string(), Value::Null),
             ("my.experiment".to_string(), Value::Null),
         ]));
 
         assert_eq!(patched.theme, Theme::System, "消したキーは既定値に戻る");
-        assert_eq!(patched.editor_tab_size, DEFAULT_EDITOR_TAB_SIZE);
+        assert_eq!(patched.editor_tab_size, 2.0);
         assert!(patched.extra.is_empty());
     }
 }

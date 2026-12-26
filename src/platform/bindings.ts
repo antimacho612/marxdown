@@ -1,12 +1,12 @@
-// `cargo test` が Rust の型から生成する。手で変更しない。
+// `cargo test` が Rust の定義から生成する。手で変更しない。
 
 export type AppInfo = { version: string, os: string, webview: string | null, };
 
-export type Bootstrap = { version: number, platform: OsPlatform, role: WindowRole, 
+export type Bootstrap = { version: number, platform: OsPlatform, role: WindowRole,
 /**
  * 初期化スクリプトに大きな本文を載せないため、ID だけを渡す（ADR-0016 §3.4）。
  */
-transfer: number | null, document: BootstrapDocument | null, documentError: BootstrapError | null, mode: ViewMode | null, benchInput: boolean, trace: TraceConfig | null, pendingPaths: Array<string>, workspaceRoot: string | null, unknownArgs: Array<string>, session: Array<string>, sessionActive: number, recent: Array<RecentEntry>, zoom: number, panes: Panes, split: number, settings: Settings, settingsError: SettingsProblem | null, 
+transfer: number | null, document: BootstrapDocument | null, documentError: BootstrapError | null, mode: ViewMode | null, benchInput: boolean, trace: TraceConfig | null, pendingPaths: Array<string>, workspaceRoot: string | null, unknownArgs: Array<string>, session: Array<string>, sessionActive: number, recent: Array<RecentEntry>, zoom: number, panes: Panes, split: number, settings: Settings, settingsError: SettingsProblem | null,
 /**
  * 初回フレームに間に合わせるため、選択中の 1 枚だけを載せる。
  */
@@ -25,7 +25,7 @@ export type BootstrapError = { path: string, kind: ErrorKind, message: string, }
  */
 export type BundledFile = "license" | "thirdPartyNotices";
 
-export type CoreError = { kind: ErrorKind, message: string, 
+export type CoreError = { kind: ErrorKind, message: string,
 /**
  * symlink を解決した後のパス。
  */
@@ -105,12 +105,18 @@ export type Settings = { theme: Theme,
 "editor.cursorStyle": CursorStyle,
 "editor.cursorSurroundingLines": number,
 "editor.find.showMatchesInScrollbar": boolean,
+/**
+ * 空文字は `tokens.css` のコード用フォントを表す。
+ */
 "editor.fontFamily": string,
 "editor.fontLigatures": boolean,
 "editor.fontSize": number,
 "editor.guides.indentation": boolean,
 "editor.insertSpaces": boolean,
 "editor.letterSpacing": number,
+/**
+ * 倍率。Monaco は 0 より大きく 8 未満の値を倍率と解釈する。
+ */
 "editor.lineHeight": number,
 "editor.lineNumbers": LineNumbers,
 "editor.minimap.enabled": boolean,
@@ -121,7 +127,7 @@ export type Settings = { theme: Theme,
 "editor.renderWhitespace": RenderWhitespace,
 "editor.rulers": Array<Ruler>,
 "editor.scrollBeyondLastLine": boolean,
-"editor.stickyScroll.enabled": boolean, 
+"editor.stickyScroll.enabled": boolean,
 /**
  * 選択肢に `themes/` のファイルを含み、存在を判定できないため、文字列で持つ（ADR-0014）。
  */
@@ -144,11 +150,14 @@ export type Settings = { theme: Theme,
 "markdown.superscript": boolean,
 "marp.themes": Array<string>,
 "outline.maxDepth": number,
+/**
+ * 空文字は `tokens.css` のコード用フォントを表す。
+ */
 "preview.codeFontFamily": string,
 "preview.fontFamily": string,
 "preview.fontSize": number,
 "preview.frontMatter": FrontMatterStyle,
-"preview.lineHeight": number, 
+"preview.lineHeight": number,
 /**
  * 単位は `ch`。
  */
@@ -174,7 +183,7 @@ export type TableStyle = "lines" | "grid" | "zebra";
 
 export type Theme = "system" | "light" | "dark";
 
-export type TraceConfig = { enabled: boolean, 
+export type TraceConfig = { enabled: boolean,
 /**
  * フロントが `performance.timeOrigin` を T0 起点に変換するための基準。
  */
@@ -198,11 +207,11 @@ export type WordWrap = "off" | "on" | "wordWrapColumn" | "bounded";
 
 export type WrappingIndent = "none" | "same" | "indent" | "deepIndent";
 
-export type WriteRequest = { path: string, content: string, eol: Eol, 
+export type WriteRequest = { path: string, content: string, eol: Eol,
 /**
  * 変わっていない行の改行を引き継ぐ元のファイル。無ければ全体を `eol` に揃える。
  */
-eolSource: string | null, bom: boolean, encoding: Encoding, 
+eolSource: string | null, bom: boolean, encoding: Encoding,
 /**
  * 新規ファイルには無い。
  */

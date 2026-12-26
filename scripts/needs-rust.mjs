@@ -7,7 +7,7 @@ import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const UNRELATED_TO_RUST = [
-  /^(?:assets|bench|docs|e2e|marketing|release-notes|scripts|site|src(?!\/platform\/bindings\.ts$)|tests)\//,
+  /^(?:assets|bench|docs|e2e|marketing|release-notes|scripts|site|src(?!\/platform\/(?:bindings|settings-table)\.ts$)|tests)\//,
   /^\.(?:storybook|vscode|claude)\//,
   /^\.github\/(?:ISSUE_TEMPLATE\/|pull_request_template\.md$)/,
   /^[^/]+\.md$/,
