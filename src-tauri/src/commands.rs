@@ -592,9 +592,8 @@ pub fn report_trace(state: State<'_, AppState>, marks: Vec<Mark>) {
     state.trace.extend(marks);
 }
 
-/// フロントの購読より前に届いた「開く」要求は、イベントで送ると失われるため返り値で渡す。
 #[tauri::command]
-pub fn ready(window: Window, state: State<'_, AppState>) -> Vec<String> {
+pub fn ready(window: Window, state: State<'_, AppState>) {
     let main = window.label() == crate::window::MAIN_LABEL;
     if main {
         state.trace.mark("T9", None);
@@ -617,7 +616,7 @@ pub fn ready(window: Window, state: State<'_, AppState>) -> Vec<String> {
     crate::snap_layouts::install(window.app_handle(), window.label());
 
     if !main {
-        return Vec::new();
+        return;
     }
 
     state.trace.flush("cold");
@@ -642,8 +641,20 @@ pub fn ready(window: Window, state: State<'_, AppState>) -> Vec<String> {
     crate::autostart::sync(&state.settings_snapshot().values, state.has_residency());
 
     crate::update::on_startup(window.app_handle());
+}
 
-    state.finish_deferred_opens()
+/// 購読より前に届いた「開く」要求は、イベントで送ると失われるため返り値で渡す。
+/// NOTE: 呼んだ後に届いた要求はイベントで送るため、フロントは購読が済んでから呼ぶ。
+#[tauri::command]
+pub fn take_deferred_opens(
+    window: Window,
+    state: State<'_, AppState>,
+) -> Option<crate::OpenRequest> {
+    if window.label() != crate::window::MAIN_LABEL {
+        return None;
+    }
+    let paths = state.finish_deferred_opens();
+    (!paths.is_empty()).then(|| crate::open_request(&state, paths))
 }
 
 #[tauri::command]

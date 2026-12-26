@@ -40,16 +40,13 @@ async function documentAppeared(expected: string, timeout: number): Promise<bool
   }
 }
 
-/** NOTE: `onOpenRequest` の購読より前に届いた転送は破棄されるため、開くまで再送する。 */
 export async function openViaForward(target: string, expected: string): Promise<void> {
   await waitForShell();
 
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    forwardOpen(target);
-    if (await documentAppeared(expected, 10_000)) return;
-  }
+  forwardOpen(target);
+  if (await documentAppeared(expected, 30_000)) return;
 
-  throw new Error(`argv 転送で "${target}" が開かなかった（3 回試行）`);
+  throw new Error(`argv 転送で "${target}" が開かなかった`);
 }
 
 export async function currentMode(): Promise<string> {
