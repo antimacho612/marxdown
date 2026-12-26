@@ -4,16 +4,23 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as DocumentFeature from '@/features/document';
 import { settingsStore } from '@/features/settings';
+import type * as WorkspaceFeature from '@/features/workspace';
 import { DEFAULT_SETTINGS, type Settings } from '@/platform';
 
+const reloadTree = vi.fn(() => Promise.resolve());
 const renderNow = vi.fn(() => Promise.resolve());
 
 vi.mock('@/features/document', async (importOriginal) => ({
   ...((await importOriginal()) as typeof DocumentFeature),
-  renderNow: () => renderNow(),
+  liveRender: { renderNow: () => renderNow() },
 }));
 
-const { installSoftBreakRerender } = await import('./watch-render-settings.svelte');
+vi.mock('@/features/workspace', async (importOriginal) => ({
+  ...((await importOriginal()) as typeof WorkspaceFeature),
+  reloadTree: () => reloadTree(),
+}));
+
+const { watchExcluded, watchRenderSettings } = await import('./watch-settings.svelte');
 
 function change(patch: Partial<Settings>): void {
   settingsStore.values = { ...settingsStore.values, ...patch };
@@ -22,7 +29,7 @@ function change(patch: Partial<Settings>): void {
 
 beforeAll(() => {
   settingsStore.values = DEFAULT_SETTINGS;
-  installSoftBreakRerender();
+  watchRenderSettings();
   flushSync();
 });
 
@@ -30,7 +37,7 @@ beforeEach(() => {
   renderNow.mockClear();
 });
 
-describe('installSoftBreakRerender', () => {
+describe('watchRenderSettings', () => {
   it('購読を始めた時点では描き直さない', () => {
     expect(renderNow).not.toHaveBeenCalled();
   });
@@ -86,5 +93,25 @@ describe('installSoftBreakRerender', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('watchExcluded', () => {
+  it('除外の設定が保存されたら、木を 1 回だけ読み直す', () => {
+    settingsStore.sync(DEFAULT_SETTINGS);
+    const stop = watchExcluded();
+    flushSync();
+    const next: Settings = { ...DEFAULT_SETTINGS, 'explorer.exclude': ['node_modules'] };
+
+    change(next);
+    expect(reloadTree).not.toHaveBeenCalled();
+
+    settingsStore.sync(next);
+    flushSync();
+    settingsStore.sync({ ...next, theme: 'dark' });
+    flushSync();
+    stop();
+
+    expect(reloadTree).toHaveBeenCalledTimes(1);
   });
 });

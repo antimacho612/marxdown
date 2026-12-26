@@ -2,17 +2,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { previewSurface } from '@/features/preview';
-import { recentHooks, recentStore, workspace } from '@/features/workspace';
+import { workspace } from '@/features/workspace';
 import { t } from '@/i18n';
-import type { MarkdownParser } from '@/markdown/parser';
+import { noticeStore } from '@/lib/notices.svelte';
 import type { ParseResult } from '@/markdown/protocol';
 import type { DocumentPayload, Platform, RecentEntry } from '@/platform';
 
+import { parse, parsed } from '../../../tests/parser';
 import { stubPlatform, type PlatformStub } from '../../../tests/platform';
+import { closeAllTabs } from '../../../tests/workspace';
 import { setDirty } from './dirty';
 import { reloadCurrent } from './open';
-import { configureOpener } from './opener';
+import { recentStore } from './recent.svelte';
 import { documentStore } from './store.svelte';
+
+vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
 
 function payload(path: string, content = '# hello\n\ntext\n'): DocumentPayload {
   return {
@@ -24,21 +28,6 @@ function payload(path: string, content = '# hello\n\ntext\n'): DocumentPayload {
     mtimeMs: 1,
     size: content.length,
     readonly: false,
-  };
-}
-
-function fakeParser(): MarkdownParser {
-  return {
-    parse: (text) =>
-      Promise.resolve({
-        blocks: [`<p>${text.length}</p>`],
-        outline: [{ level: 1, text: 'hello', slug: 'hello', line: 0 }],
-        frontMatter: null,
-        frontMatterHtml: null,
-        parseMs: 0.5,
-        textStats: { chars: text.length, words: 2, readingMinutes: 1 },
-      }),
-    dispose: () => {},
   };
 }
 
@@ -61,7 +50,7 @@ function install(overrides: PlatformStub = {}): Spies {
   return spies;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     cb(0);
     return 0;
@@ -73,13 +62,15 @@ beforeEach(() => {
   documentStore.outline = [];
   documentStore.frontMatter = null;
   documentStore.stats = null;
-  documentStore.notice = null;
+  noticeStore.current = null;
   documentStore.statusMessage = null;
   setDirty(false);
   recentStore.entries = [];
 
-  workspace.reset();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
+  await closeAllTabs();
+  parse.mockImplementation((text) =>
+    Promise.resolve(parsed(text, { outline: [{ level: 1, text: 'hello', slug: 'hello', line: 0 }] })),
+  );
 });
 
 afterEach(() => {
@@ -102,19 +93,10 @@ describe('openHere', () => {
   it('長い文書は、先頭を描画してから全体をパースする', async () => {
     const content = '## 見出し\n\n本文\n\n'.repeat(12_000);
     install({ files: { readDocument: vi.fn((path: string) => Promise.resolve({ ...payload(path), content })) } });
-    const parse = vi.fn(fakeParser().parse);
     const painted: string[] = [];
-    configureOpener({
-      parser: {
-        parse: (text, options) => {
-          painted.push(document.querySelector('#mx-preview')?.textContent ?? '');
-          return parse(text, options);
-        },
-        dispose: () => {},
-      },
-      softBreak: () => false,
-      syntax: () => [],
-      ...recentHooks(),
+    parse.mockImplementation((text) => {
+      painted.push(document.querySelector('#mx-preview')?.textContent ?? '');
+      return Promise.resolve(parsed(text));
     });
 
     await workspace.openHere('C:/work/long.md');
@@ -155,11 +137,11 @@ describe('openHere', () => {
 
   it('前の通知は開いた時点で消える', async () => {
     install();
-    documentStore.notice = { level: 'error', message: '前のエラー' };
+    noticeStore.current = { level: 'error', message: '前のエラー' };
 
     await workspace.openHere('C:/work/a.md');
 
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
   });
 
   it('開けなかったら通知を出し、本文は差し替えない', async () => {
@@ -169,8 +151,8 @@ describe('openHere', () => {
 
     expect(outcome).toBe(false);
     expect(documentStore.meta).toBeNull();
-    expect(documentStore.notice?.level).toBe('error');
-    expect(documentStore.notice?.message).toContain('C:/work/secret.md');
+    expect(noticeStore.current?.level).toBe('error');
+    expect(noticeStore.current?.message).toContain('C:/work/secret.md');
   });
 
   it('消えたファイルは履歴から外す（次の起動で同じ失敗を踏まないため）', async () => {
@@ -192,10 +174,10 @@ describe('openHere', () => {
 
     await workspace.openHere('C:/work/photo.png');
 
-    expect(documentStore.notice?.level).toBe('error');
-    expect(documentStore.notice?.message).toBe(t.error.binary('C:/work/photo.png'));
+    expect(noticeStore.current?.level).toBe('error');
+    expect(noticeStore.current?.message).toBe(t.error.binary('C:/work/photo.png'));
 
-    const actions = documentStore.notice?.actions ?? [];
+    const actions = noticeStore.current?.actions ?? [];
     expect(actions.map((a) => a.label)).toEqual([t.link.open, t.link.reveal]);
     actions[0]?.run();
     expect(openLocalFile).toHaveBeenCalledWith('C:/work/photo.png');
@@ -212,27 +194,19 @@ describe('openHere', () => {
   });
 });
 
-describe('configureOpener', () => {
+describe('シェルの描画', () => {
   it('シェル描画はパース送信の後、描画結果を待つ前に呼ばれる', async () => {
     install();
     const order: string[] = [];
 
     // lib は ES2023 なので Promise.withResolvers は使えない
     let resolveParse!: (r: ParseResult) => void;
-    const parsed = new Promise<ParseResult>((resolve) => {
+    const parsing = new Promise<ParseResult>((resolve) => {
       resolveParse = resolve;
     });
-    configureOpener({
-      parser: {
-        parse: () => {
-          order.push('parse-posted');
-          return parsed;
-        },
-        dispose: () => {},
-      },
-      softBreak: () => false,
-      syntax: () => [],
-      ...recentHooks(),
+    parse.mockImplementation(() => {
+      order.push('parse-posted');
+      return parsing;
     });
 
     const opening = workspace.openPayload(payload('C:/work/a.md'), {
@@ -241,14 +215,7 @@ describe('configureOpener', () => {
 
     expect(order).toEqual(['parse-posted', 'shell']);
 
-    resolveParse({
-      blocks: ['<p>x</p>'],
-      outline: [],
-      frontMatter: null,
-      frontMatterHtml: null,
-      parseMs: 0.1,
-      textStats: { chars: 1, words: 1, readingMinutes: 1 },
-    });
+    resolveParse(parsed('', { blocks: ['<p>x</p>'] }));
     await opening;
 
     expect(document.querySelector('#mx-preview')?.textContent).toBe('x');
@@ -272,7 +239,7 @@ describe('openViaDialog', () => {
 
     expect(outcome).toBe(false);
     expect(spies.readDocument).not.toHaveBeenCalled();
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
   });
 });
 
@@ -335,7 +302,7 @@ describe('reloadCurrent', () => {
 
     expect(outcome).toBeNull();
     expect(spies.readDocument).not.toHaveBeenCalled();
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
   });
 
   it('エンコーディングを指定して読み直せる', async () => {
@@ -356,7 +323,7 @@ describe('reloadCurrent', () => {
     const outcome = await reloadCurrent();
 
     expect(outcome).toBeNull();
-    expect(documentStore.notice?.level).toBe('error');
+    expect(noticeStore.current?.level).toBe('error');
     expect(documentStore.meta?.path).toBe('C:/work/b.md');
   });
 });

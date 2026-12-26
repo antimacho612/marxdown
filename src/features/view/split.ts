@@ -45,9 +45,3 @@ function schedulePersist(): void {
     void getPlatform().settings.setSplit(viewStore.split);
   }, PERSIST_DEBOUNCE_MS);
 }
-
-export function resetSplitState(): void {
-  if (persistTimer !== null) clearTimeout(persistTimer);
-  persistTimer = null;
-  applySplit(SPLIT_DEFAULT);
-}

@@ -1,4 +1,4 @@
-export { openFind, openReplace } from './find';
+export { find } from './find';
 export {
   cycleMode,
   decideInitialMode,

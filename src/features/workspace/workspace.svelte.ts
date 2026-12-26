@@ -210,13 +210,6 @@ export class Workspace {
     for (const entry of this.#closed) entry.path = relocate(entry.path) ?? entry.path;
   }
 
-  reset(): void {
-    this.tabs = [];
-    this.activeId = null;
-    this.#closed = [];
-    this.#nextId = 1;
-  }
-
   #insert(meta: StoredMeta, index = this.tabs.length): Tab {
     const tab = createTab(this.#nextId++, meta);
     this.tabs = [...this.tabs.slice(0, index), tab, ...this.tabs.slice(index)];

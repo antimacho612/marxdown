@@ -1,10 +1,8 @@
 export { default as Welcome } from './Welcome.svelte';
-export { recentHooks } from './opened';
 export { copyTreeLazily } from './copy-tree';
 export { openFolderViaDialog } from './open-folder';
 export { collapseAll, reloadTree, setTreeRoot, setTreeRootFromFile, treeStore, workspaceRoot } from './tree.svelte';
 export { installEntryWatch } from './relocate';
-export { forgetRecent, recentStore, rememberRecent } from './recent.svelte';
 export { default as Explorer } from './Explorer.svelte';
 export {
   createInExplorer,
@@ -14,7 +12,7 @@ export {
   showExplorer,
   treeDropHandler,
 } from './show-explorer';
-export { resetSessionWatch, restoreSession, watchSession } from './session.svelte';
+export { restoreSession, watchSession } from './session.svelte';
 export { saveThenCloseWindow, saveThenQuit, watchUnsaved } from './unsaved.svelte';
 export { default as TabStrip } from './TabStrip.svelte';
 export { moveCurrentTabToMainLazily, receiveTabLazily } from './join-window';

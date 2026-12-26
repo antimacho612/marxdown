@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { documentStore, markClean, resetDocumentText, setDirty, setDocumentText } from '@/features/document';
+import { detachEditor, documentStore, emptySession, markClean, setDirty, setDocumentText } from '@/features/document';
 
 import { mountEditor } from './editor';
 import { monaco } from './monaco';
@@ -20,7 +20,8 @@ function type(editor: monaco.editor.IStandaloneCodeEditor, text: string): void {
 }
 
 beforeEach(() => {
-  resetDocumentText();
+  detachEditor();
+  documentStore.session = emptySession();
   setDirty(false);
   document.body.innerHTML = '<div id="mx-editor"></div>';
 

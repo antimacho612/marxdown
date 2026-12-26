@@ -2,14 +2,15 @@
  * NOTE: エディターを破棄すると Undo 履歴が失われるため、表示は属性で切り替える。
  * `display: none` の要素は `scrollTop` を保てないため、保存して戻す。
  */
-import { cancelLiveRender, documentStore, renderNow, scrollTopOf, type StoredMeta } from '@/features/document';
+import { documentStore, liveRender, scrollTopOf, type StoredMeta } from '@/features/document';
 import { mountEditorLazily, setEditScopeLazily, setSplitSyncLazily, type EditScope } from '@/features/editor';
 import { viewStore } from '@/features/view';
 import { t } from '@/i18n';
+import { noticeStore } from '@/lib/notices.svelte';
 import { previewElement } from '@/lib/preview-element';
 import type { Bootstrap, ViewMode } from '@/platform';
 
-import { closePreviewFind } from './find';
+import { find } from './find';
 
 let lastEditingMode: Exclude<ViewMode, 'preview'> = 'edit';
 
@@ -34,7 +35,8 @@ export function decideInitialMode(bootstrap: Bootstrap | null, meta: StoredMeta 
 
 export function initMode(mode: ViewMode): void {
   viewStore.mode = mode;
-  if (mode !== 'preview') lastEditingMode = mode;
+  pending = null;
+  lastEditingMode = mode === 'preview' ? 'edit' : mode;
   applyModeAttribute(mode);
 }
 
@@ -69,7 +71,7 @@ export async function setMode(mode: ViewMode): Promise<void> {
     const { session } = documentStore;
     session.scrollTop = scrollTopOf(session);
     // NOTE: パネルは `document.body` にあるため、閉じないと非表示の面の上に残る。
-    closePreviewFind();
+    find.closePreview();
   }
 
   viewStore.mode = mode;
@@ -81,8 +83,8 @@ export async function setMode(mode: ViewMode): Promise<void> {
 
   // NOTE: Edit の間はプレビューを描画していないため、ここで描画する。
   if (!wasVisible && willBeVisible) {
-    cancelLiveRender();
-    void renderNow();
+    liveRender.cancel();
+    void liveRender.renderNow();
   }
 }
 
@@ -91,7 +93,7 @@ async function mountEditor(): Promise<boolean> {
     await mountEditorLazily();
     return true;
   } catch {
-    documentStore.notice = { level: 'error', message: t.error.editorFailed };
+    noticeStore.current = { level: 'error', message: t.error.editorFailed };
     return false;
   }
 }
@@ -140,9 +142,4 @@ function restorePreviewScroll(): void {
   requestAnimationFrame(() => {
     if (documentStore.session === session && container.scrollTop < scrollTop) container.scrollTop = scrollTop;
   });
-}
-
-export function resetMode(): void {
-  pending = null;
-  lastEditingMode = 'edit';
 }

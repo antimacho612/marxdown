@@ -5,15 +5,11 @@ export interface TaskTargets {
   toggle: (line: number) => boolean | null;
 }
 
-let targets: TaskTargets | null = null;
-
-export function installTaskHandler(container: HTMLElement, next: TaskTargets): () => void {
-  targets = next;
-
+export function installTaskHandler(container: HTMLElement, targets: TaskTargets): () => void {
   const onClick = (event: MouseEvent) => {
     if (event.defaultPrevented) return;
     const box = (event.target as Element | null)?.closest('.mx-task');
-    if (box instanceof HTMLElement) toggle(box);
+    if (box instanceof HTMLElement) toggle(box, targets);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -23,7 +19,7 @@ export function installTaskHandler(container: HTMLElement, next: TaskTargets): (
     if (!(box instanceof HTMLElement)) return;
 
     event.preventDefault();
-    toggle(box);
+    toggle(box, targets);
   };
 
   container.addEventListener('click', onClick);
@@ -32,17 +28,16 @@ export function installTaskHandler(container: HTMLElement, next: TaskTargets): (
   return () => {
     container.removeEventListener('click', onClick);
     container.removeEventListener('keydown', onKeyDown);
-    targets = null;
   };
 }
 
-function toggle(box: HTMLElement): void {
+function toggle(box: HTMLElement, targets: TaskTargets): void {
   const item = box.closest('li[data-line]');
   const line = Number(item?.getAttribute('data-line'));
   if (!Number.isSafeInteger(line)) return;
 
-  const checked = targets?.toggle(line);
-  if (checked === null || checked === undefined) return;
+  const checked = targets.toggle(line);
+  if (checked === null) return;
 
   // NOTE: Preview だけを表示しているときは再描画されないため、ここで見た目を反映する。
   box.setAttribute('aria-checked', String(checked));

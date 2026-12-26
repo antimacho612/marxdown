@@ -141,8 +141,3 @@ export function detachEditor(): void {
   documentStore.session.text = port.read();
   port = null;
 }
-
-export function resetDocumentText(): void {
-  port = null;
-  documentStore.session = emptySession();
-}

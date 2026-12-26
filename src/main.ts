@@ -9,7 +9,7 @@ import '@/styles/preview/preview.css';
 import { mount } from 'svelte';
 
 import App from '@/app/App.svelte';
-import { startup } from '@/app/bootstrap';
+import { createApp } from '@/app/create-app';
 import { loadMessages, resolveLocale, setLocale } from '@/i18n';
 import { getPlatform } from '@/platform';
 
@@ -20,7 +20,8 @@ function renderShell(): void {
   mount(App, { target: root });
 }
 
-const bootstrap = getPlatform().lifecycle.getBootstrap();
+const platform = getPlatform();
+const bootstrap = platform.lifecycle.getBootstrap();
 
 // NOTE: 本文の面は `index.html` で `lang="ja"` に固定している。
 // 表示言語に合わせると、漢字の字形が変わる。
@@ -34,5 +35,5 @@ const osSupport =
 
 void Promise.all([loadMessages(), osSupport]).then(([, support]) => {
   support?.install();
-  return startup(renderShell);
+  return createApp(platform).start(renderShell);
 });

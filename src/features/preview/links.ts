@@ -3,6 +3,7 @@
  * WebView が遷移するとアプリに戻れない（ADR-0006 / N-SEC-04）。
  */
 import { t } from '@/i18n';
+import { noticeStore } from '@/lib/notices.svelte';
 import { dirOf, isMarkdownPath, joinPath } from '@/lib/path';
 import { getPlatform } from '@/platform';
 
@@ -17,18 +18,9 @@ export interface LinkTargets {
   currentPath: () => string;
   open: (path: string, anchor: string | undefined) => void;
   openInNewWindow: (path: string) => void;
-  notify: (notice: {
-    level: 'info' | 'error';
-    message: string;
-    actions?: { label: string; run: () => void }[];
-  }) => void;
 }
 
-let targets: LinkTargets | null = null;
-
-export function installLinkHandler(container: HTMLElement, next: LinkTargets): () => void {
-  targets = next;
-
+export function installLinkHandler(container: HTMLElement, targets: LinkTargets): () => void {
   const onClick = (event: MouseEvent) => {
     if (event.defaultPrevented) return;
 
@@ -41,14 +33,14 @@ export function installLinkHandler(container: HTMLElement, next: LinkTargets): (
     // NOTE: DOMPurify の既定が変わっても影響を受けないよう、ここでも判定する。
     if (href === null || href === '') return;
 
-    handle(href, container, event.shiftKey);
+    handle(href, container, targets, event.shiftKey);
   };
 
   container.addEventListener('click', onClick);
   return () => container.removeEventListener('click', onClick);
 }
 
-function handle(href: string, container: HTMLElement, newWindow = false): void {
+function handle(href: string, container: HTMLElement, targets: LinkTargets, newWindow: boolean): void {
   if (href.startsWith('#')) {
     scrollToAnchor(container, href.slice(1));
     return;
@@ -64,18 +56,18 @@ function handle(href: string, container: HTMLElement, newWindow = false): void {
   const localPath = toLocalPath(href, scheme);
   if (localPath === null) return;
 
-  const baseDir = dirOf(targets?.currentPath() ?? '');
+  const baseDir = dirOf(targets.currentPath());
   const resolved = joinPath(baseDir, localPath);
 
   if (isMarkdownPath(resolved)) {
     // NOTE: 付けたまま渡すと、Rust 側で not-found になる。
     const [path, anchor] = splitFragment(resolved);
-    if (!newWindow && path === targets?.currentPath()) {
+    if (!newWindow && path === targets.currentPath()) {
       if (anchor !== undefined) scrollToAnchor(container, anchor);
       return;
     }
-    if (newWindow) targets?.openInNewWindow(path);
-    else targets?.open(path, anchor);
+    if (newWindow) targets.openInNewWindow(path);
+    else targets.open(path, anchor);
     return;
   }
 
@@ -84,7 +76,7 @@ function handle(href: string, container: HTMLElement, newWindow = false): void {
 
 /** 既定アプリに渡す操作は取り消せないため、確認する。 */
 function confirmOpenExternally(path: string): void {
-  targets?.notify({
+  noticeStore.current = {
     level: 'info',
     message: t.link.confirmOpen(path),
     actions: [
@@ -94,7 +86,7 @@ function confirmOpenExternally(path: string): void {
           void getPlatform()
             .shell.openLocalFile(path)
             .catch(() => {
-              targets?.notify({ level: 'error', message: t.link.outOfScope(path) });
+              noticeStore.current = { level: 'error', message: t.link.outOfScope(path) };
             });
         },
       },
@@ -105,7 +97,7 @@ function confirmOpenExternally(path: string): void {
         },
       },
     ],
-  });
+  };
 }
 
 function splitFragment(path: string): [string, string | undefined] {

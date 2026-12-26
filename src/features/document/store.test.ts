@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { noticeStore } from '@/lib/notices.svelte';
+
 import { setDirty } from './dirty';
 import { documentStore, notifyStatus, STATUS_MESSAGE_MS } from './store.svelte';
 
@@ -20,7 +22,7 @@ beforeEach(() => {
   documentStore.textStats = null;
   documentStore.cursor = null;
   documentStore.eolOverride = null;
-  documentStore.notice = null;
+  noticeStore.current = null;
   documentStore.statusMessage = null;
 });
 
@@ -41,7 +43,6 @@ describe('documentStore', () => {
       'frontMatter',
       'isDirty',
       'meta',
-      'notice',
       'outline',
       'session',
       'stats',
@@ -64,9 +65,9 @@ describe('documentStore', () => {
   });
 
   it('通知はひとつだけ保持する（積み上げない）', () => {
-    documentStore.notice = { level: 'warning', message: 'a' };
-    documentStore.notice = { level: 'error', message: 'b' };
-    expect(documentStore.notice).toEqual({ level: 'error', message: 'b' });
+    noticeStore.current = { level: 'warning', message: 'a' };
+    noticeStore.current = { level: 'error', message: 'b' };
+    expect(noticeStore.current).toEqual({ level: 'error', message: 'b' });
   });
 });
 
@@ -89,19 +90,19 @@ describe('notifyStatus', () => {
   });
 
   it('通知バーは出しっぱなしにする（本文の上に重ねるものは操作するまで消さない）', () => {
-    documentStore.notice = { level: 'error', message: '読み込めませんでした' };
+    noticeStore.current = { level: 'error', message: '読み込めませんでした' };
 
     vi.advanceTimersByTime(STATUS_MESSAGE_MS * 10);
 
-    expect(documentStore.notice?.message).toBe('読み込めませんでした');
+    expect(noticeStore.current?.message).toBe('読み込めませんでした');
   });
 
   it('一時メッセージは通知バーを消さない（別の面である）', () => {
-    documentStore.notice = { level: 'error', message: '読み込めませんでした' };
+    noticeStore.current = { level: 'error', message: '読み込めませんでした' };
 
     notifyStatus('再読み込みしました');
 
-    expect(documentStore.notice?.message).toBe('読み込めませんでした');
+    expect(noticeStore.current?.message).toBe('読み込めませんでした');
   });
 
   it('自動消滅の待機中に差し替わったら、後から出たメッセージを消さない', () => {

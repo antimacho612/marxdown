@@ -9,7 +9,7 @@ import { extractOutline, lineMapPlugin, type OutlineItem } from './plugins/line-
 import { linkTitlePlugin } from './plugins/link-title';
 import { mathPlugin } from './plugins/math';
 import { mermaidPlugin } from './plugins/mermaid';
-import { useSyntax } from './plugins/syntax';
+import { isLoaded, useSyntax } from './plugins/syntax';
 import { tablePlugin } from './plugins/table';
 import { taskListPlugin } from './plugins/task-list';
 import { LINE_HEAD } from './protocol';
@@ -34,8 +34,9 @@ export interface RenderConfig {
 let cached: MarkdownIt | null = null;
 let cachedKey: string | null = null;
 
+/** NOTE: 追加記法の読み込みが済むと、設定が同じでも結果が変わるため、読み込み済みのものだけを含める。 */
 function configKey(config: RenderConfig): string {
-  return `${String(config.breaks ?? false)}|${(config.syntax ?? []).toSorted().join(',')}`;
+  return `${String(config.breaks ?? false)}|${(config.syntax ?? []).filter(isLoaded).toSorted().join(',')}`;
 }
 
 export function createMarkdownIt(config: RenderConfig = {}): MarkdownIt {
@@ -80,12 +81,6 @@ export function getMarkdownIt(config: RenderConfig = {}): MarkdownIt {
     cachedKey = key;
   }
   return cached;
-}
-
-/** NOTE: 追加記法の読み込みが済むと、設定が同じでも結果が変わる。 */
-export function resetMarkdownIt(): void {
-  cached = null;
-  cachedKey = null;
 }
 
 export function slugifyHeading(text: string): string {

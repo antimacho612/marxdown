@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { setDirty } from './dirty';
+import { emptySession } from './session.svelte';
 import { documentStore } from './store.svelte';
 import { toggleTaskAtLine } from './task';
-import { getDocumentText, resetDocumentText, setDocumentText } from './text';
+import { detachEditor, getDocumentText, setDocumentText } from './text';
 
 beforeEach(() => {
-  resetDocumentText();
+  detachEditor();
+  documentStore.session = emptySession();
   setDirty(false);
 });
 

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DocumentSession, type StoredMeta } from './session.svelte';
+import { DocumentSession, emptySession, type StoredMeta } from './session.svelte';
+import { documentStore } from './store.svelte';
 import {
   attachEditor,
   detachEditor,
   getDocumentText,
-  resetDocumentText,
   setDocumentText,
   showDocument,
   type EditorTextPort,
@@ -51,7 +51,8 @@ function fakePort(initial: string): EditorTextPort & {
 }
 
 beforeEach(() => {
-  resetDocumentText();
+  detachEditor();
+  documentStore.session = emptySession();
 });
 
 describe('エディターが載っていないあいだ', () => {

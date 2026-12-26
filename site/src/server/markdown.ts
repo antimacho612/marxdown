@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { renderToString } from 'katex';
 
 import { frontMatterTableHtml } from '@/markdown/front-matter-table';
-import { frontMatterCodeHtml, loadSyntax, render, resetMarkdownIt, type SyntaxName } from '@/markdown/pipeline';
+import { frontMatterCodeHtml, loadSyntax, render, type SyntaxName } from '@/markdown/pipeline';
 import type { OutlineItem } from '@/markdown/plugins/line-map';
 
 export interface MarkdownOptions {
@@ -29,10 +29,7 @@ export interface RenderedMarkdown {
 
 export async function renderDocument(source: string, options: MarkdownOptions = {}): Promise<RenderedMarkdown> {
   const syntax = options.syntax ?? [];
-  if (syntax.length > 0) {
-    await loadSyntax(syntax);
-    resetMarkdownIt();
-  }
+  await loadSyntax(syntax);
   const result = render(source, { syntax });
   const { frontMatter } = result;
   const frontMatterHtml =

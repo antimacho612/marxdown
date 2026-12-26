@@ -41,6 +41,8 @@ it('Preview、Edit、Split を行き来しても、カーソルとスクロー�
   await expect.poll(() => editor.getLayoutInfo().height).toBe(host.clientHeight);
   editor.setPosition({ lineNumber: 101, column: 3 });
   editor.setScrollTop(1500);
+  // NOTE: Monaco は先頭の行を描画時に記録する。描画前に隠すと、幅が変わったときに位置を復元できない。
+  await nextFrames();
 
   await setMode('preview');
   await expect.poll(currentEditScope).toEqual({ kind: 'none' });

@@ -1,11 +1,12 @@
 /** NOTE: 保存のたびに `mtimeMs` を更新しないと、次の保存が衝突として拒否される。 */
 import { t } from '@/i18n';
+import { describeOpenError } from '@/i18n/describe-error';
+import { noticeStore } from '@/lib/notices.svelte';
 import { getPlatform, type Eol, type SaveResult, type WriteRequest } from '@/platform';
 
-import { registerSaver } from './discard';
 import { effectiveEol, isEolChanged } from './eol';
-import { describeOpenError, rereadPath } from './open';
-import type { StoredMeta } from './session.svelte';
+import { canReread, isOpened, readAndOpen, rereadOptions, type OpenResult } from './load';
+import type { DocumentSession, StoredMeta } from './session.svelte';
 import { documentStore, notifyStatus } from './store.svelte';
 import {
   captureText,
@@ -17,9 +18,6 @@ import {
   syncDocumentText,
   type TextSnapshot,
 } from './text';
-
-// `open.ts` がこのモジュールを import すると循環するため、こちらから登録する。
-registerSaver(() => saveCurrent());
 
 /** 保存を始めた時点の文書。書き込みを待つ間に、編集も別の文書への切り替えもできるため控えておく。 */
 interface SaveTicket {
@@ -77,8 +75,9 @@ export async function saveAs(): Promise<boolean> {
 async function showSavedAs(ticket: SaveTicket, target: string): Promise<void> {
   if (!isStillShown(ticket.text)) return;
 
-  if (!documentStore.isDirty) {
-    await rereadPath(ticket.text.session, target, { remember: true, onEdited: () => {} });
+  const { session } = ticket.text;
+  if (!documentStore.isDirty && canReread(session)) {
+    await readAndOpen(session, target, { ...rereadOptions(session), remember: true }, () => null);
   }
 
   if (!isStillShown(ticket.text) || ticket.meta.path === target) return;
@@ -128,7 +127,7 @@ async function write(
   try {
     result = await getPlatform().files.writeDocument(request);
   } catch (e) {
-    documentStore.notice = { level: 'error', message: `${t.save.failed}: ${describeOpenError(e, path)}` };
+    noticeStore.current = { level: 'error', message: `${t.save.failed}: ${describeOpenError(e, path)}` };
     return null;
   }
 
@@ -173,11 +172,11 @@ function applySaved(ticket: SaveTicket, saved: Pick<StoredMeta, 'path' | 'mtimeM
  */
 function offerConflictChoice(ticket: SaveTicket, path: string, diskMtimeMs: number): void {
   if (!isStillShown(ticket.text)) {
-    documentStore.notice = { level: 'warning', message: `${t.save.conflict}: ${path}` };
+    noticeStore.current = { level: 'warning', message: `${t.save.conflict}: ${path}` };
     return;
   }
 
-  documentStore.notice = {
+  noticeStore.current = {
     level: 'warning',
     message: t.save.conflict,
     actions: [
@@ -201,15 +200,36 @@ async function overwrite(asked: SaveTicket, path: string, diskMtimeMs: number): 
 
 async function discardAndReload(asked: SaveTicket, path: string): Promise<void> {
   if (!isStillShown(asked.text)) return;
-  const outcome = await rereadPath(asked.text.session, path, { confirm: false });
-  if (outcome !== null && outcome !== 'superseded') notifyStatus(t.open.reloadedExternal);
+  if (isOpened(await reread(asked.text.session, path))) notifyStatus(t.open.reloadedExternal);
+}
+
+async function reread(session: DocumentSession, path: string): Promise<OpenResult> {
+  if (!canReread(session)) return 'superseded';
+  return readAndOpen(session, path, rereadOptions(session), async () =>
+    (await confirmDiscard()) ? reread(session, path) : null,
+  );
+}
+
+/**
+ * 保存に失敗した場合は `false` を返し、操作を中止させる（N-REL-01）。
+ * 尋ねている間に表示が別の文書へ移った場合と、保存中の編集が残っている場合も同じ。
+ */
+export async function confirmDiscard(): Promise<boolean> {
+  if (!documentStore.isDirty) return true;
+
+  const asked = documentStore.session;
+  const choice = await getPlatform().lifecycle.confirmDiscard();
+  if (choice === 'cancel' || documentStore.session !== asked) return false;
+  if (choice === 'discard') return true;
+
+  return (await saveCurrent()) && !documentStore.isDirty && documentStore.session === asked;
 }
 
 export async function saveSafely(): Promise<void> {
   try {
     await saveCurrent();
   } catch (e) {
-    documentStore.notice = { level: 'error', message: `${t.save.failed}: ${describeOpenError(e, '')}` };
+    noticeStore.current = { level: 'error', message: `${t.save.failed}: ${describeOpenError(e, '')}` };
   }
 }
 
@@ -217,6 +237,6 @@ export async function saveAsSafely(): Promise<void> {
   try {
     await saveAs();
   } catch (e) {
-    documentStore.notice = { level: 'error', message: `${t.save.failed}: ${describeOpenError(e, '')}` };
+    noticeStore.current = { level: 'error', message: `${t.save.failed}: ${describeOpenError(e, '')}` };
   }
 }

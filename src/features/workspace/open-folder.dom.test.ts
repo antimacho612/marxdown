@@ -6,7 +6,7 @@ import type { DirEntry, Platform } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
 import { openFolderViaDialog } from './open-folder';
-import { resetTree, treeStore } from './tree.svelte';
+import { setTreeRoot, treeStore } from './tree.svelte';
 
 const disk: Record<string, DirEntry[]> = {
   'C:/work': [{ name: 'readme.md', path: 'C:/work/readme.md', dir: false }],
@@ -14,10 +14,10 @@ const disk: Record<string, DirEntry[]> = {
 
 let pickFolder: Mock<Platform['explorer']['pickFolder']>;
 
-beforeEach(() => {
+beforeEach(async () => {
   pickFolder = vi.fn(() => Promise.resolve<string | null>('C:/work'));
   stubPlatform({ explorer: { pickFolder, listDir: (path: string) => Promise.resolve(disk[path] ?? []) } });
-  resetTree();
+  await setTreeRoot(null);
   viewStore.panes.left.open = false;
 });
 

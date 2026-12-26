@@ -87,10 +87,6 @@ export function canonicalKey(key: string): string {
   return key;
 }
 
-export function resetShortcuts(): void {
-  registry.clear();
-}
-
 export function splitShortcutKeys(shortcut: string): string[] {
   const keys = profile ? profile.split(shortcut) : shortcut.split('+');
   return keys.map((key) => ARROWS[key] ?? key);

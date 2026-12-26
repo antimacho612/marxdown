@@ -1,8 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
-  import { documentStore } from '@/features/document';
-  import { recentStore } from '@/features/workspace';
+  import { documentStore, recentStore } from '@/features/document';
   import type { DocumentMeta } from '@/platform';
 
   import AppMenu from './AppMenu.svelte';

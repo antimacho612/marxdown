@@ -1,15 +1,8 @@
-import {
-  describeOpenError,
-  documentStore,
-  reloadCurrent,
-  saveAsSafely,
-  saveSafely,
-  toggleEol,
-} from '@/features/document';
+import { documentStore, reloadCurrent, saveAsSafely, saveSafely, toggleEol } from '@/features/document';
 import { formatTableLazily, gotoLineLazily } from '@/features/editor';
 import { exportLazily } from '@/features/export';
 import { runHelpLazily } from '@/features/help';
-import { cycleMode, openFind, openReplace, setMode, togglePreview, toggleSplit } from '@/features/mode';
+import { cycleMode, find, setMode, togglePreview, toggleSplit } from '@/features/mode';
 import { openJumpLazily, showOutline } from '@/features/outline';
 import { openPaletteLazily, openQuickOpenLazily } from '@/features/palette';
 import { toggleLeftPane, toggleRightPane } from '@/features/panes';
@@ -29,7 +22,9 @@ import {
   treeStore,
   workspace,
 } from '@/features/workspace';
+import { describeOpenError } from '@/i18n/describe-error';
 import { commandKeys, registerCommands, runCommand, type Command } from '@/lib/commands';
+import { noticeStore } from '@/lib/notices.svelte';
 import { bindKeys } from '@/lib/shortcuts';
 import { getPlatform } from '@/platform';
 
@@ -128,11 +123,11 @@ const COMMANDS = {
     isListed: () => viewStore.mode === 'split',
   },
 
-  'find.open': { keys: ['Ctrl+F'], run: () => void openFind(), isListed: hasDocument },
+  'find.open': { keys: ['Ctrl+F'], run: () => void find.open(), isListed: hasDocument },
   // NOTE: `Ctrl+H` は Preview では何もしないが、WebView の既定動作を止めるために登録する。
   'find.replace': {
     keys: ['Ctrl+H'],
-    run: () => void openReplace(),
+    run: () => void find.openReplace(),
     isListed: () => hasDocument() && viewStore.mode !== 'preview',
   },
 
@@ -220,7 +215,7 @@ async function openViaDialogSafely(): Promise<void> {
   try {
     await workspace.openViaDialog();
   } catch (e) {
-    documentStore.notice = { level: 'error', message: describeOpenError(e, '') };
+    noticeStore.current = { level: 'error', message: describeOpenError(e, '') };
   }
 }
 
@@ -228,7 +223,7 @@ async function openFolderSafely(): Promise<void> {
   try {
     await openFolderViaDialog();
   } catch (e) {
-    documentStore.notice = { level: 'error', message: describeOpenError(e, '') };
+    noticeStore.current = { level: 'error', message: describeOpenError(e, '') };
   }
 }
 

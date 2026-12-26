@@ -2,14 +2,15 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { configureOpener, documentStore, setDirty } from '@/features/document';
-import type { MarkdownParser } from '@/markdown/parser';
+import { documentStore, setDirty } from '@/features/document';
 import type { DocumentPayload, Platform, RecentEntry } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
-import { recentHooks } from './opened';
-import { resetSessionWatch, restoreSession, watchSession } from './session.svelte';
+import { closeAllTabs } from '../../../tests/workspace';
+import { restoreSession, watchSession } from './session.svelte';
 import { workspace } from './workspace.svelte';
+
+vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
 
 let setSession: Mock<Platform['lifecycle']['setSession']>;
 let pushRecent: Mock<Platform['files']['pushRecent']>;
@@ -20,26 +21,11 @@ function payload(path: string): DocumentPayload {
   return { path, content, eol: 'lf', bom: false, encoding: 'utf8', mtimeMs: 1, size: content.length, readonly: false };
 }
 
-function fakeParser(): MarkdownParser {
-  return {
-    parse: (text) =>
-      Promise.resolve({
-        blocks: [`<p>${text.length}</p>`],
-        outline: [],
-        frontMatter: null,
-        frontMatterHtml: null,
-        parseMs: 0.1,
-        textStats: { chars: text.length, words: 1, readingMinutes: 1 },
-      }),
-    dispose: () => {},
-  };
-}
-
 function tabPaths(): (string | null)[] {
   return workspace.tabs.map((tab) => tab.meta.path);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     cb(0);
     return 0;
@@ -63,9 +49,7 @@ beforeEach(() => {
 
   documentStore.meta = null;
   setDirty(false);
-  workspace.reset();
-  resetSessionWatch();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
+  await closeAllTabs();
 });
 
 afterEach(() => {

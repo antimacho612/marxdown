@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { documentStore } from '@/features/document';
 import { tUpdate } from '@/i18n/update';
+import { noticeStore } from '@/lib/notices.svelte';
 import { getPlatform, type InstallRefusal, type UpdateInfo } from '@/platform';
 
 import { stubPlatform } from '../../../../tests/platform';
@@ -10,7 +11,7 @@ import { checkForUpdates, notifyAvailable } from './notice';
 const INFO: UpdateInfo = { version: '0.2.0', notesUrl: 'https://example.com/v0.2.0' };
 
 afterEach(() => {
-  documentStore.notice = null;
+  noticeStore.current = null;
   documentStore.statusMessage = null;
 });
 
@@ -18,17 +19,17 @@ describe('自動の確認', () => {
   it('見つかった版を通知バーに出す', async () => {
     await notifyAvailable(INFO);
 
-    expect(documentStore.notice?.message).toBe(tUpdate.available('0.2.0'));
-    expect(documentStore.notice?.actions?.map((a) => a.label)).toEqual([tUpdate.install, tUpdate.notes]);
+    expect(noticeStore.current?.message).toBe(tUpdate.available('0.2.0'));
+    expect(noticeStore.current?.actions?.map((a) => a.label)).toEqual([tUpdate.install, tUpdate.notes]);
   });
 
   it('既に出ている通知を上書きしない', async () => {
     const existing = { level: 'warning' as const, message: '外部で変更されました' };
-    documentStore.notice = existing;
+    noticeStore.current = existing;
 
     await notifyAvailable(INFO);
 
-    expect(documentStore.notice).toStrictEqual(existing);
+    expect(noticeStore.current).toStrictEqual(existing);
   });
 });
 
@@ -39,7 +40,7 @@ describe('手動の確認', () => {
     await checkForUpdates();
 
     expect(documentStore.statusMessage).toBe(tUpdate.upToDate);
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
   });
 
   it('失敗は通知バーに出す', async () => {
@@ -47,7 +48,7 @@ describe('手動の確認', () => {
 
     await checkForUpdates();
 
-    expect(documentStore.notice).toMatchObject({ level: 'error', message: tUpdate.checkFailed });
+    expect(noticeStore.current).toMatchObject({ level: 'error', message: tUpdate.checkFailed });
   });
 });
 
@@ -64,8 +65,8 @@ describe('プレビューの OS（ADR-0028 §3.8）', () => {
     await checkForUpdates();
 
     expect(checkUpdate).not.toHaveBeenCalled();
-    expect(documentStore.notice?.message).toBe(tUpdate.manual);
-    documentStore.notice?.actions?.[0]?.run();
+    expect(noticeStore.current?.message).toBe(tUpdate.manual);
+    noticeStore.current?.actions?.[0]?.run();
     expect(openExternal).toHaveBeenCalledWith('https://github.com/antimacho612/marxdown/releases');
   });
 });
@@ -75,22 +76,22 @@ describe('適用', () => {
     const installUpdate = vi.fn(refusal);
     stubPlatform({ shell: { checkUpdate: () => Promise.resolve(INFO), installUpdate } });
     await checkForUpdates();
-    documentStore.notice?.actions?.[0]?.run();
+    noticeStore.current?.actions?.[0]?.run();
     await vi.waitFor(() => expect(installUpdate).toHaveBeenCalled());
   }
 
   it('未保存の変更があれば、同じ操作を残して保存を促す', async () => {
     await pressInstall(() => Promise.resolve('dirty'));
 
-    await vi.waitFor(() => expect(documentStore.notice?.level).toBe('warning'));
-    expect(documentStore.notice?.message).toBe(tUpdate.dirty);
-    expect(documentStore.notice?.actions?.map((a) => a.label)).toEqual([tUpdate.install]);
+    await vi.waitFor(() => expect(noticeStore.current?.level).toBe('warning'));
+    expect(noticeStore.current?.message).toBe(tUpdate.dirty);
+    expect(noticeStore.current?.actions?.map((a) => a.label)).toEqual([tUpdate.install]);
   });
 
   it('失敗は通知バーに出す', async () => {
     await pressInstall(() => Promise.reject(new Error('signature')));
 
-    await vi.waitFor(() => expect(documentStore.notice?.level).toBe('error'));
-    expect(documentStore.notice?.message).toBe(tUpdate.installFailed);
+    await vi.waitFor(() => expect(noticeStore.current?.level).toBe('error'));
+    expect(noticeStore.current?.message).toBe(tUpdate.installFailed);
   });
 });

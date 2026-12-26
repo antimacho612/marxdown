@@ -12,26 +12,16 @@ const NO_THEMES: MarpThemeSet = { themes: [], problems: [] };
 
 export interface MarkdownParser {
   parse(text: string, options?: ParseOptions): Promise<ParseResult>;
-  dispose(): void;
 }
 
 export function createParser(): MarkdownParser {
   const pipeline = import('./pipeline');
   const textStats = import('./text-stats');
 
-  let loadedSyntax = '';
-
   return {
     async parse(text, options = {}) {
-      const {
-        renderBlocks,
-        resetMarkdownIt,
-        loadSyntax,
-        marpFrontMatter,
-        frontMatterCodeHtml,
-        mathPlugin,
-        extractOutline,
-      } = await pipeline;
+      const { renderBlocks, loadSyntax, marpFrontMatter, frontMatterCodeHtml, mathPlugin, extractOutline } =
+        await pipeline;
       const { measure } = await textStats;
 
       const frontMatter = marpFrontMatter(text);
@@ -51,12 +41,7 @@ export function createParser(): MarkdownParser {
       }
 
       const names = options.syntax ?? [];
-      const key = names.toSorted().join(',');
-      if (key !== loadedSyntax) {
-        await loadSyntax(names);
-        resetMarkdownIt();
-        loadedSyntax = key;
-      }
+      await loadSyntax(names);
 
       const started = performance.now();
       const result = renderBlocks(text, { breaks: options.breaks ?? false, syntax: names });
@@ -72,7 +57,6 @@ export function createParser(): MarkdownParser {
         textStats: measure(text),
       };
     },
-    dispose() {},
   };
 }
 

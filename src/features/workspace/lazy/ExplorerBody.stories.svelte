@@ -5,7 +5,7 @@
 
   import { treeStore } from '../tree.svelte';
   import ExplorerBody from './ExplorerBody.svelte';
-  import { filterStore, resetFilter } from './filter.svelte';
+  import { filterStore } from './filter.svelte';
 
   const { Story } = defineMeta({
     title: '画面/エクスプローラーのフィルター',
@@ -32,7 +32,6 @@
       treeStore.loading = [];
       treeStore.focusPath = null;
 
-      resetFilter();
       filterStore.markdownOnly = filter.markdownOnly ?? false;
       filterStore.extensionsInput = filter.input ?? '';
       filterStore.extensionsOpen = filter.open ?? false;

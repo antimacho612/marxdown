@@ -1,10 +1,11 @@
 import { documentStore } from '@/features/document';
 import { loadUpdateMessages, tUpdate } from '@/i18n/update';
+import { noticeStore } from '@/lib/notices.svelte';
 import { getPlatform, type UpdateInfo } from '@/platform';
 
 export async function notifyAvailable(info: UpdateInfo): Promise<void> {
   await loadUpdateMessages();
-  if (documentStore.notice === null) showAvailable(info);
+  if (noticeStore.current === null) showAvailable(info);
 }
 
 const RELEASES_URL = 'https://github.com/antimacho612/marxdown/releases';
@@ -13,7 +14,7 @@ const RELEASES_URL = 'https://github.com/antimacho612/marxdown/releases';
 export async function checkForUpdates(): Promise<void> {
   await loadUpdateMessages();
   if (getPlatform().lifecycle.getBootstrap()?.platform !== 'windows') {
-    documentStore.notice = {
+    noticeStore.current = {
       level: 'info',
       message: tUpdate.manual,
       actions: [{ label: tUpdate.openReleases, run: () => void getPlatform().shell.openExternal(RELEASES_URL) }],
@@ -29,12 +30,12 @@ export async function checkForUpdates(): Promise<void> {
     }
   } catch (error) {
     console.warn('[marxdown] 更新の確認に失敗した', error);
-    documentStore.notice = { level: 'error', message: tUpdate.checkFailed };
+    noticeStore.current = { level: 'error', message: tUpdate.checkFailed };
   }
 }
 
 function showAvailable(info: UpdateInfo): void {
-  documentStore.notice = {
+  noticeStore.current = {
     level: 'info',
     message: tUpdate.available(info.version),
     actions: [
@@ -46,21 +47,21 @@ function showAvailable(info: UpdateInfo): void {
 
 /** NOTE: Windows では更新を始めた時点でプロセスが終わり、ここへ戻らない。 */
 async function install(): Promise<void> {
-  documentStore.notice = { level: 'info', message: tUpdate.downloading };
+  noticeStore.current = { level: 'info', message: tUpdate.downloading };
   try {
     const refusal = await getPlatform().shell.installUpdate();
     if (refusal === 'dirty') {
-      documentStore.notice = {
+      noticeStore.current = {
         level: 'warning',
         message: tUpdate.dirty,
         actions: [{ label: tUpdate.install, run: () => void install() }],
       };
     } else {
-      documentStore.notice = null;
+      noticeStore.current = null;
       documentStore.statusMessage = tUpdate.upToDate;
     }
   } catch (error) {
     console.warn('[marxdown] 更新の適用に失敗した', error);
-    documentStore.notice = { level: 'error', message: tUpdate.installFailed };
+    noticeStore.current = { level: 'error', message: tUpdate.installFailed };
   }
 }

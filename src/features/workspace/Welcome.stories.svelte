@@ -1,7 +1,8 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
-  import { recentStore } from './recent.svelte';
+  import { recentStore } from '@/features/document';
+
   import Welcome from './Welcome.svelte';
 
   const { Story } = defineMeta({

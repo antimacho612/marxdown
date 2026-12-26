@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { configureOpener, documentStore, reloadCurrent } from '@/features/document';
-import type { MarkdownParser } from '@/markdown/parser';
+import { documentStore, reloadCurrent } from '@/features/document';
+import { noticeStore } from '@/lib/notices.svelte';
 import type { DocumentPayload } from '@/platform';
 
 import { stubPlatform } from '../../../tests/platform';
-import { recentHooks } from './opened';
+import { closeAllTabs } from '../../../tests/workspace';
 import { workspace } from './workspace.svelte';
+
+vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
 
 function payload(path: string): DocumentPayload {
   return {
@@ -22,21 +24,6 @@ function payload(path: string): DocumentPayload {
   };
 }
 
-function fakeParser(): MarkdownParser {
-  return {
-    parse: (text) =>
-      Promise.resolve({
-        blocks: [`<h1>${text.length}</h1>`],
-        outline: [],
-        frontMatter: null,
-        frontMatterHtml: null,
-        parseMs: 0.1,
-        textStats: { chars: text.length, words: 1, readingMinutes: 1 },
-      }),
-    dispose: () => {},
-  };
-}
-
 let container: HTMLElement;
 let missing: Set<string>;
 
@@ -45,7 +32,7 @@ function setScroll(top: number): void {
   container.scrollTop = top;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     cb(0);
     return 0;
@@ -73,8 +60,7 @@ beforeEach(() => {
     },
   });
 
-  workspace.reset();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
+  await closeAllTabs();
   documentStore.meta = null;
 });
 
@@ -141,7 +127,7 @@ describe('戻る / 進む (F-NAV-07 / Alt+← / Alt+→)', () => {
     await workspace.goBack();
 
     expect(documentStore.meta?.path).toBe('c.md');
-    expect(documentStore.notice?.level).toBe('error');
+    expect(noticeStore.current?.level).toBe('error');
 
     expect(workspace.active?.history.canGoBack).toBe(true);
   });

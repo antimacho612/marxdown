@@ -30,6 +30,10 @@ function isSyntaxName(value: string): value is SyntaxName {
   return (SYNTAX_NAMES as readonly string[]).includes(value);
 }
 
+export function isLoaded(name: string): boolean {
+  return isSyntaxName(name) && loaded.has(name);
+}
+
 export async function loadSyntax(names: readonly string[]): Promise<void> {
   const missing = names.filter((name) => isSyntaxName(name) && !loaded.has(name));
   if (missing.length === 0) return;
@@ -49,8 +53,4 @@ export function useSyntax(md: MarkdownIt, names: readonly string[]): void {
     const plugin = loaded.get(name);
     if (plugin) md.use(plugin);
   }
-}
-
-export function resetSyntax(): void {
-  loaded.clear();
 }

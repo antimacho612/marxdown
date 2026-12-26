@@ -114,11 +114,3 @@ async function loadDir(path: string, again = false): Promise<void> {
     treeStore.loading = treeStore.loading.filter((item) => item !== path);
   }
 }
-
-export function resetTree(): void {
-  treeStore.root = null;
-  treeStore.expanded = [];
-  treeStore.entries = {};
-  treeStore.loading = [];
-  treeStore.focusPath = null;
-}

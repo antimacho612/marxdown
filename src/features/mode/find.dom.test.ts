@@ -17,7 +17,9 @@ vi.mock('@/features/preview', () => ({
   openSearchLazily: () => openSearchLazily(),
 }));
 
-const { closePreviewFind, openFind, openReplace, resetFind } = await import('./find');
+const { Find } = await import('./find');
+
+let find = new Find();
 
 function focusEditor(): void {
   document.querySelector<HTMLInputElement>('#mx-editor input')?.focus();
@@ -28,27 +30,27 @@ beforeEach(() => {
   closeEditorSearchLazily.mockClear();
   openSearchLazily.mockClear();
   closePreview.mockClear();
-  resetFind();
+  find = new Find();
   document.body.innerHTML = '<div id="mx-preview"></div><div id="mx-editor"><input /></div>';
   viewStore.mode = 'preview';
 });
 
 describe('片面のとき', () => {
   it('Preview では本文検索が開く', async () => {
-    await openFind();
+    await find.open();
     expect(openSearchLazily).toHaveBeenCalled();
     expect(openEditorSearchLazily).not.toHaveBeenCalled();
   });
 
   it('Edit ではエディター検索が開く', async () => {
     viewStore.mode = 'edit';
-    await openFind();
+    await find.open();
     expect(openEditorSearchLazily).toHaveBeenCalledWith(false);
     expect(openSearchLazily).not.toHaveBeenCalled();
   });
 
   it('Preview の Ctrl+H は何も開かない', async () => {
-    await openReplace();
+    await find.openReplace();
     expect(openEditorSearchLazily).not.toHaveBeenCalled();
     expect(openSearchLazily).not.toHaveBeenCalled();
   });
@@ -61,19 +63,19 @@ describe('Split ではフォーカスで決まる', () => {
 
   it('エディターにフォーカスがあればエディター検索', async () => {
     focusEditor();
-    await openFind();
+    await find.open();
     expect(openEditorSearchLazily).toHaveBeenCalledWith(false);
     expect(openSearchLazily).not.toHaveBeenCalled();
   });
 
   it('エディターの外にフォーカスがあれば本文検索', async () => {
-    await openFind();
+    await find.open();
     expect(openSearchLazily).toHaveBeenCalled();
     expect(openEditorSearchLazily).not.toHaveBeenCalled();
   });
 
   it('置換はフォーカスに関わらずエディター', async () => {
-    await openReplace();
+    await find.openReplace();
     expect(openEditorSearchLazily).toHaveBeenCalledWith(true);
   });
 });
@@ -84,37 +86,37 @@ describe('2 つの検索を同時に開かない', () => {
   });
 
   it('本文検索 → エディター検索で、本文検索が閉じる', async () => {
-    await openFind();
+    await find.open();
     focusEditor();
-    await openFind();
+    await find.open();
     expect(closePreview).toHaveBeenCalled();
   });
 
   it('エディター検索 → 本文検索で、エディター検索が閉じる', async () => {
     focusEditor();
-    await openFind();
+    await find.open();
     document.querySelector<HTMLElement>('#mx-editor input')?.blur();
-    await openFind();
+    await find.open();
     expect(closeEditorSearchLazily).toHaveBeenCalled();
   });
 
   it('エディター検索を一度も開いていなければ、閉じにいかない', async () => {
-    await openFind();
+    await find.open();
     expect(closeEditorSearchLazily).not.toHaveBeenCalled();
   });
 });
 
 describe('Preview を離れるとき', () => {
   it('開いていた本文検索を閉じる', async () => {
-    await openFind();
-    closePreviewFind();
+    await find.open();
+    find.closePreview();
     expect(closePreview).toHaveBeenCalledTimes(1);
 
-    closePreviewFind();
+    find.closePreview();
     expect(closePreview).toHaveBeenCalledTimes(1);
   });
 
   it('一度も開いていなければ何も起きない', () => {
-    expect(() => closePreviewFind()).not.toThrow();
+    expect(() => find.closePreview()).not.toThrow();
   });
 });

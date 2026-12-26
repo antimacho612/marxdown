@@ -1,5 +1,5 @@
-import { documentStore } from '@/features/document';
 import { tHelp } from '@/i18n/help';
+import { noticeStore } from '@/lib/notices.svelte';
 import { getPlatform, type AppInfo, type BundledFile } from '@/platform';
 
 export async function openPage(url: string): Promise<void> {
@@ -7,7 +7,7 @@ export async function openPage(url: string): Promise<void> {
     await getPlatform().shell.openExternal(url);
   } catch (error) {
     console.warn('[marxdown] ページを開けなかった', error);
-    documentStore.notice = { level: 'error', message: tHelp.openPageFailed };
+    noticeStore.current = { level: 'error', message: tHelp.openPageFailed };
   }
 }
 
@@ -16,7 +16,7 @@ export async function openBundled(file: BundledFile): Promise<void> {
     await getPlatform().shell.openBundledFile(file);
   } catch (error) {
     console.warn('[marxdown] 同梱のライセンス文を開けなかった', error);
-    documentStore.notice = { level: 'error', message: tHelp.openLicenseFailed };
+    noticeStore.current = { level: 'error', message: tHelp.openLicenseFailed };
   }
 }
 

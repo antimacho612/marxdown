@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { configureOpener, documentStore, setDirty } from '@/features/document';
-import type { MarkdownParser } from '@/markdown/parser';
+import { documentStore, setDirty } from '@/features/document';
+import { noticeStore } from '@/lib/notices.svelte';
 import type { DocumentPayload, Platform, RecentEntry } from '@/platform';
 
 import { stubPlatform } from '../../../../tests/platform';
+import { closeAllTabs } from '../../../../tests/workspace';
 import type { TabTransfer } from '../new-window';
-import { recentHooks } from '../opened';
 import { workspace, type Tab } from '../workspace.svelte';
 import { dropOutside, moveTabToWindow, receiveTab, returnToWindow, trackOutside } from './handoff';
+
+vi.mock('@/markdown/parser', () => import('../../../../tests/parser'));
 
 const disk = new Map<string, string>();
 
@@ -22,21 +24,6 @@ let sendTabToWindow: Mock<Platform['windows']['sendTabToWindow']>;
 function payload(path: string): DocumentPayload {
   const content = disk.get(path) ?? `# ${path}\n`;
   return { path, content, eol: 'lf', bom: false, encoding: 'utf8', mtimeMs: 1, size: content.length, readonly: false };
-}
-
-function fakeParser(): MarkdownParser {
-  return {
-    parse: (text) =>
-      Promise.resolve({
-        blocks: [`<p>${text.length}</p>`],
-        outline: [],
-        frontMatter: null,
-        frontMatterHtml: null,
-        parseMs: 0.1,
-        textStats: { chars: text.length, words: 1, readingMinutes: 1 },
-      }),
-    dispose: () => {},
-  };
 }
 
 function transferOf(path: string | null, text: string, dirty: boolean): TabTransfer {
@@ -53,7 +40,7 @@ function paths(): (string | null)[] {
   return workspace.tabs.map((tab: Tab) => tab.meta.path);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     cb(0);
     return 0;
@@ -109,10 +96,9 @@ beforeEach(() => {
 
   documentStore.meta = null;
   documentStore.eolOverride = null;
-  documentStore.notice = null;
+  noticeStore.current = null;
   setDirty(false);
-  workspace.reset();
-  configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...recentHooks() });
+  await closeAllTabs();
 });
 
 afterEach(async () => {
@@ -190,7 +176,7 @@ describe('既にあるウィンドウへ移す', () => {
     expect(await moveTabToWindow(id, 'main')).toBe(false);
 
     expect(paths()).toEqual(['C:/work/a.md']);
-    expect(documentStore.notice?.level).toBe('error');
+    expect(noticeStore.current?.level).toBe('error');
   });
 });
 

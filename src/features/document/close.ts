@@ -1,7 +1,7 @@
 import { previewSurface } from '@/features/preview';
 import { getPlatform } from '@/platform';
 
-import { cancelLiveRender } from './live';
+import { liveRender } from './live';
 import { commitOpen } from './navigation';
 import { emptySession } from './session.svelte';
 import { documentStore } from './store.svelte';
@@ -11,7 +11,7 @@ export function closeDocument(): void {
   commitOpen();
 
   // 予約された再描画が残っていると、消した後に本文が描画される。
-  cancelLiveRender();
+  liveRender.cancel();
 
   previewSurface.clear();
 
