@@ -48,8 +48,8 @@ async function math(root: HTMLElement): Promise<void> {
 
 async function mermaid(root: HTMLElement, light: boolean): Promise<void> {
   if (root.querySelector('.mx-mermaid') === null) return;
-  const { renderForExport } = await import('@/features/preview/lazy/mermaid');
-  await renderForExport(root, light);
+  const { mermaidDiagrams } = await import('@/features/preview/lazy/mermaid');
+  await mermaidDiagrams.renderForExport(root, light);
 }
 
 async function images(root: HTMLElement, baseDir: string): Promise<void> {

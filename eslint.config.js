@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier/flat';
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
@@ -66,21 +68,41 @@ const UNICORN_NOT_ENFORCED_BEFORE = [
   'switch-case-braces',
 ];
 
-const FEATURE_BARREL_ENFORCED = [
-  'document',
-  'editor',
-  'help',
-  'history',
-  'mode',
-  'outline',
-  'panes',
-  'preview',
-  'settings',
-  'status',
-  'theme',
-  'view',
-  'workspace',
+const FEATURES = readdirSync(new URL('src/features', import.meta.url));
+
+/** モジュール直下に `let` を残しているファイル。増やさず、状態を持つ処理はクラスか関数の中に置く。 */
+const MODULE_STATE_REMAINING = [
+  'src/app/window.ts',
+  'src/features/editor/lazy/editor.ts',
+  'src/features/editor/lazy/theme.ts',
+  'src/features/explorer/lazy/tree-drag.ts',
+  'src/features/export/lazy/print.ts',
+  'src/features/mode/mode.ts',
+  'src/features/palette/open-palette.ts',
+  'src/features/preview/lazy/marp.ts',
+  'src/features/preview/lazy/search.ts',
+  'src/features/settings/lazy/change.ts',
+  'src/features/view/role.ts',
+  'src/features/workspace/lazy/temporary-tab.svelte.ts',
+  'src/features/workspace/marp-themes.ts',
+  'src/features/workspace/text.ts',
+  'src/i18n/index.ts',
+  'src/i18n/locale.ts',
+  'src/lib/commands.ts',
+  'src/lib/shortcuts.ts',
+  'src/lib/trace.ts',
+  'src/markdown/marp.ts',
+  'src/markdown/pipeline.ts',
+  'src/platform/index.ts',
+  'src/platform/web/lifecycle.ts',
 ];
+
+const NO_LATE_WIRING = {
+  selector: 'ExportNamedDeclaration > FunctionDeclaration[id.name=/^(configure|reset)[A-Z]/]',
+  message: '後から差し込む口と、状態を戻す口を公開しない。必要なものは引数で渡し、テストでは新しく作る。',
+};
+
+const MODULE_STATE = ':matches(Program, Program > ExportNamedDeclaration) > VariableDeclaration[kind="let"]';
 
 const STATIC_IMPORT_FORBIDDEN = [
   {
@@ -117,7 +139,7 @@ const rules = {
   'no-restricted-imports': [
     'error',
     {
-      patterns: FEATURE_BARREL_ENFORCED.map((feature) => ({
+      patterns: FEATURES.map((feature) => ({
         // NOTE: gitignore と同じ解釈のため、`lazy/` 自身を先に除外から戻さないと配下に届かない。
         group: [`@/features/${feature}/*`, `!@/features/${feature}/lazy`, `!@/features/${feature}/lazy/**`],
         message: `feature の外からは '@/features/${feature}' を経由すること（遅延チャンクの入口だけは 'lazy/' 直下を名指しする）。`,
@@ -125,6 +147,23 @@ const rules = {
     },
   ],
 
+  'import-x/no-restricted-paths': [
+    'error',
+    {
+      zones: [
+        {
+          target: './src/features',
+          from: './src/app',
+          message: 'features は app を参照しない。必要な処理は app から渡す。',
+        },
+        {
+          target: ['./src/lib', './src/markdown', './src/platform', './src/i18n'],
+          from: ['./src/app', './src/features'],
+          message: '土台の層は、機能を参照しない。',
+        },
+      ],
+    },
+  ],
   'import-x/no-cycle': 'error',
   'import-x/no-unassigned-import': 'error',
   // DOMPurify の default export に同名の named export があるため（`sanitize.ts`）。
@@ -240,6 +279,31 @@ export default tseslint.config(
     files: ['src/**/*.{ts,svelte}'],
     ignores: ['src/**/lazy/**', '**/*.test.ts', '**/*.stories.svelte'],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: STATIC_IMPORT_FORBIDDEN }] },
+  },
+
+  {
+    files: ['src/features/**/*.stories.svelte'],
+    rules: { 'import-x/no-restricted-paths': 'off' },
+  },
+
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        NO_LATE_WIRING,
+        {
+          selector: MODULE_STATE,
+          message: 'モジュール直下に書き換え可能な変数を置かない。状態を持つ処理はクラスか関数の中に置く。',
+        },
+      ],
+    },
+  },
+
+  {
+    files: MODULE_STATE_REMAINING,
+    rules: { 'no-restricted-syntax': ['error', NO_LATE_WIRING] },
   },
 
   {

@@ -1,3 +1,4 @@
+import { once } from '@/lib/once';
 import { getPlatform, type UserTheme } from '@/platform';
 
 import { clearTheme, injectTheme, type ApplyResult, type Surface } from '../inject';
@@ -57,19 +58,19 @@ export function applyTheme(surface: Surface, id: string): ApplyResult {
 }
 
 const reappliers = new Set<() => void>();
-let watching = false;
 
-export function installThemesWatch(reapply: () => void): void {
-  reappliers.add(reapply);
-  if (watching) return;
-
-  watching = true;
+const watchUserThemes = once(() => {
   getPlatform().settings.onUserThemesChanged(() => {
     void refreshUserThemes().then(() => {
       for (const fn of reappliers) fn();
       return null;
     });
   });
+});
+
+export function installThemesWatch(reapply: () => void): void {
+  reappliers.add(reapply);
+  watchUserThemes();
 }
 
 /** 同じ id なら `themes/` のファイルを優先する。 */

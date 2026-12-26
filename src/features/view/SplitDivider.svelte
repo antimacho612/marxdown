@@ -4,7 +4,7 @@
   import { previewElement } from '@/lib/preview-element';
   import { SPLIT_MAX, SPLIT_MIN } from '@/platform';
 
-  import { resetSplit, setSplit } from './split';
+  import { restoreDefaultSplit, setSplit } from './split';
   import { viewStore } from './store.svelte';
 
   const KEY_STEP = 0.02;
@@ -68,7 +68,7 @@
         break;
       }
       case 'Home': {
-        resetSplit();
+        restoreDefaultSplit();
         break;
       }
       default: {
@@ -93,6 +93,6 @@
   onpointermove={onPointerMove}
   onpointerup={onPointerUp}
   onpointercancel={onPointerUp}
-  ondblclick={resetSplit}
+  ondblclick={restoreDefaultSplit}
   onkeydown={onKeyDown}
 ></div>

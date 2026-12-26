@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { shown } from '@/features/workspace';
 
-import { installCursorReport, stopCursorReport } from './cursor';
+import { installCursorReport } from './cursor';
 import type { monaco } from './monaco';
 
 type Listener = (e: { position: monaco.IPosition }) => void;
@@ -43,7 +43,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  stopCursorReport();
   vi.unstubAllGlobals();
 });
 
@@ -90,12 +89,12 @@ describe('カーソル位置の報告', () => {
 
   it('止めると `null` に戻り、予約したフレームも取り消される', () => {
     const { editor, move } = fakeEditor({ lineNumber: 1, column: 1 });
-    installCursorReport(editor);
+    const stop = installCursorReport(editor);
 
     move(99, 1);
     expect(frames).toHaveLength(1);
 
-    stopCursorReport();
+    stop();
 
     expect(shown.cursor).toBeNull();
     expect(cancelled).toBe(1);

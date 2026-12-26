@@ -4,7 +4,7 @@ import { getPlatform } from '@/platform';
 import { closeDocument } from './close';
 import { DocumentSession, type StoredMeta } from './document-session.svelte';
 import { isOpened, openDocument, scrollTopOf, type OpenResult } from './load';
-import { cancelPendingOpen } from './navigation';
+import { navigation } from './navigation';
 import { untitledPayload } from './new';
 import { openPath, type OpenOptions } from './open';
 import { confirmDiscard } from './save';
@@ -113,7 +113,7 @@ export class Workspace {
     // 切り替え先を読み込んでいる間に、まだ表示中の元のタブへ戻ってきた。
     if (isShown(target)) {
       this.activeId = id;
-      cancelPendingOpen();
+      navigation.cancel();
       return true;
     }
 

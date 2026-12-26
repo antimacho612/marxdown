@@ -1,5 +1,6 @@
 import { previewElement } from '@/lib/preview-element';
 
+import { anchorsOf, lineForTop, topForLine } from './scroll-anchors';
 import { viewStore } from './store.svelte';
 
 /** 行番号は 1 始まりで端数を含む（`3.5` は 3 行目の高さの半分まで隠れた状態を表す）。 */
@@ -13,156 +14,106 @@ export interface EditorScrollPort {
 /** Windows のホイールの慣性スクロールが止まるまでの実測値に合わせる。 */
 const SUPPRESS_MS = 120;
 
-interface Anchor {
-  line: number;
-  top: number;
-}
+type Side = 'editor' | 'preview';
 
-interface Sync {
-  preview: HTMLElement;
-  dispose: () => void;
-}
+/** Split で、エディターとプレビューのスクロール位置を合わせる。 */
+export class ScrollSync {
+  #port: EditorScrollPort | null = null;
+  #active: { preview: HTMLElement; dispose: () => void } | null = null;
+  /** NOTE: 片方を動かすと相手の `scroll` が発火して循環するため、主導する側を記録する。 */
+  #lead: { side: Side; until: number } | null = null;
 
-let active: Sync | null = null;
-
-let port: EditorScrollPort | null = null;
-
-export function attachEditorScrollPort(next: EditorScrollPort | null): void {
-  port = next;
-  if (next === null) stopScrollSync();
-}
-
-/** NOTE: 片方を動かすと相手の `scroll` が発火して循環するため、主導する側を記録する。 */
-let leader: 'editor' | 'preview' | null = null;
-let leaderUntil = 0;
-
-/** 再描画による `scroll` で主導権がプレビューへ移らないようにする。 */
-export function takeEditorLead(): void {
-  leader = 'editor';
-  leaderUntil = performance.now() + SUPPRESS_MS;
-}
-
-export function startScrollSync(): void {
-  if (active) return;
-
-  const target = port;
-  const preview = previewElement();
-  if (!target || !preview) return;
-
-  const offEditorScroll = target.onScroll(() => {
-    if (!take('editor')) return;
-    syncPreviewToEditor(target, preview);
-  });
-
-  const onPreviewScroll = (): void => {
-    if (!take('preview')) return;
-    syncEditorToPreview(target, preview);
-  };
-
-  const onPreviewDoubleClick = (event: MouseEvent): void => {
-    const line = lineAtEvent(event);
-    if (line === null) return;
-    jumpToEditorLine(line);
-  };
-
-  preview.addEventListener('scroll', onPreviewScroll, { passive: true });
-  preview.addEventListener('dblclick', onPreviewDoubleClick);
-
-  active = {
-    preview,
-    dispose: () => {
-      offEditorScroll();
-      preview.removeEventListener('scroll', onPreviewScroll);
-      preview.removeEventListener('dblclick', onPreviewDoubleClick);
-    },
-  };
-}
-
-export function stopScrollSync(): void {
-  active?.dispose();
-  active = null;
-  leader = null;
-  leaderUntil = 0;
-}
-
-function take(side: 'editor' | 'preview'): boolean {
-  if (!viewStore.scrollSync) return false;
-
-  const now = performance.now();
-  if (leader !== null && leader !== side && now < leaderUntil) return false;
-
-  leader = side;
-  leaderUntil = now + SUPPRESS_MS;
-  return true;
-}
-
-/** NOTE: 段階的描画で本文が追加されるため、事前に構築しない。 */
-function anchorsOf(preview: HTMLElement): Anchor[] {
-  const anchors: Anchor[] = [];
-  const base = preview.getBoundingClientRect().top - preview.scrollTop;
-
-  for (const element of preview.querySelectorAll<HTMLElement>('[data-line]')) {
-    const line = Number(element.dataset['line']);
-    if (!Number.isFinite(line)) continue;
-    const top = element.getBoundingClientRect().top - base;
-    // `token.map` は 0 始まり、エディターは 1 始まりである。
-    anchors.push({ line: line + 1, top });
+  get isActive(): boolean {
+    return this.#active !== null;
   }
 
-  return anchors;
-}
-
-/** アンカーが無ければ `null` を返す。 */
-function topForLine(anchors: Anchor[], line: number): number | null {
-  if (anchors.length === 0) return null;
-
-  const first = anchors[0];
-  if (!first || line <= first.line) return 0;
-
-  for (let i = 1; i < anchors.length; i++) {
-    const next = anchors[i];
-    const previous = anchors[i - 1];
-    if (!next || !previous) continue;
-    if (line >= next.line) continue;
-
-    const span = next.line - previous.line;
-    if (span <= 0) return previous.top;
-    return previous.top + ((next.top - previous.top) * (line - previous.line)) / span;
+  attachEditor(port: EditorScrollPort | null): void {
+    this.#port = port;
+    if (port === null) this.stop();
   }
 
-  return anchors.at(-1)?.top ?? null;
-}
+  start(): void {
+    if (this.#active) return;
 
-function lineForTop(anchors: Anchor[], top: number): number | null {
-  if (anchors.length === 0) return null;
+    const port = this.#port;
+    const preview = previewElement();
+    if (!port || !preview) return;
 
-  const first = anchors[0];
-  if (!first || top <= first.top) return first?.line ?? null;
+    const offEditorScroll = port.onScroll(() => {
+      if (this.#take('editor')) syncPreviewToEditor(port, preview);
+    });
+    const onPreviewScroll = (): void => {
+      if (this.#take('preview')) syncEditorToPreview(port, preview);
+    };
+    const onPreviewDoubleClick = (event: MouseEvent): void => {
+      const line = lineAtEvent(event);
+      if (line !== null) this.jumpToEditorLine(line);
+    };
 
-  for (let i = 1; i < anchors.length; i++) {
-    const next = anchors[i];
-    const previous = anchors[i - 1];
-    if (!next || !previous) continue;
-    if (top >= next.top) continue;
+    preview.addEventListener('scroll', onPreviewScroll, { passive: true });
+    preview.addEventListener('dblclick', onPreviewDoubleClick);
 
-    const span = next.top - previous.top;
-    if (span <= 0) return previous.line;
-    return previous.line + ((next.line - previous.line) * (top - previous.top)) / span;
+    this.#active = {
+      preview,
+      dispose: () => {
+        offEditorScroll();
+        preview.removeEventListener('scroll', onPreviewScroll);
+        preview.removeEventListener('dblclick', onPreviewDoubleClick);
+      },
+    };
   }
 
-  return anchors.at(-1)?.line ?? null;
+  stop(): void {
+    this.#active?.dispose();
+    this.#active = null;
+    this.#lead = null;
+  }
+
+  /** 再描画による `scroll` で主導権がプレビューへ移らないようにする。 */
+  takeEditorLead(): void {
+    this.#leadBy('editor');
+  }
+
+  jumpToEditorLine(line: number, options: { focus?: boolean } = {}): void {
+    if (!this.#port) return;
+    this.#leadBy('editor');
+    this.#port.revealLine(line, { focus: options.focus !== false });
+  }
+
+  jumpToPreviewLine(line: number): void {
+    const preview = this.#active?.preview;
+    if (!preview) return;
+
+    const top = topForLine(anchorsOf(preview), line);
+    if (top === null) return;
+
+    this.#leadBy('preview');
+    preview.scrollTop = top;
+  }
+
+  #take(side: Side): boolean {
+    if (!viewStore.scrollSync) return false;
+    const lead = this.#lead;
+    if (lead !== null && lead.side !== side && performance.now() < lead.until) return false;
+    this.#leadBy(side);
+    return true;
+  }
+
+  #leadBy(side: Side): void {
+    this.#lead = { side, until: performance.now() + SUPPRESS_MS };
+  }
 }
+
+export const scrollSync = new ScrollSync();
 
 function syncPreviewToEditor(port: EditorScrollPort, preview: HTMLElement): void {
   const top = topForLine(anchorsOf(preview), port.topLine());
-  if (top === null) return;
-  preview.scrollTop = top;
+  if (top !== null) preview.scrollTop = top;
 }
 
 function syncEditorToPreview(port: EditorScrollPort, preview: HTMLElement): void {
   const line = lineForTop(anchorsOf(preview), preview.scrollTop);
-  if (line === null) return;
-  port.scrollToLine(line);
+  if (line !== null) port.scrollToLine(line);
 }
 
 function lineAtEvent(event: MouseEvent): number | null {
@@ -175,29 +126,3 @@ function lineAtEvent(event: MouseEvent): number | null {
   const line = Number(element.dataset['line']);
   return Number.isFinite(line) ? line + 1 : null;
 }
-
-export function jumpToEditorLine(line: number, options: { focus?: boolean } = {}): void {
-  if (!port) return;
-
-  takeEditorLead();
-
-  port.revealLine(line, { focus: options.focus !== false });
-}
-
-export function jumpToPreviewLine(line: number): void {
-  const preview = active?.preview;
-  if (!preview) return;
-
-  const top = topForLine(anchorsOf(preview), line);
-  if (top === null) return;
-
-  leader = 'preview';
-  leaderUntil = performance.now() + SUPPRESS_MS;
-  preview.scrollTop = top;
-}
-
-export function isScrollSyncActive(): boolean {
-  return active !== null;
-}
-
-export const internals = { anchorsOf, lineForTop, topForLine };

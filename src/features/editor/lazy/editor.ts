@@ -3,7 +3,7 @@
  * Monaco は EOL を推定するため、LF を明示して読み書きしないと CRLF が混ざる（N-CMP-03）。
  */
 import { settingsStore } from '@/features/settings';
-import { attachEditorScrollPort, startScrollSync, stopScrollSync } from '@/features/view';
+import { scrollSync } from '@/features/view';
 import { attachEditor, getDocumentText, liveRender, shown } from '@/features/workspace';
 
 import type { EditScope } from '../scope';
@@ -13,7 +13,7 @@ import { installHeadingFolding } from './folding';
 import { installEditorKeymap } from './keymap';
 import { MARKDOWN_LANGUAGE_ID, monaco } from './monaco';
 import { editorOptions } from './options';
-import { applyEditorPalette, installEditorPalette } from './palette';
+import { editorPalette } from './palette';
 import { installPaste } from './paste';
 import { createScrollPort } from './scroll-port';
 import { EditSurface } from './surface';
@@ -117,14 +117,14 @@ export function mountEditor(host: HTMLElement): monaco.editor.IStandaloneCodeEdi
   surface = mounted;
   const refreshAppearance = (): void => {
     // NOTE: `applyEditorTheme` は適用済みのトークンを読み出すため、配色を先に適用する。
-    applyEditorPalette();
+    editorPalette.apply();
     applyEditorTheme();
     mounted.applyOptions();
   };
 
   refreshAppearance();
 
-  void installEditorPalette(refreshAppearance);
+  void editorPalette.install(refreshAppearance);
   watchEditorTokens(refreshAppearance);
   watchEditorSettings(refreshAppearance);
 
@@ -134,7 +134,7 @@ export function mountEditor(host: HTMLElement): monaco.editor.IStandaloneCodeEdi
   installCursorReport(editor);
   installHeadingFolding(editor);
 
-  attachEditorScrollPort(createScrollPort(editor));
+  scrollSync.attachEditor(createScrollPort(editor));
 
   attachEditor({
     read: () => (currentModel() ? readText() : doc),
@@ -296,6 +296,6 @@ export function moveToEndForBench(): void {
 }
 
 export function setSplitSync(on: boolean): void {
-  if (on) startScrollSync();
-  else stopScrollSync();
+  if (on) scrollSync.start();
+  else scrollSync.stop();
 }

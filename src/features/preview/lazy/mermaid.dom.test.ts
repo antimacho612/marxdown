@@ -74,38 +74,38 @@ beforeEach(() => {
 
 describe('遅延ロードと監視', () => {
   it('ビューポートに入るまで Mermaid を呼ばない', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
 
     const root = container('graph TD;');
-    observeMermaid(root);
+    mermaid.observe(root);
 
     expect(renderDiagram).not.toHaveBeenCalled();
     expect(FakeObserver.instances.at(-1)?.observed.size).toBe(1);
   });
 
   it('描画したものは監視から外す', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
     renderDiagram.mockResolvedValue({ svg: '<svg><g></g></svg>' });
 
     const root = container('graph TD;');
-    observeMermaid(root);
+    mermaid.observe(root);
     await enterAll(root);
 
     expect(FakeObserver.instances.at(-1)?.observed.size).toBe(0);
   });
 
   it('呼び直すと前の監視を捨てる（`paint` が本文を差し替えるため）', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
 
     const first = container('graph TD;');
-    observeMermaid(first);
+    mermaid.observe(first);
     first.remove();
 
     const second = container('graph LR;');
-    observeMermaid(second);
+    mermaid.observe(second);
 
     const observer = FakeObserver.instances.at(-1);
     expect(observer?.observed.size).toBe(1);
@@ -113,19 +113,19 @@ describe('遅延ロードと監視', () => {
   });
 
   it('解放すると監視もキャッシュも残らない（N-PERF-06）', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
     renderDiagram.mockResolvedValue({ svg: '<svg><g></g></svg>' });
 
     const root = container('graph TD;');
-    observeMermaid(root);
+    mermaid.observe(root);
     await enterAll(root);
 
-    disposeMermaid();
+    mermaid.release();
     expect(FakeObserver.instances.at(-1)?.disconnected).toBe(true);
 
     const again = container('graph TD;');
-    observeMermaid(again);
+    mermaid.observe(again);
     await enterAll(again);
     expect(renderDiagram).toHaveBeenCalledTimes(2);
   });
@@ -133,17 +133,17 @@ describe('遅延ロードと監視', () => {
 
 describe('キャッシュ', () => {
   it('同じ記述は描き直さない（Split の打鍵ごとの再描画）', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
     renderDiagram.mockResolvedValue({ svg: '<svg><g></g></svg>' });
 
     const first = container('graph TD;');
-    observeMermaid(first);
+    mermaid.observe(first);
     await enterAll(first);
     first.remove();
 
     const second = container('graph TD;');
-    observeMermaid(second);
+    mermaid.observe(second);
     await enterAll(second);
 
     expect(renderDiagram).toHaveBeenCalledTimes(1);
@@ -153,12 +153,12 @@ describe('キャッシュ', () => {
 
 describe('描けなかったとき', () => {
   it('コードブロックとして記述を残す（N-REL-04）', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
     renderDiagram.mockRejectedValue(new Error('Syntax error in text'));
 
     const root = container('これは Mermaid の記法ではない');
-    observeMermaid(root);
+    mermaid.observe(root);
     await enterAll(root);
 
     const element = diagrams(root)[0];
@@ -167,8 +167,8 @@ describe('描けなかったとき', () => {
   });
 
   it('Mermaid が body に残した図を片付ける', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
 
     renderDiagram.mockImplementation((id: string) => {
       const scratch = document.createElement('div');
@@ -178,7 +178,7 @@ describe('描けなかったとき', () => {
     });
 
     const root = container('壊れた記述');
-    observeMermaid(root);
+    mermaid.observe(root);
     await enterAll(root);
 
     expect([...document.body.children].some((child) => child.id.startsWith('mx-mermaid-'))).toBe(false);

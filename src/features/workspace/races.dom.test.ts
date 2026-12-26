@@ -25,8 +25,7 @@ import { workspace, type Tab } from './workspace.svelte';
 vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
 
 vi.mock('@/features/editor/lazy/palette', () => ({
-  installEditorPalette: () => Promise.resolve(),
-  applyEditorPalette: () => {},
+  editorPalette: { install: () => Promise.resolve(), apply: () => {} },
 }));
 
 interface Gate {

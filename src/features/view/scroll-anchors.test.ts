@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { internals } from './scroll-sync';
-
-const { lineForTop, topForLine } = internals;
+import { lineForTop, topForLine } from './scroll-anchors';
 
 const ANCHORS = [
   { line: 1, top: 0 },

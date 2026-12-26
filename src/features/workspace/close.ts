@@ -2,12 +2,12 @@ import { previewSurface } from '@/features/preview';
 import { getPlatform } from '@/platform';
 
 import { liveRender } from './live';
-import { commitOpen } from './navigation';
+import { navigation } from './navigation';
 import { shown } from './shown.svelte';
 import { setDocumentText } from './text';
 
 export function closeDocument(): void {
-  commitOpen();
+  navigation.commit();
 
   // 予約された再描画が残っていると、消した後に本文が描画される。
   liveRender.cancel();

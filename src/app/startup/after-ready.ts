@@ -2,7 +2,7 @@ import { preloadEditor } from '@/features/editor';
 import { installEntryWatch } from '@/features/explorer';
 import { mountInitialEditor } from '@/features/mode';
 import { installSettingsWatch } from '@/features/settings';
-import { installPreviewThemeWatch } from '@/features/theme';
+import { previewTheme } from '@/features/theme';
 import { installUpdateNotice } from '@/features/update';
 import { viewStore } from '@/features/view';
 import {
@@ -57,7 +57,7 @@ export function afterReady(platform: Platform, bootstrap: Bootstrap | null, keep
   if (viewStore.mode === 'preview') requestIdle(() => void preloadEditor());
   else void mountInitialEditor();
 
-  void installPreviewThemeWatch();
+  void previewTheme.watch();
 
   if (bootstrap?.benchInput === true) void runBench();
 }

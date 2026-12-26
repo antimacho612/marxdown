@@ -10,7 +10,7 @@
   import { dirOf } from '@/lib/path';
   import { getPlatform } from '@/platform';
 
-  import { registerExplorerCreate, registerTreeDrop } from '../show-explorer';
+  import { explorerCreate, treeDrop } from '../show-explorer';
   import { refreshDirs, treeStore } from '../tree.svelte';
   import { importDropped, startCreate } from './actions';
   import ExplorerMenu from './ExplorerMenu.svelte';
@@ -30,14 +30,17 @@
 
   onMount(() => {
     const stopWatching = getPlatform().explorer.onDirChanged((dir) => void refreshDirs([dir]));
-    registerExplorerCreate((kind) => void startCreate(kind === 'folder'));
-    registerTreeDrop({ over: dragOver, drop, leave: () => (selection.dropTarget = null) });
-    return stopWatching;
+    const stopCreate = explorerCreate.attach((kind) => void startCreate(kind === 'folder'));
+    treeDrop.handler = { over: dragOver, drop, leave: () => (selection.dropTarget = null) };
+    return () => {
+      stopWatching();
+      stopCreate();
+      treeDrop.handler = null;
+      selection.dropTarget = null;
+    };
   });
 
   onDestroy(() => {
-    registerExplorerCreate(null);
-    registerTreeDrop(null);
     void getPlatform()
       .explorer.watchTree([])
       .catch(() => {});

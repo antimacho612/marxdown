@@ -13,7 +13,7 @@
 
   import { followHeadings, headingAtLine } from './follow';
   import { jumpToHeading } from './jump';
-  import { registerOutlineFocus } from './show';
+  import { outlineFocus } from './show';
 
   interface Row {
     item: OutlineItem;
@@ -102,14 +102,13 @@
     };
   });
 
-  $effect(() => {
-    registerOutlineFocus(() => {
+  $effect(() =>
+    outlineFocus.attach(() => {
       const target = list?.querySelector<HTMLElement>('[aria-current="true"]') ?? list?.querySelector('button');
       if (target) target.focus();
       else section?.focus();
-    });
-    return () => registerOutlineFocus(null);
-  });
+    }),
+  );
 
   /** `rows` は文書順のため、`activeIndex` 以前の最後の行が祖先にあたる。 */
   const highlightIndex = $derived(nearestVisibleIndex(rows, activeIndex));

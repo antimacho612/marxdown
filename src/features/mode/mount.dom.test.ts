@@ -2,8 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/features/editor/lazy/palette', () => ({
-  installEditorPalette: () => Promise.resolve(),
-  applyEditorPalette: () => {},
+  editorPalette: { install: () => Promise.resolve(), apply: () => {} },
 }));
 
 const META = { eol: 'lf', bom: false, encoding: 'utf8', mtimeMs: 0, size: 0, readonly: false } as const;

@@ -1,5 +1,6 @@
 /** NOTE: WebView のズームはクロームごと拡大するため使わない。 */
 import { viewStore } from '@/features/view';
+import { debounce, PERSIST_DELAY_MS } from '@/lib/debounce';
 import { getPlatform } from '@/platform';
 
 export const ZOOM_MIN = 0.5;
@@ -8,9 +9,9 @@ export const ZOOM_DEFAULT = 1;
 
 export const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;
 
-const PERSIST_DEBOUNCE_MS = 400;
-
-let persistTimer: ReturnType<typeof setTimeout> | null = null;
+const schedulePersist = debounce((zoom: number) => {
+  void getPlatform().settings.setZoom(zoom);
+}, PERSIST_DELAY_MS);
 
 export function applyZoom(zoom: number, persist = true): number {
   const next = clamp(zoom);
@@ -46,12 +47,4 @@ function nextStep(current: number, direction: 1 | -1): number {
 function clamp(zoom: number): number {
   if (!Number.isFinite(zoom)) return ZOOM_DEFAULT;
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
-}
-
-function schedulePersist(zoom: number): void {
-  if (persistTimer !== null) clearTimeout(persistTimer);
-  persistTimer = setTimeout(() => {
-    persistTimer = null;
-    void getPlatform().settings.setZoom(zoom);
-  }, PERSIST_DEBOUNCE_MS);
 }

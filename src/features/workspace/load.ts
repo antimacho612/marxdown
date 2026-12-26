@@ -12,7 +12,7 @@ import { getPlatform, type DocumentPayload, type Encoding } from '@/platform';
 
 import type { DocumentSession, UnsavedState } from './document-session.svelte';
 import { liveRender, publishText } from './live';
-import { beginOpen, cancelPendingOpen, commitOpen, isLeaving } from './navigation';
+import { navigation } from './navigation';
 import { getParseOptions, getParser } from './parser';
 import { forgetRecent, rememberRecent } from './recent.svelte';
 import { shown, toMeta, type StoredPayload } from './shown.svelte';
@@ -69,7 +69,7 @@ export async function openDocument(
   const parser = getParser();
   const parsing = parser.parse(head ?? content, parseOptions);
 
-  const isShown = commitOpen();
+  const isShown = navigation.commit();
   stashShown(session);
 
   if (options.history !== false && payload.path !== null) session.history.push(payload.path, scrollTopOf(session));
@@ -157,7 +157,7 @@ export async function readAndOpen(
   onEdited: () => OpenResult | Promise<OpenResult>,
 ): Promise<OpenResult> {
   const startedAt = options.startedAt ?? performance.now();
-  const isLatest = beginOpen(session);
+  const isLatest = navigation.begin(session);
   const before = captureText();
   const eolBefore = shown.session.eolOverride;
 
@@ -166,7 +166,7 @@ export async function readAndOpen(
     payload = await getPlatform().files.readDocument(path, options.encoding);
   } catch (e) {
     if (!isLatest()) return 'superseded';
-    cancelPendingOpen();
+    navigation.cancel();
     const kind = errorKind(e);
     const missing = kind === 'not-found';
     noticeStore.current = {
@@ -184,7 +184,7 @@ export async function readAndOpen(
   // 別のタブへ開く場合は、表示中の文書がタブとして残るため対象外である。
   const edited = shown.session.eolOverride !== eolBefore || !isTextUnchanged(before);
   if (edited && isReplacing(session)) {
-    cancelPendingOpen();
+    navigation.cancel();
     return onEdited();
   }
 
@@ -202,7 +202,7 @@ export function rereadOptions(session: DocumentSession): LoadOptions {
 
 /** 別のタブへの切り替えを待っている間は、その読み込みを妨げないよう読み直さない。 */
 export function canReread(session: DocumentSession): boolean {
-  return !session.closed && !isLeaving(session);
+  return !session.closed && !navigation.isLeaving(session);
 }
 
 /**

@@ -10,7 +10,7 @@
   import { isMarkdownPath } from '@/lib/path';
   import type { DirEntry } from '@/platform';
 
-  import { registerExplorerFocus } from '../show-explorer';
+  import { explorerFocus } from '../show-explorer';
   import { toggleDir, treeStore } from '../tree.svelte';
   import { commitCreate, commitRename, siblingNames } from './actions';
   import FileTree from './FileTree.svelte';
@@ -42,8 +42,7 @@
 
   $effect(() => {
     if (depth !== 0) return;
-    registerExplorerFocus(() => focusItem(stops()[0]));
-    return () => registerExplorerFocus(null);
+    return explorerFocus.attach(() => focusItem(stops()[0]));
   });
 
   /** NOTE: 新しい項目の要素は読み直しが終わるまで無いため、一覧が変わるたびに探し直す。 */

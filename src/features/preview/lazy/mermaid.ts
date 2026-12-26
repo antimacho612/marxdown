@@ -14,140 +14,150 @@ function stateOf(element: HTMLElement): State | undefined {
 }
 
 /** 常駐するため上限を設ける（N-PERF-06）。 */
-const cache = new Map<string, string>();
 const CACHE_LIMIT = 32;
-
-const sources = new WeakMap<HTMLElement, string>();
-
-function remember(source: string, svg: string): void {
-  if (cache.size >= CACHE_LIMIT) {
-    const oldest = cache.keys().next();
-    if (!oldest.done) cache.delete(oldest.value);
-  }
-  cache.set(source, svg);
-}
-
-let engine: Promise<typeof mermaid> | null = null;
-
-let observer: IntersectionObserver | null = null;
-let unwatchTheme: (() => void) | null = null;
-
-let sequence = 0;
-
-/** NOTE: `IntersectionObserver` は観測対象を強く参照するため、入れ替えないと外れた要素が解放されない。 */
-export function observeMermaid(container: HTMLElement): void {
-  const targets = [...container.querySelectorAll<HTMLElement>('.mx-mermaid')].filter(
-    (element) => stateOf(element) === undefined,
-  );
-
-  observer?.disconnect();
-  if (targets.length === 0) return;
-
-  observer ??= new IntersectionObserver(onIntersect, {
-    rootMargin: '200px',
-  });
-
-  for (const element of targets) observer.observe(element);
-  watchTheme();
-}
-
-/** NOTE: 描画のたびに呼ぶとキャッシュが空になり、Split の編集中に全図が再描画される。 */
-export function disposeMermaid(): void {
-  observer?.disconnect();
-  observer = null;
-  unwatchTheme?.();
-  unwatchTheme = null;
-  cache.clear();
-  engine = null;
-}
-
-function onIntersect(entries: IntersectionObserverEntry[]): void {
-  for (const entry of entries) {
-    if (!entry.isIntersecting) continue;
-    const element = entry.target;
-    if (!(element instanceof HTMLElement)) continue;
-
-    observer?.unobserve(element);
-    void render(element);
-  }
-}
 
 /** NOTE: `initialize` のテーマはモジュール全体の状態のため、図ごとの指定で切り替える。 */
 const LIGHT_DIRECTIVE = '%%{init: {"theme": "default"}}%%';
 
-export async function renderForExport(root: HTMLElement, light: boolean): Promise<void> {
-  for (const element of root.querySelectorAll<HTMLElement>('.mx-mermaid')) {
-    const source = element.textContent ?? '';
-    if (source.trim() === '') continue;
+/** 画面に入った図から描画し、描いた SVG を本文の描き直しに備えて控える。 */
+export class MermaidDiagrams {
+  readonly #cache = new Map<string, string>();
+  readonly #sources = new WeakMap<HTMLElement, string>();
+  #engine: Promise<typeof mermaid> | null = null;
+  #observer: IntersectionObserver | null = null;
+  #unwatchTheme: (() => void) | null = null;
+  #sequence = 0;
 
-    const cached = light ? undefined : cache.get(source);
-    if (cached !== undefined) {
-      element.innerHTML = cached;
+  /** NOTE: `IntersectionObserver` は観測対象を強く参照するため、入れ替えないと外れた要素が解放されない。 */
+  observe(container: HTMLElement): void {
+    const targets = [...container.querySelectorAll<HTMLElement>('.mx-mermaid')].filter(
+      (element) => stateOf(element) === undefined,
+    );
+
+    this.#observer?.disconnect();
+    if (targets.length === 0) return;
+
+    this.#observer ??= new IntersectionObserver((entries) => this.#onIntersect(entries), { rootMargin: '200px' });
+    for (const element of targets) this.#observer.observe(element);
+    this.#unwatchTheme ??= watchTheme(() => this.#redraw());
+  }
+
+  /** NOTE: 描画のたびに呼ぶとキャッシュが空になり、Split の編集中に全図が再描画される。 */
+  readonly release = (): void => {
+    this.#observer?.disconnect();
+    this.#observer = null;
+    this.#unwatchTheme?.();
+    this.#unwatchTheme = null;
+    this.#cache.clear();
+    this.#engine = null;
+  };
+
+  async renderForExport(root: HTMLElement, light: boolean): Promise<void> {
+    for (const element of root.querySelectorAll<HTMLElement>('.mx-mermaid')) {
+      const source = element.textContent ?? '';
+      if (source.trim() === '') continue;
+
+      const cached = light ? undefined : this.#cache.get(source);
+      if (cached !== undefined) {
+        element.innerHTML = cached;
+        element.dataset[STATE] = 'done';
+        continue;
+      }
+
+      // NOTE: Mermaid は描画のたびに `body` へ測定用の要素を置くため、並行させない。
+      try {
+        // eslint-disable-next-line no-await-in-loop -- 上記
+        element.innerHTML = await this.#draw(light ? `${LIGHT_DIRECTIVE}\n${source}` : source);
+        element.dataset[STATE] = 'done';
+      } catch {
+        fallbackToCodeBlock(element, source);
+      }
+    }
+  }
+
+  #onIntersect(entries: IntersectionObserverEntry[]): void {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const element = entry.target;
+      if (!(element instanceof HTMLElement)) continue;
+
+      this.#observer?.unobserve(element);
+      void this.#render(element);
+    }
+  }
+
+  /** NOTE: 同じ要素を 2 回描画しないよう、`await` の前に印を付ける。 */
+  async #render(element: HTMLElement): Promise<void> {
+    if (stateOf(element) !== undefined) return;
+    element.dataset[STATE] = 'pending';
+
+    const source = element.textContent ?? '';
+    if (source.trim() === '') {
       element.dataset[STATE] = 'done';
-      continue;
+      return;
     }
 
-    sequence += 1;
-    const id = `mx-mermaid-${sequence}`;
-    // NOTE: Mermaid は描画のたびに `body` へ測定用の要素を置くため、並行させない。
     try {
-      // eslint-disable-next-line no-await-in-loop -- 上記
-      const mermaid = await load();
-      // eslint-disable-next-line no-await-in-loop -- 上記
-      const { svg } = await mermaid.render(id, light ? `${LIGHT_DIRECTIVE}\n${source}` : source);
-      element.innerHTML = sanitizeSvg(svg);
+      const cached = this.#cache.get(source);
+      const svg = cached ?? (await this.#draw(source));
+      if (cached === undefined) {
+        if (!element.isConnected) {
+          delete element.dataset[STATE];
+          return;
+        }
+        this.#remember(source, svg);
+      }
+      this.#sources.set(element, source);
+      element.innerHTML = svg;
       element.dataset[STATE] = 'done';
     } catch {
       fallbackToCodeBlock(element, source);
+    }
+  }
+
+  /** DOM に入れる HTML は必ずサニタイズする（ADR-0006）。 */
+  async #draw(source: string): Promise<string> {
+    this.#sequence += 1;
+    const id = `mx-mermaid-${this.#sequence}`;
+    try {
+      this.#engine ??= initialize();
+      const engine = await this.#engine;
+      const { svg } = await engine.render(id, source);
+      return sanitizeSvg(svg);
     } finally {
       removeScratch(id);
     }
   }
-}
 
-/** NOTE: 同じ要素を 2 回描画しないよう、`await` の前に印を付ける。 */
-async function render(element: HTMLElement): Promise<void> {
-  if (stateOf(element) !== undefined) return;
-  element.dataset[STATE] = 'pending';
-
-  const source = element.textContent ?? '';
-  if (source.trim() === '') {
-    element.dataset[STATE] = 'done';
-    return;
-  }
-
-  const cached = cache.get(source);
-  if (cached !== undefined) {
-    sources.set(element, source);
-    element.innerHTML = cached;
-    element.dataset[STATE] = 'done';
-    return;
-  }
-
-  sequence += 1;
-  const id = `mx-mermaid-${sequence}`;
-
-  try {
-    const mermaid = await load();
-    const { svg } = await mermaid.render(id, source);
-
-    if (!element.isConnected) {
-      delete element.dataset[STATE];
-      return;
+  #remember(source: string, svg: string): void {
+    if (this.#cache.size >= CACHE_LIMIT) {
+      const oldest = this.#cache.keys().next();
+      if (!oldest.done) this.#cache.delete(oldest.value);
     }
+    this.#cache.set(source, svg);
+  }
 
-    // DOM に入れる HTML は必ずサニタイズする（ADR-0006）。
-    const safe = sanitizeSvg(svg);
-    remember(source, safe);
-    sources.set(element, source);
-    element.innerHTML = safe;
-    element.dataset[STATE] = 'done';
-  } catch {
-    fallbackToCodeBlock(element, source);
-  } finally {
-    removeScratch(id);
+  /** NOTE: Mermaid のテーマは `initialize` の時点で SVG に固定されるため、再描画が必要である。 */
+  #redraw(): void {
+    this.#cache.clear();
+    this.#engine = null;
+
+    const container = previewElement();
+    if (!container) return;
+
+    for (const element of container.querySelectorAll<HTMLElement>('.mx-mermaid')) {
+      if (stateOf(element) !== 'done') continue;
+
+      const source = this.#sources.get(element);
+      if (source === undefined) continue;
+      element.textContent = source;
+      delete element.dataset[STATE];
+    }
+    this.observe(container);
   }
 }
+
+export const mermaidDiagrams = new MermaidDiagrams();
 
 /** NOTE: Mermaid は、失敗すると測定用の要素を `body` に残す。 */
 function removeScratch(id: string): void {
@@ -165,11 +175,6 @@ function fallbackToCodeBlock(element: HTMLElement, source: string): void {
 
   element.replaceChildren(pre);
   element.dataset[STATE] = 'error';
-}
-
-async function load(): Promise<typeof mermaid> {
-  engine ??= initialize();
-  return engine;
 }
 
 async function initialize(): Promise<typeof mermaid> {
@@ -202,47 +207,18 @@ function isDarkSurface(): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b < 128;
 }
 
-/** NOTE: Mermaid のテーマは `initialize` の時点で SVG に固定されるため、再描画が必要である。 */
-function watchTheme(): void {
-  if (unwatchTheme !== null) return;
-
-  const observers: MutationObserver[] = [];
-  const invalidate = () => resetForTheme();
-
-  const root = new MutationObserver(invalidate);
-  root.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  observers.push(root);
+function watchTheme(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   const preview = previewElement();
-  if (preview) {
-    const surface = new MutationObserver(invalidate);
-    surface.observe(preview, { attributes: true, attributeFilter: ['data-mx-theme'] });
-    observers.push(surface);
-  }
+  if (preview) observer.observe(preview, { attributes: true, attributeFilter: ['data-mx-theme'] });
 
   const media = globalThis.matchMedia('(prefers-color-scheme: dark)');
-  media.addEventListener('change', invalidate);
+  media.addEventListener('change', onChange);
 
-  unwatchTheme = () => {
-    for (const each of observers) each.disconnect();
-    media.removeEventListener('change', invalidate);
+  return () => {
+    observer.disconnect();
+    media.removeEventListener('change', onChange);
   };
-}
-
-function resetForTheme(): void {
-  cache.clear();
-  engine = null;
-
-  const container = previewElement();
-  if (!container) return;
-
-  for (const element of container.querySelectorAll<HTMLElement>('.mx-mermaid')) {
-    if (stateOf(element) !== 'done') continue;
-
-    const source = sources.get(element);
-    if (source === undefined) continue;
-    element.textContent = source;
-    delete element.dataset[STATE];
-  }
-  observeMermaid(container);
 }

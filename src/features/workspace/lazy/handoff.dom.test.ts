@@ -9,7 +9,7 @@ import { closeAllTabs } from '../../../../tests/workspace';
 import type { TabTransfer } from '../new-window';
 import { shown } from '../shown.svelte';
 import { workspace, type Tab } from '../workspace.svelte';
-import { dropOutside, moveTabToWindow, receiveTab, returnToWindow, trackOutside } from './handoff';
+import { moveTabToWindow, receiveTab, tabDrag } from './handoff';
 
 vi.mock('@/markdown/parser', () => import('../../../../tests/parser'));
 
@@ -102,7 +102,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await dropOutside();
+  await tabDrag.drop();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -234,35 +234,35 @@ describe('移されてきたタブを受け取る', () => {
 
 describe('窓の外へ引き出している間', () => {
   it('最初の 1 回で表示を出し、以後は追従させ、離すと消して落とした先を返す', async () => {
-    trackOutside({ name: 'a.md', dirty: true });
-    trackOutside({ name: 'a.md', dirty: true });
+    tabDrag.trackOutside({ name: 'a.md', dirty: true });
+    tabDrag.trackOutside({ name: 'a.md', dirty: true });
 
-    expect(await dropOutside()).toBe('main');
+    expect(await tabDrag.drop()).toBe('main');
     expect(calls).toEqual(['begin:a.md ●', 'move', 'end']);
   });
 
   it('窓の中へ戻ると表示を消し、もう一度出ると出し直す', async () => {
-    trackOutside({ name: 'a.md', dirty: false });
-    returnToWindow();
-    trackOutside({ name: 'a.md', dirty: false });
-    await dropOutside();
+    tabDrag.trackOutside({ name: 'a.md', dirty: false });
+    tabDrag.returnToWindow();
+    tabDrag.trackOutside({ name: 'a.md', dirty: false });
+    await tabDrag.drop();
 
     expect(calls).toEqual(['begin:a.md', 'end', 'begin:a.md', 'end']);
   });
 
   it('追従の指示は前の指示が返るまで積み上げず、返った後に 1 回だけ追いつく', async () => {
-    trackOutside({ name: 'a.md', dirty: false });
-    for (let i = 0; i < 5; i++) trackOutside({ name: 'a.md', dirty: false });
+    tabDrag.trackOutside({ name: 'a.md', dirty: false });
+    for (let i = 0; i < 5; i++) tabDrag.trackOutside({ name: 'a.md', dirty: false });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    await dropOutside();
+    await tabDrag.drop();
 
     expect(calls).toEqual(['begin:a.md', 'move', 'move', 'end']);
   });
 
   it('離した後は、送っている最中の追従があっても追いかけない', async () => {
-    trackOutside({ name: 'a.md', dirty: false });
-    for (let i = 0; i < 5; i++) trackOutside({ name: 'a.md', dirty: false });
-    await dropOutside();
+    tabDrag.trackOutside({ name: 'a.md', dirty: false });
+    for (let i = 0; i < 5; i++) tabDrag.trackOutside({ name: 'a.md', dirty: false });
+    await tabDrag.drop();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(calls).toEqual(['begin:a.md', 'move', 'end']);

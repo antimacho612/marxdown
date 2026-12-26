@@ -1,13 +1,14 @@
 import { previewSurface } from '@/features/preview';
-import { takeEditorLead, viewStore } from '@/features/view';
+import { scrollSync, viewStore } from '@/features/view';
 import { t } from '@/i18n';
+import { debounce } from '@/lib/debounce';
 import { toMessage } from '@/lib/error';
 import { noticeStore } from '@/lib/notices.svelte';
 import { dirOf } from '@/lib/path';
 import type { OutlineItem } from '@/markdown/plugins/line-map';
 import type { ParseResult } from '@/markdown/protocol';
 
-import { whileShown } from './navigation';
+import { navigation } from './navigation';
 import { getParseOptions, getParser } from './parser';
 import { shown } from './shown.svelte';
 import { getDocumentText } from './text';
@@ -29,7 +30,7 @@ export class LiveRenderer {
   outlineOnScreen = false;
   readonly counts = { scheduled: 0, started: 0, finished: 0, lastError: null as string | null };
 
-  #timer: ReturnType<typeof setTimeout> | null = null;
+  readonly #renderLater = debounce(() => void this.renderNow(), DEBOUNCE_MS);
   #inflight: Promise<void> | null = null;
   #again = false;
   #outlineStale = false;
@@ -44,16 +45,11 @@ export class LiveRenderer {
     this.counts.scheduled++;
     if (this.observer) this.#scheduledAt = performance.now();
 
-    if (this.#timer !== null) clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => {
-      this.#timer = null;
-      void this.renderNow();
-    }, DEBOUNCE_MS);
+    this.#renderLater();
   }
 
   cancel(): void {
-    if (this.#timer !== null) clearTimeout(this.#timer);
-    this.#timer = null;
+    this.#renderLater.cancel();
   }
 
   /** 返す関数は、呼んだ後に本文が編集されていなければ `true` を返す。 */
@@ -107,7 +103,7 @@ export class LiveRenderer {
     const { session } = shown;
     if (!session.meta) return;
 
-    const isShown = whileShown();
+    const isShown = navigation.whileShown();
     this.counts.started++;
     // NOTE: 次の打鍵で上書きされるため、予約した時刻を先に控える。
     const scheduledFor = this.#scheduledAt;
@@ -121,7 +117,7 @@ export class LiveRenderer {
 
       if (viewStore.mode !== 'edit') {
         // 再描画によるスクロールで、エディターが打っている行から離れないようにする。
-        takeEditorLead();
+        scrollSync.takeEditorLead();
         const baseDir = dirOf(session.meta.path ?? '');
         const rendered = await previewSurface.render(parsed, { mode: 'patch', owner: session, baseDir });
         if (!rendered || !isShown()) return;

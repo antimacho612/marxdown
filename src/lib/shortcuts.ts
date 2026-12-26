@@ -1,3 +1,5 @@
+import { once } from './once';
+
 export interface Binding {
   key: string;
   /** `false` を返すと、同じキーに登録された 1 つ前のバインドへ処理を渡す。 */
@@ -5,7 +7,9 @@ export interface Binding {
 }
 
 const registry = new Map<string, Binding[]>();
-let listening = false;
+const listen = once(() => {
+  globalThis.addEventListener('keydown', dispatch);
+});
 
 export function bindKeys(bindings: Binding[]): () => void {
   for (const binding of bindings) {
@@ -14,7 +18,7 @@ export function bindKeys(bindings: Binding[]): () => void {
     list.push(binding);
     registry.set(key, list);
   }
-  install();
+  listen();
 
   return () => {
     for (const binding of bindings) {
@@ -26,12 +30,6 @@ export function bindKeys(bindings: Binding[]): () => void {
       if (list.length === 0) registry.delete(key);
     }
   };
-}
-
-function install(): void {
-  if (listening) return;
-  listening = true;
-  globalThis.addEventListener('keydown', dispatch);
 }
 
 function dispatch(event: KeyboardEvent): void {

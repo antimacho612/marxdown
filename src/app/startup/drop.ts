@@ -1,4 +1,4 @@
-import { setTreeRoot, treeDropHandler } from '@/features/explorer';
+import { setTreeRoot, treeDrop } from '@/features/explorer';
 import { openLeftPane } from '@/features/panes';
 import { isSatellite } from '@/features/view';
 import { workspace } from '@/features/workspace';
@@ -13,7 +13,7 @@ export function installDrop({ explorer, windows }: Pick<Platform, 'explorer' | '
   };
 
   const stopFiles = windows.onDragDrop((event) => {
-    const tree = treeDropHandler();
+    const tree = treeDrop.handler;
     if (event.type === 'over') {
       highlight(tree?.over(event.x, event.y) !== true);
       return;

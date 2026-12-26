@@ -4,7 +4,6 @@ export { ENCODINGS, reinterpret } from './encoding';
 export { moveCurrentTabToMainLazily, receiveTabLazily } from './join-window';
 export { liveRender, type LiveRenderTiming } from './live';
 export { externalOpenActions, isOpened, openDocument, scrollTopOf, type OpenResult } from './load';
-export { cancelPendingOpen } from './navigation';
 export { untitledPayload } from './new';
 export {
   moveCurrentTabToSatellite,

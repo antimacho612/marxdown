@@ -1,13 +1,14 @@
 import { viewStore } from '@/features/view';
+import { debounce, PERSIST_DELAY_MS } from '@/lib/debounce';
 import { getPlatform, type Bootstrap, type Panes } from '@/platform';
 
 export const PANE_WIDTH_DEFAULT = 240;
 export const PANE_WIDTH_MIN = 180;
 export const PANE_WIDTH_MAX = 640;
 
-const PERSIST_DEBOUNCE_MS = 400;
-
-let persistTimer: ReturnType<typeof setTimeout> | null = null;
+const schedulePersist = debounce(() => {
+  void getPlatform().settings.setPanes(snapshot());
+}, PERSIST_DELAY_MS);
 
 export function initPanes(bootstrap: Bootstrap | null): void {
   const panes = bootstrap?.panes;
@@ -64,14 +65,6 @@ export function setRightPaneWidth(width: number, persist = true): number {
 export function clampPaneWidth(width: number): number {
   if (!Number.isFinite(width)) return PANE_WIDTH_DEFAULT;
   return Math.min(PANE_WIDTH_MAX, Math.max(PANE_WIDTH_MIN, Math.round(width)));
-}
-
-function schedulePersist(): void {
-  if (persistTimer !== null) clearTimeout(persistTimer);
-  persistTimer = setTimeout(() => {
-    persistTimer = null;
-    void getPlatform().settings.setPanes(snapshot());
-  }, PERSIST_DEBOUNCE_MS);
 }
 
 function snapshot(): Panes {

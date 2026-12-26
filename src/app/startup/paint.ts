@@ -1,7 +1,7 @@
 import { setTreeRoot } from '@/features/explorer';
 import { decideInitialMode, initMode } from '@/features/mode';
 import { reportSettingsProblem } from '@/features/settings';
-import { awaitPreviewTheme, enableThemeNotices } from '@/features/theme';
+import { previewTheme } from '@/features/theme';
 import { externalOpenActions, takeTabTransfer, workspace, type StoredPayload } from '@/features/workspace';
 import { t } from '@/i18n';
 import { describeOpenError } from '@/i18n/describe-error';
@@ -22,7 +22,7 @@ export async function paint(
     ? { ...transferred.meta, content: transferred.text }
     : await readInitialDocument(files, bootstrap);
 
-  await awaitPreviewTheme();
+  await previewTheme.whenApplied();
 
   initMode(decideInitialMode(bootstrap, initial));
 
@@ -42,7 +42,7 @@ export async function paint(
 
   // NOTE: 文書を開く処理は描画に成功すると通知を閉じるため、その後に出す。
   reportStartupProblems(bootstrap);
-  enableThemeNotices();
+  previewTheme.enableNotices();
 }
 
 async function readInitialDocument(

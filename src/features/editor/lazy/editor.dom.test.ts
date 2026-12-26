@@ -8,8 +8,7 @@ import { monaco } from './monaco';
 
 // NOTE: 配色の読み込みがテストの終了後に完了すると、破棄された `document` を参照して不定期に失敗する。
 vi.mock('./palette', () => ({
-  installEditorPalette: () => Promise.resolve(),
-  applyEditorPalette: () => {},
+  editorPalette: { install: () => Promise.resolve(), apply: () => {} },
 }));
 
 function type(editor: monaco.editor.IStandaloneCodeEditor, text: string): void {

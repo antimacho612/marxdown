@@ -1,7 +1,7 @@
 import { initPanes } from '@/features/panes';
 import { applyZoom, installLinkHandler, installTaskHandler, installWheelZoom } from '@/features/preview';
 import { initSettings } from '@/features/settings';
-import { primePreviewTheme } from '@/features/theme';
+import { previewTheme } from '@/features/theme';
 import { initSplit, initWindowRole } from '@/features/view';
 import {
   getParser,
@@ -33,7 +33,7 @@ export function beforePaint(bootstrap: Bootstrap | null, keep: (stop: () => void
   initSplit(bootstrap);
 
   // NOTE: `initSettings` が配色を同期的に適用できるよう、先に渡す。
-  primePreviewTheme(bootstrap?.previewTheme ?? null);
+  previewTheme.prime(bootstrap?.previewTheme ?? null);
   initSettings(bootstrap);
 
   // NOTE: 後回しにすると、描画中のリンク操作でブラウザ既定の遷移が発生し、アプリに戻れない（N-SEC-04）。
