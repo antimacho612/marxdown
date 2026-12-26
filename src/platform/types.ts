@@ -69,6 +69,8 @@ export interface WriteRequest {
   path: string;
   content: string;
   eol: Eol;
+  /** 変わっていない行の改行を引き継ぐ元のファイル。`null` なら全体を `eol` に揃える。 */
+  eolSource: string | null;
   bom: boolean;
   encoding: Encoding;
   /** `null` は新規ファイルを表す。 */

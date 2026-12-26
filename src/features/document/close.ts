@@ -3,12 +3,15 @@ import { getPlatform } from '@/platform';
 
 import { markClean } from './dirty';
 import { cancelLiveRender } from './live';
+import { commitOpen } from './navigation';
 import { documentStore } from './store.svelte';
 import { setDocumentText } from './text';
 
 const PREVIEW_SELECTOR = '#mx-preview';
 
 export function closeDocument(): void {
+  commitOpen();
+
   // 予約された再描画が残っていると、消した後に本文が描画される。
   cancelLiveRender();
 

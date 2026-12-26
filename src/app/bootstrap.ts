@@ -8,6 +8,7 @@ import {
   documentStore,
   externalOpenActions,
   installFileWatch,
+  isOpened,
   openDocument,
   openPath,
   previewScrollTop,
@@ -39,7 +40,6 @@ import {
   receiveTabLazily,
   recentStore,
   restoreSession,
-  restoreTransferredState,
   setTreeRoot,
   takeTabTransfer,
   treeDropHandler,
@@ -101,7 +101,7 @@ export async function startup(renderShell: () => void): Promise<void> {
   configureHistory({
     scrollTop: previewScrollTop,
     reopen: async (path, scrollTop) =>
-      Boolean(await openPath(path, { resetScroll: false, restoreScroll: scrollTop, history: false, remember: false })),
+      isOpened(await openPath(path, { resetScroll: false, restoreScroll: scrollTop, history: false, remember: false })),
   });
 
   // NOTE: 後回しにすると、描画中のリンク操作でブラウザ既定の遷移が発生し、アプリに戻れない（N-SEC-04）。
@@ -130,13 +130,15 @@ export async function startup(renderShell: () => void): Promise<void> {
     await openDocument(initial, {
       trace: true,
       betweenParseAndPaint: renderShellOnce,
-      ...(transferred && { restoreScroll: transferred.scrollTop, remember: false }),
+      ...(transferred && {
+        restoreScroll: transferred.scrollTop,
+        remember: false,
+        unsaved: { textDirty: transferred.dirty, eolOverride: transferred.eolOverride },
+      }),
     });
   } else {
     renderShellOnce();
   }
-
-  if (transferred) restoreTransferredState(transferred);
 
   // NOTE: `openDocument` は描画に成功すると通知を閉じるため、その後に出す。
   reportStartupProblems(bootstrap);

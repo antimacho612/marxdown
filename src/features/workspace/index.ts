@@ -21,7 +21,6 @@ export {
   moveCurrentTabToSatellite,
   moveTabToSatellite,
   openPathInSatellite,
-  restoreTransferredState,
   takeTabTransfer,
   type TabTransfer,
 } from './new-window';

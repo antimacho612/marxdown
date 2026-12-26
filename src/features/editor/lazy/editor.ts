@@ -2,7 +2,7 @@
  * NOTE: Preview へ切り替えても、Undo 履歴を保つため破棄しない。
  * Monaco は EOL を推定するため、LF を明示して読み書きしないと CRLF が混ざる（N-CMP-03）。
  */
-import { attachEditor, getDocumentText, scheduleLiveRender, setDirty } from '@/features/document';
+import { attachEditor, getDocumentText, isTextDirty, scheduleLiveRender, setDirty } from '@/features/document';
 import { settingsStore } from '@/features/settings';
 import { attachEditorScrollPort, startScrollSync, stopScrollSync } from '@/features/view';
 
@@ -25,8 +25,11 @@ let editor: monaco.editor.IStandaloneCodeEditor | null = null;
 interface TabModel {
   model: monaco.editor.ITextModel;
   documentId: string;
-  /** `getAlternativeVersionId()` は Undo で同じ版に戻ると同じ値を返す。 */
-  cleanVersionId: number;
+  /**
+   * `getAlternativeVersionId()` は Undo で同じ版に戻ると同じ値を返す。
+   * ディスクと一致する版がモデルに無ければ `null`。
+   */
+  cleanVersionId: number | null;
   viewState: monaco.editor.ICodeEditorViewState | null;
   subscription: monaco.IDisposable;
 }
@@ -161,6 +164,12 @@ export function mountEditor(host: HTMLElement): monaco.editor.IStandaloneCodeEdi
       const entry = currentEntry();
       if (entry) entry.cleanVersionId = entry.model.getAlternativeVersionId();
     },
+    revision: () => currentModel()?.getAlternativeVersionId() ?? -1,
+    rebase: ({ key, documentId }, revision) => {
+      const entry = tabModels.get(key);
+      if (entry?.documentId === documentId) entry.cleanVersionId = revision;
+    },
+    markUnsaved: markCurrentUnsaved,
     switchTo: switchToDocument,
     dispose: disposeTabModel,
     relabel: (key, documentId) => {
@@ -168,8 +177,16 @@ export function mountEditor(host: HTMLElement): monaco.editor.IStandaloneCodeEdi
       if (entry) entry.documentId = documentId;
     },
   });
+  // プレビューでチェックボックスを切り替えた後など、マウントした時点で既に未保存のことがある。
+  if (isTextDirty()) markCurrentUnsaved();
 
   return editor;
+}
+
+/** いまの版がダーティ判定の基準になっていれば、基準を無くす。 */
+function markCurrentUnsaved(): void {
+  const entry = currentEntry();
+  if (entry && entry.cleanVersionId === entry.model.getAlternativeVersionId()) entry.cleanVersionId = null;
 }
 
 function switchToDocument(key: number, documentId: string, text: string): void {

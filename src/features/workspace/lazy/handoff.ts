@@ -2,13 +2,7 @@ import { documentStore } from '@/features/document';
 import { t } from '@/i18n';
 import { getPlatform, type Rgb, type TabArrival, type TabDragGhost } from '@/platform';
 
-import {
-  prepareHandoff,
-  releaseMovedTab,
-  restoreTransferredState,
-  takeTabTransfer,
-  type TabTransfer,
-} from '../new-window';
+import { prepareHandoff, releaseMovedTab, takeTabTransfer, type TabTransfer } from '../new-window';
 import { closeTab, isTabDirty, openInNewTab, openPathsInTabs, tabMeta, tabsStore } from '../tabs.svelte';
 
 /** 移す先が見つからないときにタブを失わないよう、渡してから閉じる。 */
@@ -41,10 +35,13 @@ async function adopt(transfer: TabTransfer): Promise<boolean> {
 
   const opened = await openInNewTab(
     { ...transfer.meta, content: transfer.text },
-    { restoreScroll: transfer.scrollTop, remember: false },
+    {
+      restoreScroll: transfer.scrollTop,
+      remember: false,
+      unsaved: { textDirty: transfer.dirty, eolOverride: transfer.eolOverride },
+    },
   );
   if (!opened) return false;
-  restoreTransferredState(transfer);
 
   if (same !== undefined && !isTabDirty(same)) await closeTab(same.id, { confirm: false, remember: false });
   return true;

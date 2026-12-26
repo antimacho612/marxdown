@@ -75,6 +75,7 @@ describe('WriteRequest の組み立て (F-EDIT-14)', () => {
       eol: 'crlf',
       bom: true,
       encoding: 'shift-jis',
+      eolSource: 'C:/notes/a.md',
       expectedMtimeMs: 1000,
     });
   });
@@ -85,6 +86,7 @@ describe('WriteRequest の組み立て (F-EDIT-14)', () => {
     await saveCurrent();
 
     expect(writes[0]?.eol).toBe('lf');
+    expect(writes[0]?.eolSource).toBeNull();
     expect(documentStore.meta?.eol).toBe('lf');
     expect(documentStore.eolOverride).toBeNull();
     expect(documentStore.isDirty).toBe(false);
@@ -187,6 +189,13 @@ describe('名前を付けて保存 (F-EDIT-02)', () => {
     picked = null;
     expect(await saveAs()).toBe(false);
     expect(writes).toHaveLength(0);
+  });
+
+  it('名前を付けて保存しても、改行は元のファイルから引き継ぐ', async () => {
+    picked = 'C:/notes/b.md';
+    await saveAs();
+    expect(writes[0]?.path).toBe('C:/notes/b.md');
+    expect(writes[0]?.eolSource).toBe('C:/notes/a.md');
   });
 
   it('新規作成として書く（expectedMtimeMs は null）', async () => {

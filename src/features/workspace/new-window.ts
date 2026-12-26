@@ -1,4 +1,4 @@
-import { documentStore, getDocumentText, setDirty, type StoredMeta } from '@/features/document';
+import { documentStore, getDocumentText, type StoredMeta } from '@/features/document';
 import { viewStore } from '@/features/view';
 import { t } from '@/i18n';
 import { getPlatform, type Eol, type ViewMode } from '@/platform';
@@ -73,17 +73,8 @@ export async function takeTabTransfer(id: number): Promise<TabTransfer | null> {
   }
 }
 
-/**
- * NOTE: `openDocument` はディスクと一致した状態から始めるため、開いた後に呼ぶ。
- * `setDirty` が合成後の値を求めるため、EOL を先に戻す。
- */
-export function restoreTransferredState(transfer: Pick<TabTransfer, 'dirty' | 'eolOverride'>): void {
-  documentStore.eolOverride = transfer.eolOverride;
-  setDirty(transfer.dirty);
-}
-
 function textOf(id: number, held: string | null): string | null {
-  if (tabsStore.activeId === id && tabsStore.loadedId === id) return getDocumentText();
+  if (tabsStore.loadedId === id) return getDocumentText();
   return held;
 }
 

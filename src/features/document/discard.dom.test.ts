@@ -38,13 +38,24 @@ describe('confirmDiscard', () => {
   });
 
   it('「保存する」なら保存してから進む', async () => {
-    const save = vi.fn(() => Promise.resolve(true));
+    const save = vi.fn(() => {
+      documentStore.isDirty = false;
+      return Promise.resolve(true);
+    });
     registerSaver(save);
     documentStore.isDirty = true;
     choice = 'save';
 
     expect(await confirmDiscard()).toBe(true);
     expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('保存できても、保存中の編集が残っていれば進まない', async () => {
+    registerSaver(() => Promise.resolve(true));
+    documentStore.isDirty = true;
+    choice = 'save';
+
+    expect(await confirmDiscard()).toBe(false);
   });
 
   it('「保存する」を選んで保存に失敗したら、進まない', async () => {

@@ -1,8 +1,8 @@
 /** 循環を避けるため `save.ts` と分ける。 */
-import { getPlatform } from '@/platform';
+import { getPlatform, type Eol } from '@/platform';
 
 import { documentStore } from './store.svelte';
-import { syncDocumentText } from './text';
+import { markDocumentTextUnsaved, syncDocumentText } from './text';
 
 /** NOTE: 1 つの boolean に統合すると、Undo で本文だけ戻したときに EOL の変更が残っていてもダーティが解除される。 */
 let textDirty = false;
@@ -35,4 +35,17 @@ export function markClean(): void {
   documentStore.eolOverride = null;
   refreshDirty();
   syncDocumentText();
+}
+
+export interface UnsavedState {
+  textDirty: boolean;
+  eolOverride: Eol | null;
+}
+
+/** NOTE: 本文を差し替えた直後に呼ぶ。 */
+export function restoreUnsaved({ textDirty: dirty, eolOverride }: UnsavedState): void {
+  documentStore.eolOverride = eolOverride;
+  setDirty(dirty);
+  if (dirty) markDocumentTextUnsaved();
+  else syncDocumentText();
 }
