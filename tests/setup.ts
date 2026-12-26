@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 
+import { afterAll, vi } from 'vitest';
+
 import { t } from '@/i18n';
 import { tExplorer } from '@/i18n/explorer';
 import { tHelp } from '@/i18n/help';
@@ -19,6 +21,9 @@ Object.assign(tHelp, jaHelp);
 Object.assign(tMarp, jaMarp);
 Object.assign(tSettings, jaSettings);
 Object.assign(tUpdate, jaUpdate);
+
+// NOTE: 動的 import が終わる前に環境が破棄されると、テストが成功していても実行全体が失敗する。
+afterAll(() => vi.dynamicImportSettled());
 
 /* NOTE: Monaco がモジュールの評価時に参照するため、テストファイルの中で追加しても間に合わない。 */
 if (typeof document !== 'undefined') {
