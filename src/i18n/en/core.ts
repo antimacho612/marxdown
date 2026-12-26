@@ -279,5 +279,6 @@ export const en = {
     unexpected: 'An unexpected error occurred',
     unknownArgs: (args: string[]) => `Ignored invalid arguments: ${args.join(', ')}`,
     renderFailed: 'Could not display this file. Press F5 to reload',
+    editorFailed: 'Could not load the editor. Try switching again',
   },
 } satisfies Messages;

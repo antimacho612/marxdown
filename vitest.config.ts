@@ -25,6 +25,7 @@ export default defineConfig({
         test: {
           name: 'app',
           include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.{ts,tsx}'],
+          exclude: ['src/**/*.browser.test.ts'],
           // NOTE: 既定の pool はファイルごとに jsdom を読み込み直し、その時間がテスト本体を上回る。
           pool: 'vmThreads',
         },

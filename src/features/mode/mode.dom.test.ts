@@ -2,22 +2,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DocumentSession, documentStore } from '@/features/document';
+import type { EditScope } from '@/features/editor';
 import { previewSurface } from '@/features/preview';
 import { viewStore } from '@/features/view';
 import type { Bootstrap, DocumentMeta } from '@/platform';
 
 const mountEditorLazily = vi.fn(() => Promise.resolve());
 const setSplitSyncLazily = vi.fn((_on: boolean) => Promise.resolve());
-const relayoutEditorLazily = vi.fn(() => Promise.resolve());
+const setEditScopeLazily = vi.fn((_scope: EditScope) => Promise.resolve());
 
 vi.mock('@/features/editor', () => ({
   mountEditorLazily: () => mountEditorLazily(),
   preloadEditor: () => Promise.resolve(),
-  relayoutEditorLazily: () => relayoutEditorLazily(),
+  setEditScopeLazily: (scope: EditScope) => setEditScopeLazily(scope),
   setSplitSyncLazily: (on: boolean) => setSplitSyncLazily(on),
 }));
 
-const { cycleMode, decideInitialMode, initMode, resetMode, setMode, togglePreview, toggleSplit } =
+const { cycleMode, decideInitialMode, initMode, mountInitialEditor, resetMode, setMode, togglePreview, toggleSplit } =
   await import('./mode');
 
 function meta(overrides: Partial<DocumentMeta> = {}): DocumentMeta {
@@ -52,7 +53,7 @@ function bootstrap(overrides: Partial<Bootstrap> = {}): Bootstrap {
 
 beforeEach(async () => {
   mountEditorLazily.mockClear();
-  relayoutEditorLazily.mockClear();
+  setEditScopeLazily.mockClear();
   resetMode();
   document.body.innerHTML = '<div id="mx-preview"></div>';
   await show(documentStore.session);
@@ -97,15 +98,15 @@ describe('モードの適用', () => {
     expect(mountEditorLazily).not.toHaveBeenCalled();
   });
 
-  it('エディターが見えるモードに入ったら器を測り直させる', async () => {
+  it('モードに応じた編集範囲を渡す', async () => {
     await setMode('edit');
-    expect(relayoutEditorLazily).toHaveBeenCalledTimes(1);
+    expect(setEditScopeLazily).toHaveBeenLastCalledWith({ kind: 'document' });
 
     await setMode('split');
-    expect(relayoutEditorLazily).toHaveBeenCalledTimes(2);
+    expect(setEditScopeLazily).toHaveBeenLastCalledWith({ kind: 'document' });
 
     await setMode('preview');
-    expect(relayoutEditorLazily).toHaveBeenCalledTimes(2);
+    expect(setEditScopeLazily).toHaveBeenLastCalledWith({ kind: 'none' });
   });
 });
 
@@ -207,15 +208,85 @@ describe('Split (F-MODE-03)', () => {
   });
 });
 
-describe('表示の切り替えを待つ間の操作', () => {
-  it.todo('エディターの読み込みを待つ間に Preview を選ぶと、Preview のまま残る');
-  it.todo('エディターの読み込みを待つ間に Edit から Split へ選び直すと、最後に選んだ Split になる');
-  it.todo('エディターの読み込みを待つ間にタブを切り替えると、切り替えた後の文書が編集面に入る');
-  it.todo('エディターの読み込みを待つ間に文書を閉じると、閉じた文書の本文が編集面に残らない');
-  it.todo('エディターの読み込みに失敗すると、元の表示のまま残り、もう一度切り替えられる');
-});
+/** 呼んだ順に、読み込みの完了か失敗を指定できるようにする。 */
+function holdMount(): { finish: () => void; fail: () => void } {
+  let resolve!: () => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<void>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  mountEditorLazily.mockImplementationOnce(() => promise);
+  return {
+    finish: resolve,
+    fail: () => {
+      reject(new Error('読み込めない'));
+    },
+  };
+}
 
-describe('3 つのモードの見た目と動作が変わらない', () => {
-  it.todo('Edit、Split、Preview を行き来しても、カーソルとスクロールの位置が残る');
-  it.todo('Split では編集面とプレビューのスクロールが同期し、ほかのモードでは同期しない');
+describe('表示の切り替えを待つ間の操作', () => {
+  it('エディターの読み込みを待つ間に Preview を選ぶと、読み込みが終わっても Preview のまま変わらない', async () => {
+    const mount = holdMount();
+    const edit = setMode('edit');
+    await setMode('preview');
+    mount.finish();
+    await edit;
+    expect(viewStore.mode).toBe('preview');
+    expect(setEditScopeLazily).not.toHaveBeenCalled();
+  });
+
+  it('エディターの読み込みを待つ間に Edit から Split へ選び直すと、最後に選んだ Split になる', async () => {
+    const first = holdMount();
+    const second = holdMount();
+    const edit = setMode('edit');
+    const split = setMode('split');
+    second.finish();
+    await split;
+    first.finish();
+    await edit;
+    expect(viewStore.mode).toBe('split');
+  });
+
+  it('エディターの読み込みを待つ間に切り替えのキーをもう一度押すと、Preview に戻る', async () => {
+    const mount = holdMount();
+    const first = togglePreview();
+    await togglePreview();
+    mount.finish();
+    await first;
+    expect(viewStore.mode).toBe('preview');
+  });
+
+  it('エディターの読み込みに失敗すると、元の表示のまま残り、もう一度切り替えられる', async () => {
+    const mount = holdMount();
+    const edit = setMode('edit');
+    mount.fail();
+    await edit;
+    expect(viewStore.mode).toBe('preview');
+    expect(document.documentElement.dataset['mxMode']).toBe('preview');
+    expect(documentStore.notice?.level).toBe('error');
+
+    await setMode('edit');
+    expect(viewStore.mode).toBe('edit');
+  });
+
+  it('起動時のエディターを読み込む間に Preview を選ぶと、編集する範囲とスクロールの同期は Preview のものになる', async () => {
+    initMode('split');
+    const mount = holdMount();
+    const initial = mountInitialEditor();
+    await setMode('preview');
+    mount.finish();
+    await initial;
+    expect(setEditScopeLazily).toHaveBeenLastCalledWith({ kind: 'none' });
+    expect(setSplitSyncLazily).toHaveBeenLastCalledWith(false);
+  });
+
+  it('起動時のエディターを読み込めなければ、Preview に切り替わる', async () => {
+    initMode('edit');
+    const mount = holdMount();
+    const initial = mountInitialEditor();
+    mount.fail();
+    await initial;
+    expect(viewStore.mode).toBe('preview');
+  });
 });

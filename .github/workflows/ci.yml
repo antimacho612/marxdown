@@ -43,6 +43,10 @@ jobs:
           - name: テスト
             run: pnpm exec vitest run
 
+          # ランナーに入っている Chrome を使う。
+          - name: テスト (Chrome)
+            run: pnpm test:browser
+
           - name: ビルド (紹介サイト)
             run: pnpm site:build
 

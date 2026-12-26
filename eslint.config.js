@@ -225,6 +225,7 @@ export default tseslint.config(
     files: [
       'src/main.ts',
       'tests/setup.ts',
+      'tests/browser-setup.ts',
       'src/features/editor/lazy/monaco.ts',
       'src/features/editor/lazy/nls.ts',
       'src/platform-ui/macos.ts',

@@ -1,5 +1,5 @@
 /** 設定にしないと決めたオプションは `editor.ts` に置く（ADR-0012）。 */
-import { formatFontFamily, settingsStore } from '@/features/settings';
+import { formatFontFamily } from '@/features/settings';
 import type { Ruler, Settings } from '@/platform';
 
 import type { monaco } from './monaco';
@@ -52,6 +52,9 @@ export function editorOptions(values: Settings): EditorOptions {
 
     overviewRulerLanes: values['editor.find.showMatchesInScrollbar'] ? 1 : 0,
 
+    folding: true,
+    lineDecorationsWidth: 10,
+
     // NOTE: `updateOptions` は `scrollbar` をオブジェクトごと差し替えるため、`editor.ts` に分けると設定の変更時に既定値へ戻る。
     scrollbar: {
       horizontal: wordWrap === 'off' ? 'auto' : 'hidden',
@@ -59,6 +62,24 @@ export function editorOptions(values: Settings): EditorOptions {
       horizontalScrollbarSize: SCROLLBAR_SIZE,
       useShadows: false,
     },
+  };
+}
+
+/** 1 ブロックを編集するときのオプション。高さを行に合わせ、行の外の表示を無くす（ADR-0030）。 */
+export function blockOptions(values: Settings): EditorOptions {
+  const options = editorOptions(values);
+  return {
+    ...options,
+    lineNumbers: 'off',
+    renderLineHighlight: 'none',
+    minimap: { enabled: false },
+    stickyScroll: { enabled: false },
+    overviewRulerLanes: 0,
+    padding: { top: 0 },
+    scrollBeyondLastLine: false,
+    folding: false,
+    lineDecorationsWidth: 0,
+    scrollbar: { ...options.scrollbar, vertical: 'hidden', alwaysConsumeMouseWheel: false },
   };
 }
 
@@ -72,8 +93,4 @@ function fontFamily(values: Settings): string {
 /** NOTE: `IRulerOption` の `color` は省略できず、テーマの色を使うときは `null` を渡す。 */
 function toMonacoRuler(ruler: Ruler): number | monaco.editor.IRulerOption {
   return typeof ruler === 'number' ? ruler : { column: ruler.column, color: ruler.color ?? null };
-}
-
-export function applyEditorOptions(editor: monaco.editor.IStandaloneCodeEditor): void {
-  editor.updateOptions(editorOptions(settingsStore.values));
 }

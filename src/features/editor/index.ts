@@ -5,6 +5,7 @@ export {
   mountEditorLazily,
   openEditorSearchLazily,
   preloadEditor,
-  relayoutEditorLazily,
+  setEditScopeLazily,
   setSplitSyncLazily,
 } from './open-editor';
+export type { EditScope } from './scope';

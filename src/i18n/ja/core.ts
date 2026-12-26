@@ -274,5 +274,6 @@ export const ja = {
     unexpected: '予期しないエラーが発生しました',
     unknownArgs: (args: string[]) => `無効な引数を無視しました: ${args.join(', ')}`,
     renderFailed: 'このファイルを表示できませんでした。F5 キーで再読み込みできます',
+    editorFailed: 'エディターを読み込めませんでした。もう一度切り替えてください',
   },
 } as const;
