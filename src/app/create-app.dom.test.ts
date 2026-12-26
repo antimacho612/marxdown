@@ -142,6 +142,27 @@ describe('2 枚目以降のタブ', () => {
     });
   });
 
+  it('前回のタブを並べる途中の状態は保存しない', async () => {
+    const session = ['C:/notes/a.md', 'C:/notes/b.md', 'C:/notes/c.md'];
+    const saved: string[][] = [];
+    startWith(bootstrapWith({ document: documentAt('C:/notes/a.md'), session, sessionActive: 0 }));
+    stubPlatform({
+      lifecycle: {
+        setSession: (paths) => {
+          saved.push([...paths]);
+          return Promise.resolve();
+        },
+      },
+    });
+
+    await start();
+
+    await vi.waitFor(() => {
+      expect(saved).not.toHaveLength(0);
+    });
+    expect(saved.filter((paths) => paths.length < session.length)).toEqual([]);
+  });
+
   it.each([
     ['前回のタブ', { session: ['C:/notes/a.md', 'C:/notes/b.md', 'C:/notes/c.md'], sessionActive: 0 }],
     ['引数の 2 枚目以降', { pendingPaths: ['C:/notes/b.md', 'C:/notes/c.md'] }],
@@ -262,6 +283,85 @@ describe('startup', () => {
   });
 });
 
+describe('最初の文書', () => {
+  it('本文が bootstrap に無ければ、読み込んでから表示する', async () => {
+    startWith(bootstrapWith({ document: { ...documentAt('C:/notes/large.md'), content: null } }));
+    stubPlatform({ files: { readDocument: (path) => Promise.resolve(documentAt(path)) } });
+
+    await start();
+
+    expect(documentStore.meta?.path).toBe('C:/notes/large.md');
+    expect(getDocumentText()).toBe('# C:/notes/large.md\n');
+  });
+
+  it('本文を読み込めなくても、画面を表示して理由を通知し、`ready()` を呼ぶ', async () => {
+    const renderShell = vi.fn();
+    const ready = vi.fn(() => Promise.resolve());
+    startWith(bootstrapWith({ document: { ...documentAt('C:/notes/gone.md'), content: null } }));
+    stubPlatform({
+      files: { readDocument: () => Promise.reject(new Error('gone')) },
+      lifecycle: { ready },
+    });
+
+    await start(renderShell);
+
+    expect(renderShell).toHaveBeenCalledOnce();
+    expect(noticeStore.current?.level).toBe('error');
+    expect(ready).toHaveBeenCalledOnce();
+  });
+
+  it('別のウィンドウから移したタブは、編集中の本文を未保存のまま表示する', async () => {
+    startWith(bootstrapWith({ role: 'satellite', transfer: 7 }));
+    stubPlatform({
+      windows: {
+        takeTransfer: (id) =>
+          Promise.resolve(
+            id === 7
+              ? JSON.stringify({
+                  meta: documentAt('C:/notes/moved.md'),
+                  text: '編集中',
+                  dirty: true,
+                  eolOverride: null,
+                  scrollTop: 0,
+                })
+              : null,
+          ),
+      },
+    });
+
+    await start();
+
+    expect(documentStore.meta?.path).toBe('C:/notes/moved.md');
+    expect(getDocumentText()).toBe('編集中');
+    expect(documentStore.isDirty).toBe(true);
+  });
+});
+
+describe('起動時の通知', () => {
+  it('開けなかった理由は、settings.json が壊れている通知より優先する', async () => {
+    startWith(
+      bootstrapWith({
+        documentError: { kind: 'binary', path: 'C:/notes/a.png', message: '' },
+        settingsError: BROKEN,
+      }),
+    );
+
+    await start();
+
+    expect(noticeStore.current?.level).toBe('error');
+    expect(noticeStore.current?.message).toContain('a.png');
+    expect(noticeStore.current?.actions).not.toHaveLength(0);
+  });
+
+  it('知らない引数の通知は、本文を開いても残る', async () => {
+    startWith(bootstrapWith({ document: documentAt('C:/notes/a.md'), unknownArgs: ['--foo'] }));
+
+    await start();
+
+    expect(noticeStore.current?.message).toBe(t.error.unknownArgs(['--foo']));
+  });
+});
+
 describe('起動の 3 段', () => {
   it('描画の前の段は、IPC を呼ばない', () => {
     const calls: string[] = [];
@@ -312,6 +412,42 @@ describe('起動の 3 段', () => {
 
     expect(order.slice(0, 2)).toEqual(['shell', 'ready']);
     expect(order.slice(2).toSorted()).toEqual(['files', 'quit', 'settings']);
+  });
+
+  it('本文を描いている間も、リンクのクリックでブラウザーの遷移が起きない', async () => {
+    startWith(bootstrapWith({}));
+    const link = document.createElement('a');
+    link.href = '#section';
+    document.querySelector('#mx-preview')?.append(link);
+    let navigates: boolean | null = null;
+
+    await start(() => {
+      navigates = link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+
+    expect(navigates).toBe(false);
+  });
+
+  it('残りのタブを開いている途中で破棄すると、後から始まる購読もすぐに外れる', async () => {
+    const stopped = vi.fn();
+    let finishReading: (payload: DocumentPayload) => void = () => {};
+    const reading = new Promise<DocumentPayload>((resolve) => {
+      finishReading = resolve;
+    });
+    startWith(bootstrapWith({ document: documentAt('C:/notes/a.md'), pendingPaths: ['C:/notes/b.md'] }));
+    stubPlatform({
+      files: { readDocument: () => reading },
+      lifecycle: { onOpenRequest: () => stopped },
+    });
+    await start();
+
+    app?.dispose();
+    expect(stopped).not.toHaveBeenCalled();
+    finishReading(documentAt('C:/notes/b.md'));
+
+    await vi.waitFor(() => {
+      expect(stopped).toHaveBeenCalledOnce();
+    });
   });
 
   it('破棄すると、キーと購読が外れる', async () => {
