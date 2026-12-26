@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// 値が変わるたびに `applyAppearance` が `:root` を触るので DOM が要る。
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { documentStore } from '@/features/document';
@@ -7,12 +6,6 @@ import { DEFAULT_PANES, DEFAULT_SETTINGS, getPlatform, setPlatform, type Bootstr
 
 import { initSettings, refreshSettings, reportSettingsProblem, settingsStore } from './store.svelte';
 
-/**
- * `src/features/document/store.test.ts` と同じ検査。
- *
- * ルーンで宣言したフィールドはインスタンスの own プロパティに、手書きのアクセサはプロトタイプに置かれる。
- * 置き場所が 2 つに分かれるので両方を見る必要がある。
- */
 function stateKeys(): string[] {
   const proto: object = Object.getPrototypeOf(settingsStore);
   const inherited = Object.entries(Object.getOwnPropertyDescriptors(proto))
@@ -55,8 +48,6 @@ beforeEach(() => {
 
 describe('設定ストア', () => {
   it('設定の値だけを持つ', () => {
-    // ここに「壊れているか」や本文が加わったら設計違反。
-    // 壊れている事実は通知バーに流して終わりにする（2 か所に持たない）。
     expect(stateKeys()).toEqual(['values']);
   });
 
@@ -78,12 +69,6 @@ describe('設定ストア', () => {
     expect(settingsStore.values).toEqual(DEFAULT_SETTINGS);
   });
 
-  /**
-   * テーマ / 本文幅 / フォントは描画より前に適用する。
-   *
-   * `initSettings` は `bootstrap.ts` が本文を描画するより前に呼ぶ。その場で適用されていることをここで検証する。
-   * `$effect` で購読する形に変えると適用がマイクロタスク以降にずれ、一度表示された内容が再描画される。
-   */
   it('読み込んだ時点で見た目に当たっている（後から当てない）', () => {
     initSettings(bootstrapWith({ settings: { ...DEFAULT_SETTINGS, theme: 'dark', 'preview.maxWidth': 80 } }));
 
@@ -93,13 +78,11 @@ describe('設定ストア', () => {
     initSettings(null);
   });
 
-  /** 常駐が既定（ADR-0007）。キーと既定値はここで決まる。 */
   it('ウィンドウを閉じたときの既定はトレイ常駐', () => {
     expect(DEFAULT_SETTINGS['window.closeToTray']).toBe(true);
   });
 });
 
-/** 設定ファイルが壊れているときの通知。 */
 describe('壊れた settings.json の通知', () => {
   it('消えないエラー通知と「ファイルを開く」を出す', () => {
     reportSettingsProblem({ path: 'C:/conf/settings.json', message: 'expected `,`' });
@@ -127,7 +110,6 @@ describe('壊れた settings.json の通知', () => {
   });
 });
 
-/** 外部エディターでの編集を即反映する。 */
 describe('settings.json の読み直し', () => {
   function withSettings(readSettings: ReturnType<typeof vi.fn>): () => void {
     const platform = getPlatform();
@@ -146,10 +128,6 @@ describe('settings.json の読み直し', () => {
     restore();
   });
 
-  /**
-   * 壊れた設定ファイルを上書きしない。
-   * 編集の途中で JSON として壊れた状態を経由するのは普通のことで、そのたびにテーマが既定に戻ると設定を試行錯誤できない。
-   */
   it('読めない内容に変わっても既定値に戻さない', async () => {
     const kept = { ...DEFAULT_SETTINGS, theme: 'dark' as const };
     const restore = withSettings(

@@ -1,11 +1,4 @@
-//! 起動時の先読みと初期ペイロード生成。
-//!
-//! ファイル読み込みと WebView 起動を並行させる。
-//! WebView2 の初期化には数百 ms かかるため、その待ち時間をファイル I/O に充てられる。
-//! 初期コンテンツは IPC 往復ではなく初期化スクリプトで渡す。
-//! `invoke()` の往復を待つと、WebView の準備完了後にリクエストとレスポンスの往復が発生し、本文の表示が遅れるためである。
-//! ただし 256KB を超える本文は埋め込まない。
-//! 初期化スクリプトは文字列として WebView に渡されるため、巨大な本文を JSON 文字列化するコストが往復のコストを上回る場合がある。
+//! WebView の初期化と並行してファイルを読み、IPC 往復ではなく初期化スクリプトで渡す（ADR-0010）。
 
 use std::path::Path;
 
@@ -18,92 +11,34 @@ use crate::settings::{Settings, SettingsLoad, SettingsProblem};
 use crate::store::{Panes, RecentEntry, StoreData};
 use crate::themes::UserTheme;
 
-/// フロントエンドが `window.__MARXDOWN_BOOTSTRAP__` として同期的に読む値。
-/// 対応するフロント側の型は `src/platform/types.ts` の `Bootstrap`。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Bootstrap {
     pub version: u32,
-    /// 動いている OS（ADR-0028 §3.3）。
-    /// フロントは OS 別のチャンクを読むかをこれで決める。
-    ///
-    /// IPC で問い合わせると、最初のフレームに間に合わない。
     pub platform: Platform,
-    /// このウィンドウの役割（F-OPEN-06）。フロントはこれでシェルの描き分けを決める。
     pub role: WindowRole,
-    /// 引き取るべき本文の ID（F-OPEN-06 / ADR-0016 §3.4）。
-    ///
-    /// 未保存のタブをサテライトへ移したときだけ入る。
-    /// フロントは `take_transfer` で 1 回だけ取りに行き、その内容で文書を開く。
-    ///
-    /// 本文そのものは載せない。
-    /// 初期化スクリプトは文字列として WebView へ渡されるため、編集中の大きな文書を丸ごと書き出すと、本文を埋め込まない 256KB の閾値を設けた意味が無くなる。
+    /// 初期化スクリプトに大きな本文を載せないため、ID だけを渡す（ADR-0016 §3.4）。
     pub transfer: Option<u64>,
-    /// 初期ドキュメント。引数なし起動（Welcome 画面）では `None`。
     pub document: Option<BootstrapDocument>,
-    /// 読み込みに失敗した場合の理由。UI が通知バーに出す。
     pub document_error: Option<BootstrapError>,
     pub mode: Option<ViewMode>,
-    /// 入力レスポンスの計測を走らせるか（`--bench-input` / 計測専用）。
-    ///
-    /// 書き出し先はフロントへ渡さない。
-    /// 任意のパスへ書き込める経路を作らないよう、フロントは結果を `bench_input_done` へ渡すだけにし、置き場所は Rust が持つ（`open_settings_file` と同じ形）。
     pub bench_input: bool,
     pub trace: Option<TraceConfig>,
-    /// 引数として渡されたが 1 枚目にならなかったパス。フロントが残りのタブとして開く。
     pub pending_paths: Vec<String>,
-    /// ファイルツリーの基点（F-OPEN-02 / `marxdown <dir>`）。
-    ///
-    /// ディレクトリを指定して起動したときだけ入る。
-    /// 指定が無ければフロントが「開いているファイルの親ディレクトリ」を基点にする。
     pub workspace_root: Option<String>,
     pub unknown_args: Vec<String>,
-    /// 復元するタブ。タブの並び順である。
-    ///
-    /// 入るのは引数なしで起動したときだけである。
-    /// `document` には `session_active` が指すファイルが入っているので、フロントはそれ以外を元の位置へ開き直す。
     pub session: Vec<String>,
-    /// `session` の中で表示していたタブの位置。
     pub session_active: usize,
-    /// 最近開いたファイル（F-OPEN-09）。
-    /// Welcome 画面が起動直後に描画するため、IPC 往復ではなくここに載せる。
     pub recent: Vec<RecentEntry>,
-    /// 表示倍率（F-VIEW-11）。最初のフレームから正しい倍率で描画するために必要になる。
-    /// 後から適用すると、本文が一度既定倍率で描画された後に別の倍率へ変化して見える。
     pub zoom: f64,
-    /// ペインの開閉と幅（F-NAV-04）。
-    ///
-    /// 倍率と同じ理由でここに載る。
-    /// 後から適用すると、本文が一度全幅で描画された後に幅が縮小して見える。
     pub panes: Panes,
-    /// Split の分割比。
-    /// 倍率・ペインと同じ理由でここに載る。
-    /// 後から適用すると、Split で開いたときに 50:50 の状態が一度描画された後に分割比が変化して見える。
     pub split: f64,
-    /// ユーザー設定の全体（F-CONF-03）。
-    ///
-    /// どの設定が初回フレームに間に合う必要があるかを都度判断せずに済むよう、選別せずすべて載せる。
-    /// 想定サイズは 1KB 未満で、本文の 256KB 閾値に比べれば無視できる。
-    /// フロントから取得する経路は作らない。
     pub settings: Settings,
-    /// `settings.json` を読めなかった事実。UI が通知バーに出す。
-    /// これが `Some` の間、`write_settings` は書き戻しを拒否する。
     pub settings_error: Option<SettingsProblem>,
-    /// プレビューで選ばれている `themes/` の 1 枚。
-    ///
-    /// 選択中の id に一致するファイルがあるときだけ入る。
-    /// 組み込みの配色を選んでいる場合と、存在しない綴りの場合は `None` になり、フロントが `theme` チャンクの取得を待って適用する。
-    ///
-    /// ここに載せるのは、暗い配色を選んでいるときに既定の配色で初回フレームが描かれるのを防ぐためである。
-    /// 載せるのは 1 枚だけである。全件を載せると、起動のたびに 100 枚ぶんの CSS を初期化スクリプトへ書き出すことになる。
+    /// 初回フレームに間に合わせるため、選択中の 1 枚だけを載せる。
     pub preview_theme: Option<UserTheme>,
 }
 
-/// 動いている OS。
-/// 対応するフロント側の型は `src/platform/types.ts` の `OsPlatform`。
-///
-/// Linux 以外の Unix（BSD）も `linux` として扱う。
-/// どちらも GTK と WebKitGTK で動き、Rust の分岐（`cfg(all(unix, not(target_os = "macos")))`）とも揃う。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Platform {
@@ -113,7 +48,6 @@ pub enum Platform {
 }
 
 impl Platform {
-    /// このビルドの OS。
     pub const CURRENT: Self = if cfg!(windows) {
         Self::Windows
     } else if cfg!(target_os = "macos") {
@@ -123,12 +57,6 @@ impl Platform {
     };
 }
 
-/// ウィンドウの役割（F-OPEN-06）。対応するフロント側の型は `src/platform/types.ts` の `WindowRole`。
-///
-/// 1 つのプロセスの中で、`main` は 1 枚だけである。
-///
-/// `satellite` はタブと本文だけを持つウィンドウで、VS Code の切り離したエディターに相当する。
-/// ファイルツリー・アウトライン・ハンバーガーメニューを持たず、トレイにも常駐せず、前回のタブとしても覚えない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WindowRole {
@@ -136,17 +64,14 @@ pub enum WindowRole {
     Satellite,
 }
 
-/// 起動時に開く 1 枚目のドキュメント。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BootstrapDocument {
     #[serde(flatten)]
     pub meta: DocumentMeta,
-    /// 256KB 以下のときだけ本文が入る。超える場合は `None` になり、フロントが `read_document` で取得する。
     pub content: Option<String>,
 }
 
-/// 初期ドキュメントを読めなかった理由。`kind` は [`crate::error::CoreError::kind`] と同じ識別子。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BootstrapError {
@@ -155,19 +80,14 @@ pub struct BootstrapError {
     pub message: String,
 }
 
-/// フロント側の計測設定。無効なときも渡し、フロントは `enabled` を見て判断する。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TraceConfig {
     pub enabled: bool,
-    /// フロント側が `performance.timeOrigin` を T0 起点に変換するための基準。
+    /// フロントが `performance.timeOrigin` を T0 起点に変換するための基準。
     pub t0_epoch_ms: f64,
 }
 
-/// CLI 引数から初期ペイロードを組み立てる。
-///
-/// この関数はウィンドウ生成の前に呼ばれ、ファイル I/O を含む。
-/// 呼び出し側は WebView の初期化と並行になるよう配置すること。
 pub fn build(
     args: &CliArgs,
     trace: &crate::trace::Trace,
@@ -178,8 +98,6 @@ pub fn build(
     let mut document = None;
     let mut document_error = None;
 
-    // ディレクトリを渡された場合は、文書ではなくファイルツリーの基点になる（F-OPEN-02）。
-    // 引数の中の最初のディレクトリだけを見る。2 つ以上渡す使い方は決めていない。
     let workspace_root = args
         .paths
         .iter()
@@ -199,20 +117,11 @@ pub fn build(
         }
     }
 
-    // 前回のタブを復元する。
-    //
-    // 引数が 1 つでもあれば復元しない。
-    // `marxdown foo.md` には「foo.md を見たい」という意図があり、そこへ前回の 8 枚を混ぜない。ディレクトリ（`marxdown <dir>`）も同じ扱いである。
-    //
-    // 表示していた 1 枚だけをここで読む。残りは `session` に載せてフロントが開き直す。
-    // 1 枚目を bootstrap に載せるのは、復元の最初の描画を `marxdown foo.md` と同じ速さにするためである。
     let mut session = Vec::new();
     let mut session_active = 0;
-    // 標準入力（`--stdin-file`）も引数として扱う。
     if args.paths.is_empty() && args.stdin_file.is_none() && !store.session.paths.is_empty() {
         let restored = store.session.clone().sanitized();
         if let Some(path) = restored.paths.get(restored.active) {
-            // 開けなければ復元しない。通知は出さない（消えていることは想定内である）。
             if let Ok(doc) = read_first(Path::new(path), trace) {
                 document = Some(doc);
                 session_active = restored.active;
@@ -224,7 +133,6 @@ pub fn build(
     Bootstrap {
         version: 1,
         platform: Platform::CURRENT,
-        // 起動時の 1 枚目を既定にする。サテライトでは `crate::open_satellite` が置き換える。
         role: WindowRole::Main,
         transfer: None,
         document,
@@ -235,7 +143,6 @@ pub fn build(
             enabled: trace.enabled(),
             t0_epoch_ms: trace.t0_epoch_ms(),
         }),
-        // ディレクトリは対象から外す。開く先ではなくファイルツリーの基点である。
         pending_paths: args
             .paths
             .iter()
@@ -257,9 +164,6 @@ pub fn build(
     }
 }
 
-/// 1 枚目のドキュメントを読む。256KB 以下なら本文ごと bootstrap に載せる。
-///
-/// 引数で渡されたファイルと、セッションから復元するファイルの両方がここを通る。
 fn read_first(path: &Path, trace: &crate::trace::Trace) -> CoreResult<BootstrapDocument> {
     let payload = document::read(path, None)?;
     let inline = payload.meta.size <= INLINE_CONTENT_LIMIT;
@@ -274,16 +178,10 @@ fn read_first(path: &Path, trace: &crate::trace::Trace) -> CoreResult<BootstrapD
     })
 }
 
-/// `initialization_script` に渡す JS ソースを組み立てる。
-///
-/// CSP が `script-src 'self'` でインラインスクリプトを禁じているが、`initialization_script` は WebView のフックとして注入されるため CSP の対象外。
-///
-/// 本文をここで注入するのは、IPC 往復をクリティカルパスから外すためである。
-/// フロントから取得する経路は用意しない。
+/// NOTE: CSP は `script-src 'self'` だが、`initialization_script` は WebView のフックとして注入されるため対象外である。
 pub fn to_init_script(bootstrap: &Bootstrap) -> String {
     let json = serde_json::to_string(bootstrap).unwrap_or_else(|_| "null".to_string());
 
-    // `Object.freeze` により、本文 Markdown 由来のスクリプトから bootstrap を書き換えられる経路を塞ぐ（多層防御の一部）。
     format!(
         "globalThis.__MARXDOWN_BOOTSTRAP__ = Object.freeze({json});\
          globalThis.__MARXDOWN_T4__ = performance.now();"
@@ -404,14 +302,11 @@ mod tests {
             None,
         );
 
-        // 本文は初期化スクリプトに載る。ここが IPC 往復を 1 回省いている
         assert!(to_init_script(&b).contains("secret-marker"));
 
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// bootstrap には設定全体を載せる。
-    /// フロントから取りに行く経路を作らないので、ここに全部載っている必要がある。
     #[test]
     fn the_script_carries_the_whole_settings() {
         let trace = crate::trace::Trace::start(Instant::now());
@@ -436,7 +331,6 @@ mod tests {
         assert!(script.contains(r#""window.closeToTray":true"#), "{script}");
     }
 
-    /// 壊れている事実も bootstrap に載る。通知バーは初回フレームで出せる。
     #[test]
     fn a_broken_settings_file_is_reported_through_the_bootstrap() {
         let trace = crate::trace::Trace::start(Instant::now());
@@ -457,9 +351,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// `themes/` の 1 枚は bootstrap に同梱する。
-    ///
-    /// ここが空だと、暗い配色を選んでいる人の初回フレームが既定の配色で描かれる。
     #[test]
     fn the_script_carries_the_selected_preview_theme() {
         let trace = crate::trace::Trace::start(Instant::now());
@@ -478,10 +369,6 @@ mod tests {
         assert!(script.contains("--mx-color-bg: #101010;"), "{script}");
     }
 
-    /// `panes` と `zoom` は bootstrap に載せる。
-    ///
-    /// ここが空だと本文が一度全幅で描かれた後に幅が縮小して見える。
-    /// フロントが `ready()` の後に IPC で聞きに行く経路は作らない。
     #[test]
     fn the_script_carries_the_pane_state() {
         let trace = crate::trace::Trace::start(Instant::now());
@@ -527,7 +414,6 @@ mod tests {
         assert!(script.contains("__MARXDOWN_T4__"));
     }
 
-    /// セッションの復元。
     mod session {
         use super::*;
 
@@ -565,7 +451,6 @@ mod tests {
 
             let b = build_with(CliArgs::default(), &store);
 
-            // 表示していた 1 枚が bootstrap に載る（最初の描画を速くするため）。
             assert_eq!(
                 b.document.expect("document").content.as_deref(),
                 Some(
@@ -578,7 +463,6 @@ mod tests {
             std::fs::remove_dir_all(&dir).ok();
         }
 
-        /// 引数が 1 つでもあれば復元しない。
         #[test]
         fn an_argument_suppresses_the_restore() {
             let dir = temp_dir("session-arg");
@@ -604,7 +488,6 @@ mod tests {
             std::fs::remove_dir_all(&dir).ok();
         }
 
-        /// `marxdown <dir>` も引数である。ファイルツリーの基点を指定した意図に前回の続きを混ぜない。
         #[test]
         fn a_directory_argument_also_suppresses_the_restore() {
             let dir = temp_dir("session-dir");
@@ -617,7 +500,6 @@ mod tests {
             std::fs::remove_dir_all(&dir).ok();
         }
 
-        /// 消えたファイルが表示中だった場合。復元しないだけで、起動は続く。
         #[test]
         fn a_missing_active_file_gives_up_the_restore() {
             let dir = temp_dir("session-gone");

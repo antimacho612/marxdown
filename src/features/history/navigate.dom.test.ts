@@ -24,7 +24,6 @@ function payload(path: string): DocumentPayload {
   };
 }
 
-/** `MarkdownParser` の形だけを満たす偽物（`open.dom.test.ts` と同じ）。 */
 function fakeParser(): MarkdownParser {
   return {
     parse: (text) =>
@@ -45,7 +44,7 @@ function fakeParser(): MarkdownParser {
 let container: HTMLElement;
 let missing: Set<string>;
 
-/** 本文のスクロール位置。jsdom はレイアウトしないので、書き込める形にしておく。 */
+/** NOTE: jsdom はレイアウトを持たないため、書き込める値で差し替える。 */
 function setScroll(top: number): void {
   container.scrollTop = top;
 }
@@ -69,7 +68,6 @@ beforeEach(() => {
 
   document.body.innerHTML = '<div id="mx-preview"></div>';
   container = document.querySelector('#mx-preview') as HTMLElement;
-  // jsdom の scrollTop は常に 0 になるため、通常の数値として振る舞わせる
   let scrollTop = 0;
   Object.defineProperty(container, 'scrollTop', {
     get: () => scrollTop,
@@ -80,7 +78,6 @@ beforeEach(() => {
 
   resetTabs();
   configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...workspaceOpenerHooks() });
-  // 開き直しの処理は `app/bootstrap.ts` が渡す。ここでは同じ形を組み立てる。
   configureHistory({
     scrollTop: previewScrollTop,
     reopen: async (path, scrollTop) =>
@@ -110,13 +107,11 @@ describe('戻る / 進む (F-NAV-07 / Alt+← / Alt+→)', () => {
     expect(documentStore.meta?.path).toBe('b.md');
   });
 
-  /** F-NAV-07。スクロール位置も一緒に戻す。 */
   it('読んでいた位置ごと戻る', async () => {
     await openPath('a.md');
     setScroll(1400);
     await openPath('b.md');
 
-    // 開いた直後は先頭
     expect(container.scrollTop).toBe(0);
 
     await goBack(tabsStore.activeId);
@@ -133,7 +128,6 @@ describe('戻る / 進む (F-NAV-07 / Alt+← / Alt+→)', () => {
 
     await goBack(tabsStore.activeId);
 
-    // 記録していたら、ここで b.md のまま止まる
     expect(documentStore.meta?.path).toBe('a.md');
     expect(canGoBack(tabsStore.activeId)).toBe(false);
   });
@@ -145,7 +139,6 @@ describe('戻る / 進む (F-NAV-07 / Alt+← / Alt+→)', () => {
     await goBack(tabsStore.activeId);
     await goBack(tabsStore.activeId);
 
-    // 1 枚目より前へは行けない。記録していたら往復し続けられてしまう
     expect(documentStore.meta?.path).toBe('a.md');
   });
 
@@ -157,11 +150,9 @@ describe('戻る / 進む (F-NAV-07 / Alt+← / Alt+→)', () => {
 
     await goBack(tabsStore.activeId);
 
-    // 開けなかったので本文は c.md のまま。通知は openPath が出している
     expect(documentStore.meta?.path).toBe('c.md');
     expect(documentStore.notice?.level).toBe('error');
 
-    // もう一度押せば、同じ b.md を試す（a.md へ飛ばさない）
     expect(canGoBack(tabsStore.activeId)).toBe(true);
   });
 });

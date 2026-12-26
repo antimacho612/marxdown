@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Marp のスライドの組み立て（ADR-0023 §3.3）。
- *
- * marp-core の出力は信頼できない入力として扱う。
- * 検証するのは、枠をこちらで作り直していること、`<section>` がサニタイズされていること、`style` の `url()` が許可リストを通ること、テーマの CSS が面の外へ出ないことである。
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { tMarp } from '@/i18n/marp';

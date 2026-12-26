@@ -1,9 +1,4 @@
-/** 最小限のリセット。ライブラリは使わない。 */
-
-/*
- * NOTE: Monaco の CSS は content-box を前提に寸法を書いているため、エディターの中には適用しない（#265）。
- * 適用すると、Find ウィジェットのボタンが 22px から 16px に縮み、閉じるボタンだけ上下位置がずれる。
- */
+/* NOTE: Monaco の CSS は content-box を前提とするため、エディターの中には適用しない（#265）。 */
 :where(:not(#mx-editor *)),
 :where(:not(#mx-editor *))::before,
 :where(:not(#mx-editor *))::after {
@@ -23,9 +18,7 @@ body {
   font-size: var(--mx-font-size-ui);
   line-height: var(--mx-line-height-tight);
   -webkit-font-smoothing: antialiased;
-  /* 本文以外でのテキスト選択は UI のノイズになる。プレビュー内では戻す。 */
   user-select: none;
-  /* WebView 全体のスクロールは禁止。スクロールするのはペインの中だけ。 */
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -38,14 +31,12 @@ body {
   background: var(--mx-color-selection);
 }
 
-/* WebView 内でのトップレベルナビゲーションにつながる操作を減らす。 */
 a {
   color: var(--mx-color-accent);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
 
-/* スクロールバーをアプリのトーンに合わせる。 */
 * {
   scrollbar-color: var(--mx-color-border) transparent;
   scrollbar-width: thin;

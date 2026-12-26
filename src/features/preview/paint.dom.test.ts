@@ -13,7 +13,7 @@ function container(): HTMLElement {
 
 beforeEach(() => {
   document.body.replaceChildren();
-  // jsdom には requestIdleCallback が無い。paint.ts の setTimeout フォールバックが働く。
+  // NOTE: jsdom には `requestIdleCallback` が無い。
   vi.stubGlobal('requestIdleCallback', undefined);
 });
 
@@ -21,8 +21,6 @@ describe('段階的描画', () => {
   it('最初のチャンクは同期的に入る', () => {
     const el = container();
     paint(el, ['<p>first</p>', '<p>second</p>']);
-    // await していない時点で first だけが入っていること。
-    // ここが非同期だと「読める最初のフレーム」が 1 フレーム遅れる。
     expect(el.textContent).toBe('first');
   });
 
@@ -39,21 +37,13 @@ describe('段階的描画', () => {
     await expect(result.done).resolves.toBeTypeOf('number');
   });
 
-  /**
-   * ここが停止しないと、表示されない DOM を裏で作り続ける。
-   *
-   * 段階的描画の途中で次のファイルを開くと、古いループの投入先は `replaceChildren()` によって既に切り離されている。
-   * それでも追記を続けると、未投入のチャンク文字列（`huge.md` では数 MB）と、作りかけのツリーの両方が保持されたままになる。
-   */
   it('次の描画が始まったら、前の描画は続きを入れない', async () => {
     const el = container();
     const many = Array.from({ length: 50 }, (_, i) => `<p>old-${String(i)}</p>`);
 
     paint(el, many);
-    // 最初のチャンクだけが入った状態で、次のファイルを開く。
     paint(el, ['<p>new</p>']);
 
-    // 古いループが動作し続けていれば、ここで old-* が追加される。
     await new Promise((r) => setTimeout(r, 20));
 
     expect(el.textContent).toBe('new');
@@ -70,11 +60,9 @@ describe('段階的描画', () => {
     paint(el, ['<p>next</p>']);
     await new Promise((r) => setTimeout(r, 20));
 
-    // 解決させると、呼び出し側が切り離されたコンテナに対して `enhance` とアンカー復元をやり直してしまう（`open.ts`）。
     expect(settled).toBe(false);
   });
 
-  /** タブを閉じるとき（N-PERF-06）のために、再描画を伴わない打ち切りも必要である。 */
   it('cancelPaint だけでも、続きが入らなくなる', async () => {
     const el = container();
     const many = Array.from({ length: 50 }, (_, i) => `<p>x-${String(i)}</p>`);
@@ -140,7 +128,6 @@ describe('Front Matter (F-VIEW-09)', () => {
 
 describe('描画経路のサニタイズ', () => {
   it('paint を通した時点でスクリプトが消えている', () => {
-    // sanitize を呼び忘れる事故を構造的に防ぐための回帰テスト
     const el = container();
     paint(el, ['<p>ok</p><script>alert(1)</script>']);
     expect(el.querySelector('script')).toBeNull();

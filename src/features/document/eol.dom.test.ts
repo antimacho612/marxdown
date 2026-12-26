@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * 改行コードの変換（F-EDIT-14）。
- *
- * 見たいのは、ダーティの源が 2 つあることである。
- * 本文と改行コードは別々に変わるため、1 つの boolean に統合すると打鍵して Undo で戻しただけで変換の指定が通知なく破棄される（`dirty.ts` の `refreshDirty`）。
- * 保存すると変換されないのに未保存の印だけが消えるため、画面からは気づけない。
- */
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { setPlatform, type DocumentMeta, type Platform } from '@/platform';
@@ -41,8 +34,6 @@ describe('EOL の変換', () => {
 
     expect(effectiveEol()).toBe('crlf');
     expect(documentStore.isDirty).toBe(true);
-    // ディスク上の状態は変えない。
-    // `meta` は読み込んだときのままである。
     expect(documentStore.meta?.eol).toBe('lf');
   });
 
@@ -58,9 +49,8 @@ describe('EOL の変換', () => {
   it('打鍵して Undo で戻しても、変換の希望は残る', () => {
     toggleEol();
 
-    // エディターが 1 打鍵ごとに呼ぶ経路（`features/editor/lazy/editor.ts`）。
     setDirty(true);
-    setDirty(false); // Undo で基準まで戻った
+    setDirty(false);
 
     expect(isEolChanged()).toBe(true);
     expect(documentStore.isDirty).toBe(true);

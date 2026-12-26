@@ -27,7 +27,6 @@ describe('joinPath', () => {
   });
 
   it('`..` を畳まない（正規化は Rust の仕事 / N-SEC-05）', () => {
-    // JS 側の正規形と実際に解決される先がずれると、スコープ検証を通過する経路ができる
     expect(joinPath('C:\\work\\docs', '../a.md')).toBe('C:\\work\\docs\\../a.md');
   });
 

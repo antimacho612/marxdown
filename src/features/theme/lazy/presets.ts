@@ -1,20 +1,5 @@
-/**
- * 組み込み配色 50 枚（ADR-0014 / `theme` チャンク）。
- *
- * 選定は chromata の popular モジュールが挙げる系統をおおむね踏襲している。
- * ライセンス上の理由で Monokai Pro のような商用の配色は含めない。
- * 各エントリの `origin` は出典であり、本家に無い組み合わせを含む場合はその旨も書いてある。
- *
- * 数値は各配色の公表値を `--mx-color-*` の意味へ割り当てたものである。
- * 記法の 7 色は本家のシンタックス定義と 1 対 1 には対応しない。
- * こちらのトークンは意味（`keyword` / `string` / `number` など）で切ってあり、配色側の色名（`red` / `mauve` など）とは粒度が違うためである。
- *
- * このファイル 1 枚が `theme` チャンクの実サイズをほぼ決める。
- * 予算は `.size-limit.json` の `themes` で検証する。
- */
 import type { Preset } from './preset';
 
-/** 組み込み配色。キーがそのまま `editor.theme` に保存される id になる。 */
 export const PRESETS = {
   github: {
     label: 'GitHub',
@@ -1201,5 +1186,4 @@ export const PRESETS = {
   },
 } as const satisfies Record<string, Preset>;
 
-/** 組み込み配色の id。`default` は含まない（属性を付けない状態であり、配色ではない）。 */
 export type PresetId = keyof typeof PRESETS;

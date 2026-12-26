@@ -43,7 +43,6 @@ function fakeParser(): MarkdownParser {
 }
 
 interface Harness {
-  /** Rust 側が送る外部変更イベントの代わり。 */
   emit: (change: FileChange) => void;
   readDocument: ReturnType<typeof vi.fn>;
   watchPath: ReturnType<typeof vi.fn>;
@@ -73,7 +72,6 @@ function changed(path: string, kind: FileChange['kind'] = 'modified'): FileChang
   return { path, mtimeMs: 2, kind };
 }
 
-/** 描画は `open.ts` の担当。ここでは rAF と受け皿だけ用意する。 */
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     cb(0);
@@ -92,7 +90,6 @@ beforeEach(() => {
   configureOpener({ parser: fakeParser(), softBreak: () => false, syntax: () => [], ...workspaceOpenerHooks() });
 });
 
-/** F-EDIT-16。 */
 describe('外部変更の自動反映', () => {
   it('開いているファイルを読み直し、ステータスバーで伝える', async () => {
     const h = install();
@@ -100,7 +97,6 @@ describe('外部変更の自動反映', () => {
     h.readDocument.mockClear();
 
     h.emit(changed('C:/work/a.md'));
-    // ダーティでなければ失われるものが無い。尋ねずに読み込み、本文を隠さないステータスバーに出す
     await vi.waitFor(() => expect(documentStore.statusMessage).toBe(t.open.reloadedExternal));
 
     expect(documentStore.notice).toBeNull();
@@ -118,7 +114,6 @@ describe('外部変更の自動反映', () => {
     expect(h.readDocument).not.toHaveBeenCalled();
   });
 
-  /** 消えたファイルを読みに行くと「開けません」が出て、作り直されるともう一度出る。 */
   it('消えたファイルは読みに行かないし、通知も出さない', async () => {
     const h = install();
     await openPath('C:/work/a.md');
@@ -140,7 +135,6 @@ describe('外部変更の自動反映', () => {
     await openPath('C:/work/a.md');
     h.readDocument.mockClear();
 
-    // 1 本目の読み込みを止めたまま、次の変更を届かせる
     let release: () => void = () => {};
     h.readDocument.mockImplementationOnce(
       (path: string) =>
@@ -155,12 +149,10 @@ describe('外部変更の自動反映', () => {
     expect(h.readDocument, '重ねて読まない').toHaveBeenCalledTimes(1);
 
     release();
-    // 破棄すると画面が古いまま止まるので、終わってからもう一度読む
     await vi.waitFor(() => expect(h.readDocument).toHaveBeenCalledTimes(2));
   });
 });
 
-/** N-PERF-05「開いているファイルだけを見る」。 */
 describe('監視の付け替え', () => {
   it('開いたファイルを監視対象にする', async () => {
     const h = install();
@@ -173,12 +165,6 @@ describe('監視の付け替え', () => {
   });
 });
 
-/**
- * 編集中の外部変更（N-REL-02）。
- *
- * ここが「ユーザーの入力を絶対に失わない」の実装そのもの。
- * 自動で読み直すと、打った内容が通知なく消える。
- */
 describe('編集中に外部変更が来たとき', () => {
   it('読み直さず、消えない警告で選ばせる', async () => {
     const h = install();
@@ -186,14 +172,12 @@ describe('編集中に外部変更が来たとき', () => {
     documentStore.isDirty = true;
     h.readDocument.mockClear();
 
-    // `notice` にリテラルを代入すると、そこから先で型が `null` に狭まる。
-    // 開いた時点で既に null なので、代入せずに進む。
+    // NOTE: `notice` にリテラルを代入すると、以降の型が `null` に狭まる。
     h.emit(changed('C:/work/a.md'));
     await vi.waitFor(() => expect(documentStore.notice).not.toBeNull());
 
     const notice = documentStore.notice;
     expect(h.readDocument).not.toHaveBeenCalled();
-    // 自動で消えると、気づかないまま古い内容を保存することになる。通知バーには消える仕組みを持たせていない
     expect(notice).toMatchObject({ level: 'warning', message: t.open.changedExternally });
   });
 
@@ -212,7 +196,6 @@ describe('編集中に外部変更が来たとき', () => {
   });
 
   it('「無視」を選んでもダーティのまま残す', async () => {
-    // clean にすると、保存時の衝突検知という安全網まで外れる。
     const h = install();
     await openPath('C:/work/a.md');
     documentStore.isDirty = true;

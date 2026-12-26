@@ -9,12 +9,6 @@ import type { DocumentMeta } from '@/platform';
 
 import { buildMenu, MENU_RECENT_SHOWN, type MenuAction, type MenuGroup, type MenuItem } from './items';
 
-/**
- * 実物の表を使う。
- *
- * メニューは `CommandId` しか持たず、何を並べるかは `app/commands.ts` の `isListed` が決める。
- * ダミーに差し替えると、「id は合っているのに実体が無い」という最も起きやすい不具合を見逃す。
- */
 let uninstall: () => void = () => {};
 
 const META: DocumentMeta = {
@@ -27,7 +21,6 @@ const META: DocumentMeta = {
   readonly: false,
 };
 
-/** 親メニューに並ぶ行の id。サブメニューの中身は含めない。 */
 function ids(groups: MenuGroup[]): string[] {
   return groups.flatMap((g) => g.items.map((i) => i.id));
 }
@@ -63,16 +56,9 @@ afterEach(() => {
 });
 
 describe('ハンバーガーメニューの項目', () => {
-  /**
-   * Principle 3「Simple Means Low Cognitive Load」。
-   * ファイルを開いていないときの再読み込み・倍率・検索は押しても何も起きない。
-   */
   it('ファイルを開いていないときは、押しても何も起きない項目を並べない', () => {
     const groups = buildMenu();
 
-    // 「新規ファイル」「設定」「終了」は文書に依存しないので、ここでも押せる。
-    // タブを別ウィンドウへ移す操作は開いているときだけ。
-    // 「最近開いたファイル」は履歴が空でも親の行を残す。
     expect(ids(groups)).toEqual(['open', 'open-folder', 'new', 'recent', 'palette', 'settings', 'help', 'quit']);
     expect(group(groups, 'view')).toBeUndefined();
     expect(group(groups, 'document')).toBeUndefined();
@@ -104,10 +90,6 @@ describe('ハンバーガーメニューの項目', () => {
     ]);
   });
 
-  /**
-   * サテライトはタブと本文だけを持つ（F-OPEN-06 / ADR-0016）。
-   * ファイルツリーもペインも無い窓に、それを開閉する項目を並べない（Principle 3）。
-   */
   it('サテライトでは、ペインとファイルツリーの項目を並べない (F-OPEN-06)', () => {
     documentStore.meta = META;
     initWindowRole({ role: 'satellite' });
@@ -116,17 +98,10 @@ describe('ハンバーガーメニューの項目', () => {
 
     expect(ids.has('open-folder')).toBe(false);
     expect(ids.has('outline')).toBe(false);
-    // 文書に対する操作は残る。サテライトでも読み書きはできる。
     expect(ids.has('save')).toBe(true);
     expect(ids.has('move-to-new-window')).toBe(true);
   });
 
-  /**
-   * 検索はどちらの面でも押せる。探す対象が変わるだけで、実体の振り分けは `features/mode/find.ts` が持つ（F-VIEW-10 / F-EDIT-05）。
-   *
-   * ラベルは対象を言う。
-   * Preview では「プレビュー内を検索」、Edit では「検索」。
-   */
   it('検索のラベルは、いま見ている面で変わる', () => {
     documentStore.meta = META;
 
@@ -137,10 +112,6 @@ describe('ハンバーガーメニューの項目', () => {
     expect(label(buildMenu(), 'search')).toBe('検索');
   });
 
-  /**
-   * 置換は Edit のときだけ（`app/commands.ts` の `isListed`）。
-   * 読んでいる面を書き換える経路は無いので、Preview に出しても押せない項目になる。
-   */
   it('置換は Edit モードのときだけ並べる', () => {
     documentStore.meta = META;
 
@@ -151,7 +122,6 @@ describe('ハンバーガーメニューの項目', () => {
     expect(ids(buildMenu())).toContain('replace');
   });
 
-  /** 履歴が空でも親の行は出す。サブメニューの中は項目ではなく 1 行の文で埋める。 */
   it('履歴が空のときは、押せない項目の代わりに文を出す', () => {
     const recent = item(buildMenu(), 'recent');
 
@@ -160,14 +130,12 @@ describe('ハンバーガーメニューの項目', () => {
     expect(recent?.kind === 'submenu' && recent.empty).toBeTruthy();
   });
 
-  /** 書き出しは形式ごとの項目をサブメニューに収める。形式が増えても親メニューの行数は変わらない。 */
   it('書き出しの形式はサブメニューに並べる (F-VIEW-18)', () => {
     documentStore.meta = META;
 
     expect(submenu(buildMenu(), 'export')?.map((i) => i.id)).toEqual(['export-html', 'export-pdf']);
   });
 
-  /** 拡大・縮小・等倍は 1 行に収め、現在値を中央に出す。 */
   it('表示倍率は現在値つきの 1 行にまとめる (F-VIEW-11)', () => {
     documentStore.meta = META;
     viewStore.zoom = 1.25;
@@ -194,7 +162,6 @@ describe('ハンバーガーメニューの項目', () => {
     expect(max?.kind === 'stepper' && max.atMax).toBe(true);
   });
 
-  /** ここが伸びると、メニューが履歴の一覧という別の役割を持つことになる。 */
   it('最近開いたファイルは上限までしか並べない', () => {
     recentStore.entries = Array.from({ length: MENU_RECENT_SHOWN + 5 }, (_, i) => ({
       path: `C:\\notes\\note-${String(i)}.md`,
@@ -211,14 +178,9 @@ describe('ハンバーガーメニューの項目', () => {
 
     expect(entry?.label).toBe('README.md');
     expect(entry?.detail).toBe('C:\\Users\\me\\repos\\marxdown');
-    // 省略されて読めなくなるので、完全なパスはツールチップに残す
     expect(entry?.title).toBe(META.path);
   });
 
-  /**
-   * ADR-0007 論点 3。確実に終了できる導線を 3 つ用意するという決定のうち、ウィンドウの中にある 1 つ。
-   * `✕` はトレイ格納の意味であるため、ここが無いと終了の手段がトレイアイコンだけになる。
-   */
   it('ファイルを開いていてもいなくても、終了できる', () => {
     expect(ids(buildMenu())).toContain('quit');
 
@@ -226,9 +188,6 @@ describe('ハンバーガーメニューの項目', () => {
     expect(ids(buildMenu())).toContain('quit');
   });
 
-  /**
-   * `{#each}` のキーに使うため、重複すると描画が崩れる。
-   */
   it('項目の id が重複しない', () => {
     documentStore.meta = META;
     recentStore.entries = [{ path: META.path, openedAtMs: 0 }];

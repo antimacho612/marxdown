@@ -1,4 +1,3 @@
-/** 更新の通知だけが使う英語の文言。キーの構成は `ja/update.ts` に合わせる。 */
 import type { UpdateMessages } from '../types';
 
 export const enUpdate = {

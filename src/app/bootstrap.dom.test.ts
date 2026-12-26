@@ -12,21 +12,12 @@ import { DEFAULT_PANES, DEFAULT_SETTINGS, getPlatform, setPlatform, type Bootstr
 
 import { startup } from './bootstrap';
 
-/**
- * エディターのアイドルプリロードを止める（`installInitialEditor`）。
- *
- * `preloadEditor()` は Monaco（約 790KB）の動的 import であり、`requestIdle` 越しに `startup()` の解決より後で実行される。
- * テストが終わった後に読み込みが始まると、環境が破棄された後のモジュール解決になって失敗する。
- * ここで見たいのは起動の順序であって、エディターのチャンクが実際に取得できることではない。
- *
- * 他の入口（`mountEditorLazily` など）はそのままにする。差し替えるのは、このテストが呼ばない経路まで含めないためである。
- */
+/** NOTE: Monaco の動的 import がテストの終了後に始まると、環境の破棄後のモジュール解決になり失敗する。 */
 vi.mock('@/features/editor', async (importOriginal) => ({
   ...(await importOriginal<typeof editor>()),
   preloadEditor: () => Promise.resolve(),
 }));
 
-/** パイプラインを読み込まない。パイプラインの中身はこのテストの関心ではない。 */
 vi.mock('@/markdown/parser', () => ({
   createParser: () => ({
     parse: (text: string) =>
@@ -98,7 +89,6 @@ afterEach(() => {
   setPlatform(original);
 });
 
-/** 1 枚目のドキュメント。中身は問わない。 */
 function documentAt(path: string): NonNullable<Bootstrap['document']> {
   return {
     path,
@@ -113,12 +103,6 @@ function documentAt(path: string): NonNullable<Bootstrap['document']> {
   };
 }
 
-/**
- * 2 枚目以降のタブ。
- *
- * `pendingPaths`（`marxdown a.md b.md`）と `session`（前回のタブ）の 2 経路がある。
- * どちらを使うかは Rust 側で決まり、同時には来ない。
- */
 describe('2 枚目以降のタブ', () => {
   beforeEach(() => {
     setPlatform({
@@ -147,7 +131,6 @@ describe('2 枚目以降のタブ', () => {
   });
 
   it('前回のタブは並び順のまま開き直される', async () => {
-    // 表示していたのは添字 1。bootstrap の `document` はそれになっている。
     const bootstrap = bootstrapWith({
       document: documentAt('C:/notes/b.md'),
       session: ['C:/notes/a.md', 'C:/notes/b.md', 'C:/notes/c.md'],
@@ -157,9 +140,7 @@ describe('2 枚目以降のタブ', () => {
 
     await startup(() => {});
 
-    // 並び順とアクティブなタブを同じ待機の中で見る。
-    // 並びは最後のタブ（c.md）を挿入した時点で揃うが、その時点ではまだ c.md がアクティブであり、b.md へ戻るのは c.md を開き終えた後である。
-    // 並び順だけを待ってから検査すると、c.md の読み込みが遅れた場合に中間の状態を検査してしまう。
+    // NOTE: 並びは c.md を挿入した時点で揃うが、b.md へ戻るのは c.md を開き終えた後である。
     await vi.waitFor(() => {
       expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md', 'C:/notes/c.md']);
       expect(tabsStore.active?.meta.path).toBe('C:/notes/b.md');
@@ -198,7 +179,6 @@ describe('startup', () => {
       }),
     );
 
-    // シェルの描画は本文より前に実行される。その時点で既に適用されていることを見る。
     await startup(() => {
       seen.push(document.documentElement.dataset['theme']);
       seen.push(document.documentElement.style.getPropertyValue('--mx-content-width'));
@@ -207,10 +187,6 @@ describe('startup', () => {
     expect(seen).toEqual(['dark', '80ch']);
   });
 
-  /**
-   * ADR-0014。`themes/` から選ばれている 1 枚は bootstrap に同梱されて届き、カタログを待たずに当たる。
-   * 待つ形にすると、暗い配色を選んでいる人の初回フレームが既定の配色で描かれる。
-   */
   it('本文を描くより前に、bootstrap の配色が当たっている', async () => {
     const seen: string[] = [];
     stubPlatform(

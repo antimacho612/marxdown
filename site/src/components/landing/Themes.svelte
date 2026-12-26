@@ -1,7 +1,3 @@
-<!--
-  組み込みの配色の見本。押した配色を、上のウィンドウにアプリと同じ変数で当てる（`client/landing/themes.ts`）。
-  配色の一覧は横に流れ続ける。ポインタを重ねるかフォーカスすると止まる。
--->
 <script lang="ts">
   import type { PageContext } from '../../context';
   import type { LandingData, PresetSwatch } from '../../server/landing';
@@ -12,7 +8,6 @@
   const m = $derived(ctx.m);
   const t = $derived(m.themes);
 
-  // ライトだけの配色は 1 枚しかないため、明暗では分けずに 2 列へ交互に振り分ける。
   const rows = $derived([0, 1].map((row) => data.presets.filter((_, index) => index % 2 === row)));
 
   function swatchStyle(preset: PresetSwatch): string {

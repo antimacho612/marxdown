@@ -1,12 +1,3 @@
-/**
- * 終了時の確認（F-EDIT-03）。
- *
- * 確認はネイティブのモーダルダイアログ（`src-tauri/src/close.rs`）で、WebDriver からはボタンを押せない。
- * 3 択のどれを押すとどうなるかは、ここでは確かめられない。
- * 確かめられるのは、その手前の最も壊れやすい接続部分、フロントの `isDirty` → `set_dirty`（IPC）→ `AppState` → `request_quit` の分岐である。
- * ここが繋がっていないと、未保存のまま確認なしで終了する。
- * 単体テストはフロント側の `setDirty` が呼ばれたことしか検証しておらず、Rust に届いているかは検証していない。
- */
 import { Key } from 'webdriverio';
 
 import { enterEditMode, isDirtyShown, openViaForward, typeAtEnd } from '../helpers/app';
@@ -25,11 +16,9 @@ describe('未保存のまま終了しようとしたとき', () => {
 
     expect(isAppRunning()).toBe(true);
 
-    // ここから先、確認ダイアログがモーダルで表示されるため WebView は応答しなくなる。
-    // 画面を参照せず、プロセスが動作していることだけを外から確かめる。
+    // NOTE: ネイティブの確認ダイアログが表示されている間、WebView は応答しない。
     await browser.keys([Key.Control, 'q']);
 
-    // 終わってしまうなら 3 秒あれば終わる（`close::quit` は同期的に `exit(0)`）。
     await new Promise((resolve) => setTimeout(resolve, 3000));
     expect(isAppRunning()).toBe(true);
   });

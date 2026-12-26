@@ -1,4 +1,4 @@
-// NOTE: リリースビルドで余分なコンソールウィンドウが開くのを防ぐ。削除しないこと。
+// NOTE: リリースビルドで余分なコンソールウィンドウが開くのを防ぐ。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {

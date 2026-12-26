@@ -1,13 +1,4 @@
-//! ファイルツリーからのファイル操作（F-NAV-11〜13 / ADR-0020）。
-//!
-//! 作成・リネーム・移動・コピー・ゴミ箱への移動を扱う。
-//! 書き込み範囲の検証は、すべての入口でここを通す。
-//!
-//! Tauri に依存しない。
-//! 許可ディレクトリ（`asset_roots`）は呼び出し側から受け取り、検証の結果をユニットテストで確かめられるようにしてある。
-//!
-//! 既存の項目は親ディレクトリだけを正規化し、名前はそのまま連結して指す（[`resolve_entry`]）。
-//! 項目そのものを `canonicalize` すると symlink が解決され、リンクではなくリンク先をリネーム・削除することになる。
+//! NOTE: 項目自体を `canonicalize` すると、リンクではなくリンク先を操作してしまうため、親だけを解決する（ADR-0020）。
 
 use std::path::{Component, Path, PathBuf};
 
@@ -16,7 +7,6 @@ use serde::Serialize;
 use crate::error::{CoreError, CoreResult};
 use crate::scope;
 
-/// 移動・リネームの結果。フロントはこれを見てタブと最近開いたファイルのパスを付け替える。
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Moved {
@@ -24,22 +14,14 @@ pub struct Moved {
     pub to: String,
 }
 
-/// Windows で名前に使えない文字。
 const WINDOWS_FORBIDDEN: [char; 9] = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 
-/// Windows の予約名。拡張子を付けても使えない（`CON.md` も不可）。
 const WINDOWS_RESERVED: [&str; 22] = [
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
     "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
-/// 1 要素の名前として使えるかを検証する。
-///
-/// パスの区切りを含む名前を通すと、フロントが指定した任意の階層へ書き込めることになる。
-/// 使えない理由はフロントでも入力中に示すが、判定の最終的な基準はここである。
-///
-/// Windows の規則は全 OS で適用する（M10 §4.7）。
-/// Windows の利用者とファイルを交換したときに名前で困らないためで、フロントの規則とも揃う。
+/// Windows の利用者とファイルを交換できるよう、Windows の規則を全 OS で適用する。
 pub fn validate_name(name: &str) -> CoreResult<()> {
     let invalid = |reason: &str| Err(CoreError::InvalidArgument(format!("{reason}: {name}")));
 
@@ -58,7 +40,7 @@ pub fn validate_name(name: &str) -> CoreResult<()> {
     if name.chars().any(|c| WINDOWS_FORBIDDEN.contains(&c)) {
         return invalid("使えない文字を含む");
     }
-    // 末尾の `.` と空白は Windows が黙って落とすため、指定した名前と違うファイルができる。
+    // NOTE: 末尾の `.` と空白は、Windows が通知せずに除去する。
     if name.ends_with('.') || name.ends_with(' ') {
         return invalid("末尾に . または空白がある");
     }
@@ -72,7 +54,6 @@ pub fn validate_name(name: &str) -> CoreResult<()> {
     Ok(())
 }
 
-/// `path` が許可ディレクトリそのもの（ツリーの基点など）か。
 fn is_root(roots: &[PathBuf], path: &Path) -> bool {
     roots.iter().any(|root| {
         dunce::canonicalize(root)
@@ -80,10 +61,6 @@ fn is_root(roots: &[PathBuf], path: &Path) -> bool {
     })
 }
 
-/// 既存の 1 件を指すパスを検証して返す。
-///
-/// 親ディレクトリだけを正規化し、スコープの内側であることを確かめる。
-/// 許可ディレクトリそのものは操作の対象にできない。
 pub fn resolve_entry(roots: &[PathBuf], path: &Path) -> CoreResult<PathBuf> {
     let not_found = || CoreError::NotFound(path.display().to_string());
     let Some(Component::Normal(name)) = path.components().next_back() else {
@@ -105,7 +82,6 @@ pub fn resolve_entry(roots: &[PathBuf], path: &Path) -> CoreResult<PathBuf> {
     Ok(full)
 }
 
-/// 宛先のディレクトリを検証して返す。基点そのものは宛先にしてよい。
 pub fn resolve_dir(roots: &[PathBuf], path: &Path) -> CoreResult<PathBuf> {
     let resolved = scope::resolve_within(roots, path)?;
     if !resolved.is_dir() {
@@ -117,7 +93,6 @@ pub fn resolve_dir(roots: &[PathBuf], path: &Path) -> CoreResult<PathBuf> {
     Ok(resolved)
 }
 
-/// 同じ名前の項目が既にあるか。symlink はリンク先を見ずにリンクの有無で判定する。
 fn exists(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
@@ -126,7 +101,6 @@ fn already_exists(path: &Path) -> CoreError {
     CoreError::AlreadyExists(path.display().to_string())
 }
 
-/// 入出力のエラーを変換する。「既にある」だけは他と対処が違うため種別を分ける。
 fn io_error(e: std::io::Error, path: &Path) -> CoreError {
     if e.kind() == std::io::ErrorKind::AlreadyExists {
         return already_exists(path);
@@ -134,9 +108,7 @@ fn io_error(e: std::io::Error, path: &Path) -> CoreError {
     CoreError::from(e)
 }
 
-/// 選択に親子が混ざっているとき、子を外す（親を移せば子も移る）。
-///
-/// 外さないと、親を移した後に子を移そうとして「見つからない」で失敗する。
+/// 親を移した後に子を移そうとして失敗しないよう、配下の項目を外す。
 fn prune_nested(mut paths: Vec<PathBuf>) -> Vec<PathBuf> {
     paths.sort();
     paths.dedup();
@@ -149,10 +121,6 @@ fn prune_nested(mut paths: Vec<PathBuf>) -> Vec<PathBuf> {
     paths
 }
 
-/// 新しいファイルかフォルダを作る。作ったパスを返す。
-///
-/// 既にある名前には作らない（`create_new`）。
-/// 確認と作成の間に他のプロセスが同じ名前を作っても、上書きせずに [`CoreError::AlreadyExists`] になる。
 pub fn create(roots: &[PathBuf], parent: &Path, name: &str, dir: bool) -> CoreResult<PathBuf> {
     validate_name(name)?;
     let parent = resolve_dir(roots, parent)?;
@@ -174,10 +142,7 @@ pub fn create(roots: &[PathBuf], parent: &Path, name: &str, dir: bool) -> CoreRe
     Ok(target)
 }
 
-/// 同じディレクトリの中で名前を変える。
-///
-/// `std::fs::rename` は Windows で既存のファイルを置き換えるため、先に存在を確かめる。
-/// 大文字と小文字だけを変えるリネームは、Windows では同じ名前として存在するので例外として通す。
+/// NOTE: `std::fs::rename` は既存のファイルを置き換えるため、先に存在を確かめる。
 pub fn rename(roots: &[PathBuf], path: &Path, new_name: &str) -> CoreResult<Moved> {
     validate_name(new_name)?;
     let source = resolve_entry(roots, path)?;
@@ -194,7 +159,7 @@ pub fn rename(roots: &[PathBuf], path: &Path, new_name: &str) -> CoreResult<Move
         return Ok(moved);
     }
 
-    // Windows と macOS（既定の APFS）は大文字小文字を区別しないため、変更後の名前が「既にある」と判定される（M10 §4.7）。
+    // NOTE: Windows と macOS は大文字小文字を区別しないため、変更後の名前が「既にある」と判定される。
     let case_only = cfg!(any(windows, target_os = "macos"))
         && source
             .file_name()
@@ -207,8 +172,6 @@ pub fn rename(roots: &[PathBuf], path: &Path, new_name: &str) -> CoreResult<Move
     Ok(moved)
 }
 
-/// ボリュームを跨いだ移動か（`rename` では移せない）。
-///
 /// `ErrorKind::CrossesDevices` は MSRV（1.80）より新しいため、OS のエラー番号で判定する。
 fn crosses_devices(e: &std::io::Error) -> bool {
     // Windows: ERROR_NOT_SAME_DEVICE / Unix: EXDEV
@@ -216,13 +179,7 @@ fn crosses_devices(e: &std::io::Error) -> bool {
     e.raw_os_error() == Some(code)
 }
 
-/// 項目を `dest` の中へ移す。移した分は `done` に積む。
-///
-/// 途中で失敗しても、それまでに移した分は `done` に残る。
-/// 呼び出し側はエラーの有無にかかわらず `done` をフロントへ知らせること（タブの付け替えに要る）。
-///
-/// 先にすべてを検証してから移す。
-/// 名前の衝突や自分の子孫への移動が後ろの 1 件にあったために、前の数件だけが移った状態にしないためである。
+/// 一部だけが移った状態にしないため、すべてを検証してから移す。
 pub fn move_into(
     roots: &[PathBuf],
     sources: &[PathBuf],
@@ -237,7 +194,6 @@ pub fn move_into(
 
     let mut plan = Vec::new();
     for source in prune_nested(sources) {
-        // 今いるフォルダへの移動は何もしない。
         if source.parent() == Some(dest.as_path()) {
             continue;
         }
@@ -274,7 +230,6 @@ pub fn move_into(
     Ok(())
 }
 
-/// ボリュームを跨いだ移動の後始末として元を消す。移動の一部であり、ゴミ箱は通さない。
 fn remove(path: &Path) -> CoreResult<()> {
     let meta = std::fs::symlink_metadata(path).map_err(CoreError::from)?;
     let result = if meta.is_dir() {
@@ -285,10 +240,6 @@ fn remove(path: &Path) -> CoreResult<()> {
     result.map_err(CoreError::from)
 }
 
-/// コピー先の名前を決める。空いていればそのまま、埋まっていれば `名前 copy.md` / `名前 copy 2.md`。
-///
-/// VS Code と同じ規則である。
-/// `.` で始まる名前（`.env`）は全体を名前として扱い、拡張子と見なさない（`Path::extension` の規則）。
 fn unique_target(dest: &Path, name: &std::ffi::OsStr) -> PathBuf {
     let first = dest.join(name);
     if !exists(&first) {
@@ -318,9 +269,6 @@ fn unique_target(dest: &Path, name: &std::ffi::OsStr) -> PathBuf {
         .unwrap_or(first)
 }
 
-/// 再帰的に複製する。symlink は辿らず、複製もしない。
-///
-/// 辿ると、配下に置かれた 1 本のリンクから許可範囲の外の木を丸ごと複製できる。
 fn copy_recursive(source: &Path, target: &Path) -> CoreResult<()> {
     let meta = std::fs::symlink_metadata(source).map_err(CoreError::from)?;
     if meta.file_type().is_symlink() {
@@ -341,11 +289,6 @@ fn copy_recursive(source: &Path, target: &Path) -> CoreResult<()> {
     Ok(())
 }
 
-/// 項目を `dest` の中へ複製する。複製したパスを `done` に積む。
-///
-/// `sources` はここでは検証しない。
-/// ツリーの中からのコピーは呼び出し側が [`resolve_entry`] を通し、外部からのドロップは Rust が受け取ったパスとの照合を通す。
-/// 同じ名前があれば `名前 copy` として置き、上書きはしない。
 pub fn copy_into(
     roots: &[PathBuf],
     sources: &[PathBuf],
@@ -360,7 +303,6 @@ pub fn copy_into(
         if meta.file_type().is_symlink() {
             continue;
         }
-        // 自分自身の中へ複製すると、複製したものをまた複製し続ける。
         if meta.is_dir() && scope::is_within(&source, &dest) {
             return Err(CoreError::InvalidArgument(format!(
                 "自分自身の中へは複製できない: {}",
@@ -377,11 +319,6 @@ pub fn copy_into(
     Ok(())
 }
 
-/// ゴミ箱へ移す（ADR-0020 §3.3）。消えた分のパスを `done` に積む。
-///
-/// `owner` は OS の確認ダイアログの親にするウィンドウである。
-/// ゴミ箱に入らない項目（容量超過・ネットワークドライブなど）は、OS が完全に削除してよいかを尋ねる。
-/// 利用者が断れば、その項目は残る（`done` に入らない）。
 pub fn trash(
     roots: &[PathBuf],
     paths: &[PathBuf],
@@ -418,7 +355,6 @@ fn move_to_trash(targets: &[PathBuf], owner: Option<isize>) -> CoreResult<()> {
         FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW,
     };
 
-    // `pFrom` は NUL 区切りの並びで、最後を NUL 2 つで終える。
     let mut from: Vec<u16> = Vec::new();
     for target in targets {
         from.extend(target.as_os_str().encode_wide());
@@ -426,8 +362,6 @@ fn move_to_trash(targets: &[PathBuf], owner: Option<isize>) -> CoreResult<()> {
     }
     from.push(0);
 
-    // `FOF_NOCONFIRMATION` は「ゴミ箱へ移してよいか」の確認を省く（アプリ側で確認済み）。
-    // `FOF_WANTNUKEWARNING` はその省略を部分的に打ち消し、完全に削除される場合だけ OS に確認させる。
     let flags = FOF_ALLOWUNDO.0
         | FOF_NOCONFIRMATION.0
         | FOF_WANTNUKEWARNING.0
@@ -437,7 +371,6 @@ fn move_to_trash(targets: &[PathBuf], owner: Option<isize>) -> CoreResult<()> {
         hwnd: HWND(owner.unwrap_or(0) as *mut core::ffi::c_void),
         wFunc: FO_DELETE,
         pFrom: PCWSTR(from.as_ptr()),
-        // 下位 16 ビットだけが意味を持つ（`fFlags` は WORD）。
         fFlags: flags as u16,
         ..Default::default()
     };
@@ -450,12 +383,6 @@ fn move_to_trash(targets: &[PathBuf], owner: Option<isize>) -> CoreResult<()> {
     Ok(())
 }
 
-/// macOS / Linux（M10 §4.7）。
-///
-/// macOS は `NSFileManager` を使う。
-/// Finder に頼む方法は「戻す」が使えるが、初回に Finder の操作の許可を求めるダイアログが出る。
-/// Linux は freedesktop のゴミ箱の仕様に従う。
-/// ゴミ箱に入らない項目を OS に完全削除を確認させる仕組み（`FOF_WANTNUKEWARNING`）は無く、失敗として返す。
 #[cfg(not(windows))]
 fn move_to_trash(targets: &[PathBuf], _owner: Option<isize>) -> CoreResult<()> {
     #[allow(unused_mut)]
@@ -470,10 +397,6 @@ fn move_to_trash(targets: &[PathBuf], _owner: Option<isize>) -> CoreResult<()> {
         .map_err(|e| CoreError::Io(e.to_string()))
 }
 
-/// `path` が `from` かその配下なら、`to` へ付け替えたパスを返す。
-///
-/// 移動したフォルダの中で開いていたファイルも、同じ規則で付け替える必要がある。
-/// 比較はコンポーネント単位で行う（`C:\a\doc` と `C:\a\docs` を取り違えない）。
 pub fn relocate(path: &str, from: &str, to: &str) -> Option<String> {
     let path = Path::new(path);
     let from = Path::new(from);
@@ -507,7 +430,6 @@ mod tests {
         assert!(validate_name(".env").is_ok());
     }
 
-    /// Windows の規則は全 OS で適用する（M10 §4.7）。
     #[test]
     fn windows_specific_names_are_rejected() {
         assert!(validate_name(r"a\b").is_err());
@@ -556,7 +478,6 @@ mod tests {
         let d = temp_dir("root");
         let root = d.join("root");
         std::fs::create_dir(&root).unwrap();
-        // 基点の親も許可されている場合（開いたファイルの親がそこにあるとき）でも拒む。
         let roots = vec![d.clone(), root.clone()];
 
         assert!(matches!(

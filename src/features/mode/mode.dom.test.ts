@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * 表示モードの決定と切り替え（F-MODE-06, 07）。
- *
- * エディターの実体はモックする。
- * 検証するのはモードの切り替え手順であり、エディターの実体ではない。
- * 実体までマウントすると `editor` チャンクの評価がテストのたびに実行され、失敗したときにどちらの問題か切り分けられなくなる。
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { viewStore } from '@/features/view';
@@ -60,7 +53,6 @@ describe('起動時のモード (F-MODE-07)', () => {
   });
 
   it('--mode は読み取り専用より優先する', () => {
-    // 明示された指定を、属性で黙って覆さない。読めないファイルではなく、書き込めないファイルを開いているだけである。
     expect(decideInitialMode(bootstrap({ mode: 'edit' }), meta({ readonly: true }))).toBe('edit');
   });
 
@@ -89,10 +81,6 @@ describe('モードの適用', () => {
     expect(mountEditorLazily).not.toHaveBeenCalled();
   });
 
-  /**
-   * Monaco は `display: none` のあいだ寸法を失う（ADR-0009 の受け入れコスト 3）。
-   * 面が表示されるモードに入ったら測り直させる。Preview へ移るときは呼ばない（表示されない面のために処理しない / N-PERF-05）。
-   */
   it('エディターが見えるモードに入ったら器を測り直させる', async () => {
     await setMode('edit');
     expect(relayoutEditorLazily).toHaveBeenCalledTimes(1);
@@ -115,7 +103,6 @@ describe('Preview とのトグル (Ctrl+Shift+V)', () => {
   });
 
   it('直前の編集モードを覚えている', async () => {
-    // 「直前の編集モード」であって「Edit」ではない。
     await setMode('split');
     await setMode('preview');
     await togglePreview();
@@ -128,12 +115,10 @@ describe('スクロール位置の保持', () => {
     const preview = document.querySelector<HTMLElement>('#mx-preview');
     if (!preview) throw new Error('受け皿が無い');
 
-    // jsdom はレイアウトを持たないので scrollTop を素直に受ける。
-    // 検証するのは「離れる前に保存し、戻すときに再設定する」手順そのものである。
     preview.scrollTop = 320;
 
     await setMode('edit');
-    preview.scrollTop = 0; // display:none 相当（実機では代入せずとも 0 になる）
+    preview.scrollTop = 0; // `display: none` では、実機の `scrollTop` は 0 になる。
 
     await setMode('preview');
     expect(preview.scrollTop).toBe(320);
@@ -141,7 +126,6 @@ describe('スクロール位置の保持', () => {
 });
 
 describe('Split (F-MODE-03)', () => {
-  /** Preview へ戻すと「分割を解いた」ではなく「読む側へ移った」ことになる。 */
   it('Ctrl+\\ は Edit との間で切り替える', async () => {
     await setMode('edit');
 
@@ -168,7 +152,6 @@ describe('Split (F-MODE-03)', () => {
     expect(viewStore.mode).toBe('preview');
   });
 
-  /** 片面しか見えていないときに購読を残さない（N-PERF-05）。 */
   it('同期は Split のときだけ動かす', async () => {
     setSplitSyncLazily.mockClear();
 
@@ -179,24 +162,18 @@ describe('Split (F-MODE-03)', () => {
     expect(setSplitSyncLazily).toHaveBeenLastCalledWith(false);
   });
 
-  /**
-   * Split でもプレビューは見えている。
-   * 「Preview モードか」で判定すると、Split へ移るたびに位置が保存されてしまう。
-   */
   it('Preview → Split ではスクロール位置を控えない', async () => {
     const preview = document.querySelector<HTMLElement>('#mx-preview');
     if (!preview) throw new Error('受け皿が無い');
 
     preview.scrollTop = 200;
     await setMode('split');
-    // 保存していないため、戻す処理も実行されない（実機では位置がそのまま残る）
     expect(preview.scrollTop).toBe(200);
 
     preview.scrollTop = 640;
     await setMode('edit');
     preview.scrollTop = 0;
 
-    // Edit で初めて非表示になる。そこで保存した 640 が Split へ戻ったときに再設定される。
     await setMode('split');
     expect(preview.scrollTop).toBe(640);
   });

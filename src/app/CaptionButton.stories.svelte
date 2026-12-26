@@ -1,9 +1,3 @@
-<!--
-  ウィンドウ操作ボタン 1 つ。
-
-  実アプリでは常に右上の 3 つ組でしか出てこないので、単体の状態（通常 / 閉じる / 外から与えたホバー）をここで比べる。
-  閉じるだけホバーが赤いのと、幅が 46px 固定であることが要点。
--->
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
@@ -17,7 +11,6 @@
     parameters: { layout: 'fullscreen', controls: { disable: true } },
   });
 
-  /** タイトルバーと同じ高さと色。クロームの grid（`shell.css`）は story に来ないので敷き直す。 */
   const BAR =
     'display: flex; justify-content: flex-end; height: var(--mx-titlebar-height);' +
     'background: var(--mx-color-bg-subtle); border-bottom: 1px solid var(--mx-color-border-subtle);';
@@ -58,7 +51,6 @@
 
 <Story name="通常" template={one} />
 
-<!-- ホバーしたときだけ赤くなる。置いてあるだけの状態では他と同じ色。 -->
 {#snippet closing()}
   <div style={BAR}>
     <CaptionButton close label={t.titlebar.close} onClick={() => {}} children={closeIcon} />
@@ -67,9 +59,6 @@
 
 <Story name="閉じる" template={closing} />
 
-<!--
-  外から与えたホバー。Snap Layouts の矩形には WebView のマウスイベントが届かないので、実アプリではここが Rust 側からの通知で強調される。
--->
 {#snippet hovered()}
   <div style={BAR}>
     <CaptionButton hovered label={t.titlebar.maximize} onClick={() => {}} children={maximize} />
@@ -88,7 +77,6 @@
 
 <Story name="ボタン 3 つ" template={trio} />
 
-<!-- 最大化中。名前もアイコンも入れ替わる（片方だけだと読み上げと表示が一致しない）。 -->
 {#snippet maximizedTrio()}
   <div style={BAR}>
     <CaptionButton label={t.titlebar.minimize} onClick={() => {}} children={minimize} />

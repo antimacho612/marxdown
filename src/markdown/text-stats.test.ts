@@ -23,7 +23,7 @@ describe('文字数と読了時間', () => {
 
   it('日本語と英語が混ざっても数えられる', () => {
     const stats = measure('Marxdown は Markdown を速く開くツールです');
-    expect(stats.words).toBe(2); // Marxdown / Markdown
+    expect(stats.words).toBe(2);
     expect(stats.chars).toBeGreaterThan(2);
   });
 
@@ -33,7 +33,6 @@ describe('文字数と読了時間', () => {
   });
 
   it('短い本文でも 0 分にはしない', () => {
-    // 「約 0 分」は情報として無意味
     expect(measure('a').readingMinutes).toBe(1);
   });
 
@@ -45,7 +44,6 @@ describe('文字数と読了時間', () => {
   });
 
   it('英語は語数で見積もる', () => {
-    // 220 語 ≒ 1 分
     expect(measure('word '.repeat(220)).readingMinutes).toBe(1);
     expect(measure('word '.repeat(2200)).readingMinutes).toBe(10);
   });

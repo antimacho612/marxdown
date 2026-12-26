@@ -1,9 +1,3 @@
-/**
- * クイックオープンの候補（F-NAV-05）。
- *
- * 検証するのは並びと重複の扱いである。
- * 「最近開いたファイル → フォルダ内 Markdown」は UX 仕様の指定であり、何も入力せずに開いたときの並びがそのまま体験になる。
- */
 import { describe, expect, it } from 'vitest';
 
 import type { RecentEntry } from '@/platform';

@@ -1,8 +1,3 @@
-/**
- * workspace feature の公開面。
- *
- * 遅延チャンクを持たない。Welcome 画面は引数なし起動の最初のフレームに要る。
- */
 export { default as Welcome } from './Welcome.svelte';
 export { workspaceOpenerHooks } from './opened';
 export { copyTreeLazily } from './copy-tree';

@@ -1,12 +1,7 @@
-/**
- * ヒーローの演出。ターミナルに `marxdown architecture.md` を打ち込むと、その瞬間にウィンドウが現れる。
- * 2 つ目のコマンドは、同じウィンドウにタブとして開く。
- */
 import { play, prefersReducedMotion, Timeline, typeInto, whileVisible } from '../motion';
 import { MockWindow } from '../window';
 
 function tilt(stage: HTMLElement): void {
-  // スクロールに連動するアニメーションを持たないブラウザだけ、スクリプトで同じ動きを作る。
   if (CSS.supports('animation-timeline: view()')) return;
   let frame = 0;
   const update = () => {
@@ -55,7 +50,6 @@ export function initHero(): void {
     stage.setAttribute('data-ready', '');
   };
 
-  /** 入力を確定し、実行済みの行として残す。プロンプトはすぐに戻る。 */
   const enter = () => {
     const done = document.createElement('div');
     done.className = 'term__line';

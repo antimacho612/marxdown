@@ -1,11 +1,3 @@
-<!--
-  ステータスバーから上に開く小さなメニュー。
-  遅延チャンクで、ステータスバーの項目が押されるまでロードされない（ハンバーガーメニューと同じ分け方）。
-
-  ステータスバーは画面最下段にあり `overflow: hidden` なので、`position: fixed` で上に開く（`absolute` では切り取られる）。
-  座標は押した瞬間にボタンが測って渡す（`app/StatusMenuButton.svelte`）。
-  キーボード操作（`Esc` / `↑↓` / `Home` `End` / `Tab` 循環）は AppMenu と同じ規則にしてある。
--->
 <script lang="ts">
   import { onMount } from 'svelte';
 
@@ -14,12 +6,7 @@
 
   const { kind, anchor, onclose }: StatusMenuProps = $props();
 
-  /**
-   * 並べる項目（`items.ts` / 同じチャンク）。
-   *
-   * 開いている間に項目が増減することはない。
-   * それでも `$derived` にしているのは、`statusMenuItems` がストア（`documentStore.meta` / `viewStore.mode`）を参照するためであり、定数にすると初期値しか反映されなくなる。
-   */
+  /** NOTE: `statusMenuItems` がストアを参照するため、定数にすると初期値しか反映されない。 */
   const items: StatusMenuItem[] = $derived(statusMenuItems(kind));
 
   let panel: HTMLElement;
@@ -28,7 +15,6 @@
     return [...panel.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
   }
 
-  /** `step` だけ動かして循環させる。 */
   function move(step: number): void {
     const list = buttons();
     if (list.length === 0) return;
@@ -42,12 +28,6 @@
     (last ? list.at(-1) : list[0])?.focus();
   }
 
-  /**
-   * 開いた直後は現在選択されている行にフォーカスする。
-   *
-   * 先頭にフォーカスすると、`↓` の押下回数と移動先が現在の選択に依存しなくなる代わりに、現在の選択を目視で探す必要が生じる。
-   * 選択式のメニューでは現在の選択から始めるほうが操作が短くなる。
-   */
   onMount(() => {
     const list = buttons();
     const current = items.findIndex((item) => item.checked);
@@ -55,7 +35,6 @@
   });
 
   function activate(item: StatusMenuItem): void {
-    // 先に閉じる。読み直しのように非同期に終わるものでも、押した瞬間に消えるほうが操作を受け付けたことが伝わる（AppMenu と同じ判断）。
     onclose(false);
     item.run();
   }
@@ -63,7 +42,6 @@
   function onKeydown(event: KeyboardEvent): void {
     switch (event.key) {
       case 'Escape': {
-        // グローバルに Escape を処理している機能（検索パネル）へ渡さない。
         event.stopPropagation();
         onclose();
         break;
@@ -95,10 +73,7 @@
     event.preventDefault();
   }
 
-  /**
-   * 外側を押したら閉じる。
-   * 外側の判定はパネルの親要素を基準にする（ボタン自身を含めないと、開いた直後に閉じてしまう / `AppMenu` と同じ）。
-   */
+  /** NOTE: ボタン自身を含めないと、開いた直後に閉じる。 */
   onMount(() => {
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
@@ -128,7 +103,6 @@
       class="mx-statusmenu__item"
       onclick={() => activate(item)}
     >
-      <!-- 印は装飾。読み上げには `aria-checked` が伝わるので、記号は隠す。 -->
       <span class="mx-statusmenu__check" aria-hidden="true">{item.checked ? '✓' : ''}</span>
       {item.label}
     </button>
@@ -136,12 +110,7 @@
 </div>
 
 <style>
-  /*
-   * ステータスバーの項目から上方向に開く（下に領域が無いため）。
-   *
-   * `fixed` にしているのは、ステータスバーが `overflow: hidden` であるためである（`styles/shell.css`）。
-   * 位置はボタン側が測定して渡す。左右どちらの端を基準にするかもそこで決まる（`features/status/props.ts`）。
-   */
+  /* NOTE: ステータスバーは `overflow: hidden` のため、`fixed` で置く。 */
   .mx-statusmenu {
     position: fixed;
     z-index: 40;
@@ -179,7 +148,6 @@
     cursor: default;
   }
 
-  /* 印の桁を固定する。付いている行だけ字下げがずれると、一覧として読めない。 */
   .mx-statusmenu__check {
     flex: none;
     width: 1em;
@@ -190,7 +158,6 @@
     background: var(--mx-color-bg-hover);
   }
 
-  /* `:focus-visible` ではない理由は AppMenu と同じ（`tabindex="-1"` のため）。 */
   .mx-statusmenu__item:focus {
     outline: none;
     background: var(--mx-color-bg-hover);

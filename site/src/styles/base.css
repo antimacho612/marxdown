@@ -1,10 +1,3 @@
-/*
- * サイト全体の土台。
- *
- * 色の切り替えはアプリと同じ仕組みにしてある。`:root[data-theme]` が無ければ OS の設定に従う。
- * アプリの `tokens.css` も読み込んでいるので、ウィンドウの見本の中はアプリと同じ変数で塗られる。
- */
-
 :root {
   color-scheme: light dark;
 
@@ -16,7 +9,6 @@
     'Yu Gothic UI', 'Meiryo', 'Noto Sans JP', sans-serif;
   --font-mono: 'Cascadia Code', 'SF Mono', ui-monospace, 'Consolas', 'BIZ UDGothic', 'Menlo', monospace;
 
-  /* ブランドの 3 色。ロゴの藍・薔薇・金と同じ値。 */
   --indigo-300: #8e9dff;
   --indigo-500: #5566ee;
   --indigo-700: #2f35b4;
@@ -137,10 +129,6 @@ html {
     scroll-behavior: smooth;
   }
 
-  /*
-   * サイト内のページ移動を、白く抜けずに切り替える。対応していないブラウザでは通常の移動になる。
-   * ヘッダーはどのページでも同じなので、切り替えの対象から外して動かさない。
-   */
   @view-transition {
     navigation: auto;
   }
@@ -165,10 +153,6 @@ body {
   overflow-x: clip;
 }
 
-/*
- * 日本語の見出しは約物を詰める。欧文の字間を詰める指定は日本語には強すぎるので分ける。
- * 改行は文節の区切りで行う（`auto-phrase`）。対応していないブラウザでは、これまでどおり文字の間で折り返す。
- */
 :lang(ja) :is(h1, h2, h3, .display, .title, .lead, .statement__text) {
   font-feature-settings: 'palt';
   word-break: auto-phrase;
@@ -252,8 +236,6 @@ samp {
   padding-inline: var(--gutter);
 }
 
-/* ---------- 文字の型 ---------- */
-
 .eyebrow {
   display: inline-flex;
   align-items: center;
@@ -313,8 +295,6 @@ samp {
   color: transparent;
 }
 
-/* ---------- ボタン ---------- */
-
 .button {
   --button-bg: var(--bg-inverse);
   --button-fg: var(--fg-inverse);
@@ -357,7 +337,6 @@ samp {
   }
 }
 
-/* 主ボタンの後ろにだけブランドの色の光を置く。ボタンの形を崩さないよう、疑似要素でぼかす。 */
 .button--primary {
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 14%),
@@ -436,8 +415,6 @@ samp {
   }
 }
 
-/* ---------- キーキャップ ---------- */
-
 kbd,
 .kbd {
   display: inline-flex;
@@ -468,8 +445,6 @@ kbd,
   color: var(--fg-subtle);
   font-size: 0.9375rem;
 }
-
-/* ---------- ヘッダー ---------- */
 
 .site-header {
   position: sticky;
@@ -582,7 +557,6 @@ kbd,
   display: none;
 }
 
-/* 外観と言語の切り替え。ポップアップは `<details>` で開閉する（スクリプトが無くても動く）。 */
 .popover {
   position: relative;
 
@@ -697,8 +671,6 @@ kbd,
   }
 }
 
-/* ---------- フッター ---------- */
-
 .site-footer {
   position: relative;
   padding: 72px 0 48px;
@@ -765,8 +737,6 @@ kbd,
   font-size: 0.8125rem;
 }
 
-/* ---------- 表示されたら現れる ---------- */
-
 @media (prefers-reduced-motion: no-preference) {
   .js [data-reveal] {
     opacity: 0;
@@ -782,8 +752,6 @@ kbd,
     transform: none;
   }
 }
-
-/* ---------- 検索パレット ---------- */
 
 .palette {
   width: min(640px, calc(100vw - 32px));
@@ -902,8 +870,6 @@ kbd,
   font-size: 0.8125rem;
 }
 
-/* ---------- 暗い面に置くコードの色（CSS の見本） ---------- */
-
 .c-comment {
   color: #7f858d;
 }
@@ -920,8 +886,6 @@ kbd,
   color: #6ecfb8;
 }
 
-/* ---------- コピーのボタン ---------- */
-
 .cli__copy-done,
 .copy-done {
   display: none;
@@ -935,8 +899,6 @@ kbd,
 [data-copied] :is(.cli__copy-done, .copy-done) {
   display: contents;
 }
-
-/* ---------- ヘッダーの外観アイコン ---------- */
 
 .theme-icon {
   display: contents;

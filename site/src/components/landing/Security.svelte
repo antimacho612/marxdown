@@ -1,7 +1,3 @@
-<!--
-  信頼できない Markdown を開いたときの防御を、1 行ずつ止める様子で見せる（`client/landing/security.ts`）。
-  右の結果は、アプリが実際に表示するもの（フォルダーの外の画像の代わりに出す枠）と同じ文言・同じクラスで組む。
--->
 <script lang="ts">
   import { en as enCore } from '@/i18n/en/core';
   import { ja as jaCore } from '@/i18n/ja/core';

@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * 性能計測に使う基準ファイルセットを生成する。
- *
- * 生成物は Git に入れない（huge.md 2MB / extreme.md 10MB のため）。
- * 代わりに本スクリプトを唯一の真実とし、シードを固定して再現性を担保する。
- */
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'bench', 'fixtures');
 
-/** xorshift32。Math.random() では生成物が毎回変わり、計測値を比較できなくなる。 */
+/** 計測値を比較できるよう、シードを固定した乱数を使う。 */
 function makeRng(seed) {
   let s = seed >>> 0 || 1;
   return () => {
@@ -39,7 +33,6 @@ const NL = String.fromCharCode(10);
 
 const pad = (n, w) => String(n).padStart(w, '0');
 
-/** 出力サイズはバイトで測る。`.length` は UTF-16 コード単位であり、日本語を含むと大きくずれる。 */
 function bytesOf(lines) {
   return Buffer.byteLength(lines.join(NL), 'utf8');
 }
@@ -150,15 +143,12 @@ function readme(rng) {
   return out.join('\n');
 }
 
-/** spec.md: 見出し 200 / コードブロック 80 / 表 30、およそ 120KB */
 function spec(rng) {
   const out = ['# spec.md — 長い設計書', '', paragraph(rng, 5), ''];
   let headings = 1;
   let codes = 0;
   let tables = 0;
   let section = 0;
-  // 見出し 200 / コードブロック 80 / 表 30 をすべて満たすまで回す。
-  // 1 セクションを約 600B に抑えることで、合計が 120KB 前後に着地する。
   while (headings < 200 || codes < 80 || tables < 30) {
     section++;
     const level = 2 + (section % 3);
@@ -175,12 +165,11 @@ function spec(rng) {
     }
     if (rng() < 0.2) out.push(list(rng, 2, rng() < 0.4), '');
     if (rng() < 0.1) out.push('> **注意**: ' + sentence(rng), '');
-    if (section > 400) break; // 暴走防止
+    if (section > 400) break;
   }
   return out.join('\n');
 }
 
-/** huge.md: 2MB。spec.md と同じ質感のまま量だけ増やす。 */
 function huge(rng, targetBytes) {
   const parts = ['# huge.md — 生成された巨大ドキュメント', ''];
   let bytes = 64;
@@ -200,7 +189,6 @@ function huge(rng, targetBytes) {
   return parts.join('\n');
 }
 
-/** extreme.md: 10MB。ログのような単調テキスト（破綻しないことの確認用）。 */
 function extreme(rng, targetBytes) {
   const parts = ['# extreme.md — ログのような単調テキスト', '', '```log'];
   let bytes = 64;
@@ -302,7 +290,6 @@ const only = process.argv.slice(2);
 for (const [name, build] of FIXTURES) {
   if (only.length > 0 && !only.includes(name)) continue;
   const path = join(OUT, name);
-  // EOL は LF 固定。CRLF/BOM の検証は Rust 側のユニットテストで専用の入力を使う。
   writeFileSync(path, build().replaceAll('\r\n', '\n'), 'utf8');
   const kb = statSync(path).size / 1024;
   console.log(name.padEnd(12) + ' ' + (kb >= 1024 ? (kb / 1024).toFixed(2) + ' MB' : kb.toFixed(1) + ' KB'));

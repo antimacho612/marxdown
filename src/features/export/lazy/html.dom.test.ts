@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * HTML の書き出し（F-VIEW-18）。
- *
- * 書き出した HTML は Marxdown の外（ブラウザ）で開かれる。
- * 中心ユースケースは「自分が書いていない Markdown を開く」ことであり、その内容をスクリプトが動く形で持ち出さないことを確かめる（ADR-0006）。
- */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getPlatform, setPlatform, type Platform } from '@/platform';

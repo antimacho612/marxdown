@@ -1,8 +1,3 @@
-/**
- * サイトの文言（日本語）。表記はアプリの UI の文言の取り決めに合わせる（フォルダー・タスクトレイ・外観 / 配色 など）。
- *
- * 英語版（`en.ts`）はこのオブジェクトと同じ形でなければならない（`Messages` 型で検査する）。
- */
 export const ja = {
   meta: {
     siteName: 'Marxdown',
@@ -45,7 +40,6 @@ export const ja = {
 
   statement: {
     eyebrow: 'こんなこと、ありませんか',
-    // 強調する語は `*` で囲む。スクロールに合わせて前から順に明るくなる。
     lines: [
       'AI が書いた*設計書*。リポジトリの *README*。*議事録*。',
       'Markdown を「ちょっと読みたい」場面は、1 日に何十回もあります。',
@@ -476,5 +470,4 @@ type Widen<T> = T extends string
         ? { [K in keyof T]: Widen<T[K]> }
         : T;
 
-/** 文言の形。日本語版から導出する。 */
 export type Messages = Widen<typeof ja>;

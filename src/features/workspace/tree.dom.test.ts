@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * ファイルツリーの状態（F-NAV-03）。
- *
- * 検証するのは遅延展開である。開いたディレクトリだけを読み、閉じたら破棄する。
- * 常駐アプリであるため、一度開いただけのディレクトリを保持し続けるとメモリが増え続ける（N-PERF-06）。
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getPlatform, setPlatform, type DirEntry, type Platform } from '@/platform';
@@ -13,7 +7,6 @@ import { reloadTree, resetTree, setTreeRoot, setTreeRootFromFile, toggleDir, tre
 
 const original = getPlatform();
 
-/** 仮想のディレクトリ。`listDir` はここから答える。書き換えは `beforeEach` が戻す。 */
 let disk: Record<string, DirEntry[]> = {};
 
 const INITIAL: Record<string, DirEntry[]> = {
@@ -66,7 +59,6 @@ describe('遅延展開', () => {
   it('開いたディレクトリだけを読む', async () => {
     await setTreeRoot('C:/work');
 
-    // 基点のぶんだけ。中の `docs` はまだ読んでいない。
     expect(listDir).toHaveBeenCalledTimes(1);
     expect(treeStore.entries['C:/work/docs']).toBeUndefined();
 
@@ -83,7 +75,6 @@ describe('遅延展開', () => {
     await toggleDir('C:/work/docs');
 
     expect(treeStore.expanded).not.toContain('C:/work/docs');
-    // 保持し続けない（N-PERF-06）。開き直せば読み直す。
     expect(treeStore.entries['C:/work/docs']).toBeUndefined();
   });
 
@@ -96,10 +87,6 @@ describe('遅延展開', () => {
   });
 });
 
-/**
- * 除外の glob は Rust 側で適用する（`explorer.exclude`）。
- * ここで検証するのは、設定が変わったときに木をどう読み直すかである。
- */
 describe('読み直し', () => {
   it('基点は Rust 側へ渡す。glob をどこからの相対として解釈するかが決まる', async () => {
     await setTreeRoot('C:/work');
@@ -125,13 +112,11 @@ describe('読み直し', () => {
     await toggleDir('C:/work/docs');
     treeStore.focusPath = 'C:/work/docs';
 
-    // `docs` を除外した後の一覧に差し替える。
     disk['C:/work'] = [{ name: 'readme.md', path: 'C:/work/readme.md', dir: false }];
     await reloadTree();
 
     expect(treeStore.expanded).toEqual([]);
     expect(treeStore.entries['C:/work/docs']).toBeUndefined();
-    // 画面のどこにも無い項目を Tab の順路に残さない。
     expect(treeStore.focusPath).toBeNull();
   });
 

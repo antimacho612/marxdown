@@ -25,10 +25,8 @@ import {
 
 const original = getPlatform();
 
-/** 「破棄しますか」の返事。既定は破棄で、呼ばれた回数も数える。 */
 let confirmDiscard: ReturnType<typeof vi.fn>;
 
-/** ディスクの中身。テストの途中で書き換えて外部変更を作る。 */
 const disk = new Map<string, string>();
 
 function payload(path: string): DocumentPayload {
@@ -91,7 +89,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** ルーンの `$state` フィールドを列挙する。`store.test.ts` と同じ検査方法。 */
 function tabKeys(tab: Tab): string[] {
   return Object.getOwnPropertyNames(tab);
 }
@@ -113,7 +110,6 @@ describe('タブ 1 枚のとき', () => {
 
     expect(await closeTab(id)).toBe(true);
     expect(tabsStore.tabs).toHaveLength(0);
-    // 何も開いていない状態の判定はこれ 1 つ（`app/App.svelte`）
     expect(documentStore.meta).toBeNull();
     expect(document.querySelector('#mx-preview')?.textContent).toBe('');
   });
@@ -124,7 +120,6 @@ describe('本文の持ち方', () => {
     await openPath('C:/work/a.md');
     const active = tabsStore.active;
 
-    // ここに本文が入ると、1 打鍵ごとに巨大な文字列がリアクティビティを通過する。
     expect(active?.text).toBeNull();
     expect(tabKeys(active as Tab).toSorted()).toEqual(['eolOverride', 'id', 'meta', 'scrollTop', 'text', 'textDirty']);
     expect(active?.meta).not.toHaveProperty('content');
@@ -161,7 +156,6 @@ describe('切り替え', () => {
     expect(await activateTab(first)).toBe(true);
     expect(documentStore.meta?.path).toBe('C:/work/a.md');
     expect(documentStore.isDirty).toBe(true);
-    // 戻した分は表示側が真実になるため、タブは保持し続けない
     expect(tabsStore.active?.text).toBeNull();
   });
 
@@ -175,7 +169,6 @@ describe('切り替え', () => {
 
     expect(documentStore.eolOverride).toBe('crlf');
     expect(isTabDirty(tabsStore.active as Tab)).toBe(true);
-    // 本文は変更していない。合成した値でダーティにすると、EOL を戻してもダーティが残る
     expect(tabsStore.active?.textDirty).toBe(false);
   });
 
@@ -204,7 +197,7 @@ describe('切り替え', () => {
     await openPath('C:/work/a.md');
     const first = tabsStore.activeId ?? 0;
     const preview = document.querySelector<HTMLElement>('#mx-preview');
-    // jsdom は要素に高さを持たないため、代入できる形にして位置だけを検証する
+    // NOTE: jsdom は要素の高さを持たないため、代入できるプロパティに差し替える。
     Object.defineProperty(preview, 'scrollTop', { value: 120, writable: true });
 
     await openInNewTab(payload('C:/work/b.md'));
@@ -254,7 +247,6 @@ describe('入口', () => {
     expect(tabsStore.active?.meta.path).toBe('C:/work/a.md');
   });
 
-  /** リンクの `./x.md` は読み込むまで正規化されない（Rust 側の canonicalize）。 */
   it('正規化前のパスでも、読み込んだ結果が開いているファイルなら新しいタブを残さない', async () => {
     const platform = getPlatform();
     setPlatform({
@@ -278,7 +270,6 @@ describe('入口', () => {
     expect(await openPathInNewTab('C:/work/missing.md')).toBe(false);
     expect(tabsStore.tabs).toHaveLength(1);
     expect(tabsStore.active?.meta.path).toBe('C:/work/a.md');
-    // アクティブなタブは本文を持たない（退避は不要だった）
     expect(tabsStore.active?.text).toBeNull();
   });
 
@@ -288,7 +279,6 @@ describe('入口', () => {
     await openPathsInTabs(['C:/work/a.md', 'C:/work/b.md', 'C:/work/c.md']);
 
     expect(tabsStore.tabs).toHaveLength(3);
-    // 最後に開いたものが表示されている
     expect(documentStore.meta?.path).toBe('C:/work/c.md');
   });
 
@@ -308,7 +298,6 @@ describe('入口', () => {
     await activateTab(first);
     setDirty(true);
 
-    // 戻り先はクリーンなタブなので、ディスクから読み直す経路を通る
     await cycleTab(1);
 
     expect(confirmDiscard).not.toHaveBeenCalled();
@@ -321,7 +310,6 @@ describe('Save As でパスが変わったとき', () => {
     await openPath('C:/work/a.md');
     const first = tabsStore.activeId ?? 0;
 
-    // `save.ts` はストアのメタ情報を直接書き戻す。タブ側の値は古いままになる。
     disk.set('C:/work/renamed.md', '# renamed\n');
     documentStore.meta = { ...(documentStore.meta as StoredMeta), path: 'C:/work/renamed.md' };
 
@@ -385,7 +373,6 @@ describe('閉じる（続き）', () => {
 
     await closeTab(first);
 
-    // 尋ねる前に対象を表示するので、確認の時点では a.md が見えている
     expect(confirmDiscard).toHaveBeenCalledTimes(1);
     expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual(['C:/work/b.md']);
   });
@@ -402,7 +389,6 @@ describe('閉じる（続き）', () => {
 });
 
 describe('並べ替え (F-NAV-02)', () => {
-  /** 3 枚並べる。表示中は最後に開いた c.md。 */
   async function threeTabs(): Promise<void> {
     disk.set('C:/work/c.md', '# c\n');
     await openPath('C:/work/a.md');
@@ -433,10 +419,8 @@ describe('並べ替え (F-NAV-02)', () => {
     await threeTabs();
     const first = tabsStore.tabs[0]?.id ?? 0;
 
-    // 行き過ぎても端で止まる。
     expect(moveTab(first, 99)).toBe(true);
     expect(tabsStore.tabs.at(-1)?.meta.path).toBe('C:/work/a.md');
-    // 同じ位置なら何もしない（ドラッグ中は 1 ピクセルごとに呼ばれる）。
     expect(moveTab(first, 2)).toBe(false);
   });
 });
@@ -451,7 +435,6 @@ describe('外部で削除・リネームされたタブ', () => {
     disk.delete('C:/work/a.md');
 
     expect(await activateTab(first)).toBe(false);
-    // 表示は b.md のまま。タブ・エディター・保存先だけが a.md へ移ることがあってはならない。
     expect(tabsStore.activeId).toBe(second);
     expect(documentStore.meta?.path).toBe('C:/work/b.md');
     expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual(['C:/work/b.md']);
@@ -497,7 +480,6 @@ describe('外部で削除・リネームされたタブ', () => {
 
     expect(tabsStore.tabs).toHaveLength(0);
     expect(tabsStore.activeId).toBeNull();
-    // 何も開いていない状態の判定はこれ 1 つ（`app/App.svelte`）
     expect(documentStore.meta).toBeNull();
   });
 });

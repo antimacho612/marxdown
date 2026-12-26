@@ -1,8 +1,6 @@
-/** Marp のスライドの表示だけが使う日本語の文言。`core.ts` と分けてある理由は `../marp.ts` にある。 */
 import type { MarpThemeProblem } from '@/markdown/protocol';
 
 export const jaMarp = {
-  /** 自作テーマ（`marp.themes`）を読み込めなかったとき。2 件目以降は件数だけを添える。 */
   themeFailed: (reason: string, path: string, more: number) =>
     `Marp のテーマを読み込めませんでした。${reason}: ${path}${more > 0 ? `（ほか ${more} 件）` : ''}`,
   themeProblem: {

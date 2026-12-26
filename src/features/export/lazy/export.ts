@@ -1,6 +1,3 @@
-/**
- * 表示中の文書を HTML / PDF に書き出す（F-VIEW-18）。
- */
 import { describeOpenError, documentStore } from '@/features/document';
 import { t } from '@/i18n';
 import { dirOf, splitPath } from '@/lib/path';
@@ -13,7 +10,6 @@ import { render } from './render';
 
 const SURFACE_SELECTOR = '#mx-preview';
 
-/** 書き出す。結果は通知バーで知らせる。取り消されたら何も出さない。 */
 export async function exportDocument(format: ExportFormat): Promise<void> {
   const meta = documentStore.meta;
   const surface = document.querySelector<HTMLElement>(SURFACE_SELECTOR);

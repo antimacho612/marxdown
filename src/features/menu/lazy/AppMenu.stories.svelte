@@ -1,12 +1,3 @@
-<!--
-  ハンバーガーメニューの中身。
-
-  実アプリでは押さないと表示されない（遅延チャンク）ため、状態を並べて確認するにはここが必要である。
-  ファイルを開いているかどうかで項目の数が変わるのが要点で、押しても何も起きない項目を並べない（`items.ts` の判断）ことの確認場所でもある。
-
-  タイトルバーの下に表示する `position: absolute` の要素であるため、実際の位置関係は「シェル/タイトルバー」側では確認できない。
-  ここでは基準になる箱を story の中に自分で用意している。
--->
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
@@ -47,7 +38,6 @@
   }
 </script>
 
-<!-- 位置の基準。実アプリではタイトルバーの `.mx-menubutton` がこれにあたる。 -->
 {#snippet anchored(args: { onclose: () => void; focusLast: boolean })}
   <div class="sb-anchor">
     <AppMenu {...args} />
@@ -56,16 +46,10 @@
 
 <Story name="ファイルを開いている" loaders={[seed(BASE, SAMPLE)]} template={anchored} />
 
-<!--
-  引数なし起動の直後。再読み込み・検索・倍率が丸ごと消える。
-  押しても何も起きない項目を並べないため（Principle 3）。
--->
 <Story name="ファイル未オープン" loaders={[seed(null, SAMPLE)]} template={anchored} />
 
-<!-- 初回起動。履歴の見出しは残し、中身を 1 行の文で埋める。 -->
 <Story name="履歴なし" loaders={[seed(BASE, [])]} template={anchored} />
 
-<!-- 深いパスが省略され、末尾（＝現在地）が残ることの確認。 -->
 <Story
   name="長いパスの履歴"
   loaders={[

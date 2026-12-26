@@ -1,32 +1,20 @@
-/**
- * ファイルツリーの中のドラッグ＆ドロップ（F-NAV-12）。
- *
- * HTML5 の DnD は使えない。
- * 外部からのドロップで絶対パスを受け取るため Tauri のドラッグ＆ドロップハンドラを有効にしており、その間 Windows の WebView では `dragover` / `drop` が発火しない。
- * タブの並べ替え（`TabStrip.svelte`）と同じく Pointer Events で組む。
- *
- * 押しただけではドラッグにしない。一定の距離を動いてから始める。
- * 始まったドラッグの直後に来る `click` は、項目を開く操作として扱わない（`consumeDragClick`）。
- */
+/** NOTE: ネイティブのドロップを受け取る間、Windows の WebView では `dragover` / `drop` が発火しないため、ポインタで処理する。 */
 import { dirOf, relocatePath, splitPath } from '@/lib/path';
 
 import { expandDir, treeStore } from '../tree.svelte';
 import { dropEntries } from './actions';
 import { selection, targetsFor } from './selection.svelte';
 
-/** ドラッグと見なすまでの移動量（px）。クリックの手ぶれをドラッグにしない。 */
+/** ドラッグと見なすまでの移動量（px）。 */
 const THRESHOLD = 5;
-/** 閉じたフォルダの上で止めてから開くまでの時間（ms）。VS Code と同じ程度にする。 */
+/** 閉じたフォルダの上で止めてから開くまでの時間（ms）。 */
 const EXPAND_DELAY = 600;
-/** 上端・下端からこの距離（px）に入るとスクロールする。 */
 const EDGE = 24;
-/** 1 フレームあたりのスクロール量（px）。 */
 const SCROLL_STEP = 8;
 
 interface Drag {
   targets: string[];
   ghost: HTMLElement;
-  /** 自動スクロールの対象。ツリーのスクロール領域。 */
   scroller: HTMLElement;
   pointerY: number;
   frame: number;
@@ -34,22 +22,19 @@ interface Drag {
 }
 
 let drag: Drag | null = null;
-/** 直前にドラッグを終えたか。続く `click` を 1 回だけ無視する。 */
 let justDragged = false;
 
-/** ドラッグを終えた直後の `click` なら `true` を返し、記録を消す。項目を開く前に呼ぶ。 */
 export function consumeDragClick(): boolean {
   const was = justDragged;
   justDragged = false;
   return was;
 }
 
-/** ドラッグ中の表示。カーソルの右下に件数か名前を出す。 */
 function createGhost(targets: readonly string[]): HTMLElement {
   const ghost = document.createElement('div');
   ghost.textContent = targets.length === 1 ? splitPath(targets[0] ?? '').name : `${targets.length}`;
   ghost.setAttribute('aria-hidden', 'true');
-  // 本体のスタイルは Svelte のスコープの外に作るため、ここで直接当てる。
+  // 本体は Svelte のスコープの外に作るため、スタイルを直接設定する。
   Object.assign(ghost.style, {
     position: 'fixed',
     zIndex: '50',
@@ -67,12 +52,6 @@ function createGhost(targets: readonly string[]): HTMLElement {
   return ghost;
 }
 
-/**
- * 落とす先のフォルダ。落とせない場所なら `null`。
- *
- * ファイルの上ではその親、ツリーの余白では基点になる。
- * 対象自身とその子孫、全員が既にいるフォルダへは落とせない。
- */
 function destinationAt(
   x: number,
   y: number,
@@ -103,7 +82,6 @@ function hoverFolder(current: Drag, folder: string | null): void {
     folder === null ? null : { path: folder, timer: globalThis.setTimeout(() => void expandDir(folder), EXPAND_DELAY) };
 }
 
-/** 端に近ければ、指が止まっていてもスクロールし続ける。 */
 function autoScroll(): void {
   const current = drag;
   if (current === null) return;
@@ -135,11 +113,6 @@ function finish(): void {
   selection.dropTarget = null;
 }
 
-/**
- * 項目の上でポインタが押された。動き始めたらドラッグにする。
- *
- * 行内の入力欄の上や、左ボタン以外では何もしない。
- */
 export function pressItem(event: PointerEvent, path: string, scroller: HTMLElement | null): void {
   justDragged = false;
   if (event.button !== 0 || scroller === null || selection.editing !== null) return;
@@ -185,7 +158,6 @@ export function pressItem(event: PointerEvent, path: string, scroller: HTMLEleme
     finish();
   };
 
-  // `Escape` でドラッグだけを取り消す。検索パネルなど他の持ち主へは渡さない。
   const onKey = (key: KeyboardEvent): void => {
     if (key.key !== 'Escape' || drag === null) return;
     key.stopPropagation();

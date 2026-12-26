@@ -1,9 +1,3 @@
-/**
- * Tauri 実装。`invoke()` を呼んでよいのはこのファイルだけである。
- *
- * 「どこからでも `invoke()` が呼ばれる」状態を防ぐ。
- * IPC 呼び出し回数は性能に直結する。
- */
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen, type EventCallback, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
@@ -55,23 +49,12 @@ const EVENT_DIR_CHANGED = 'marxdown://dir-changed';
 const EVENT_ENTRIES_MOVED = 'marxdown://entries-moved';
 const EVENT_ENTRIES_REMOVED = 'marxdown://entries-removed';
 
-/**
- * このウィンドウ宛てのイベントだけを受け取る。
- *
- * `listen` の既定の宛先（`Any`）では、Rust が他のウィンドウ宛てに `emit_to` したイベントまで届く（Tauri の `match_any_or_filter`）。
- * ウィンドウが複数あると、1 枚へ送った転送・保存・最大化の通知を全部のウィンドウが処理してしまう。
- * 全体へ送る `emit`（ファイルの変更・設定の変更）は、ラベルを指定しても届く。
- */
+/** NOTE: `listen` は全ウィンドウ宛てのイベントも受け取るため、自分のウィンドウ宛てに限る。 */
 function listenHere<T>(event: string, handler: EventCallback<T>): Promise<UnlistenFn> {
   return listen<T>(event, handler, { target: getCurrentWebview().label });
 }
 
-/**
- * Tauri の購読 API を、同期的に解除関数を返す形に揃える。
- *
- * `listen` 系は解除関数を Promise で返すため、購読が確立する前に解除された場合も取りこぼさないようにする。
- * 呼び出し側（Domain 層）は購読が非同期であることを意識せずに済む。
- */
+/** NOTE: `listen` が解決する前に解除されることがある。 */
 function subscribe(start: () => Promise<UnlistenFn>): () => void {
   let dispose: UnlistenFn | null = null;
   let disposed = false;
@@ -89,13 +72,11 @@ function subscribe(start: () => Promise<UnlistenFn>): () => void {
 }
 
 declare global {
-  // `var` でなければならない。
-  // `let` / `const` は `globalThis` のプロパティにならず、Rust の initialization_script が注入した値を型として参照できない。
+  // NOTE: `let` / `const` は `globalThis` のプロパティにならない。
   var __MARXDOWN_BOOTSTRAP__: Bootstrap | undefined;
   var __MARXDOWN_T4__: number | undefined;
 }
 
-/** Tauri 上での Platform 実装。`isTauri()` が真のときに選ばれる（`platform/index.ts`）。 */
 export const tauriPlatform: Platform = {
   kind: 'tauri',
 
@@ -104,7 +85,6 @@ export const tauriPlatform: Platform = {
   },
 
   readDocument(path, encoding) {
-    // `encoding` が undefined のときは Rust 側で `None` になる（推定に任せる）。
     return invoke<DocumentPayload>('read_document', { path, encoding });
   },
 
@@ -113,13 +93,11 @@ export const tauriPlatform: Platform = {
   },
 
   async resolveAsset(href, baseDir) {
-    // Rust が返すのは検証済みの絶対パスである。
-    // `asset:` プロトコルの URL へ変換して初めて WebView から読み込める（CSP の `img-src` が許可しているのはこの形式）。
     return convertFileSrc(await invoke<string>('resolve_asset', { href, baseDir }));
   },
 
   writeAsset(documentPath, extension, data) {
-    // Tauri の IPC は `Uint8Array` をそのまま渡せない。数値の配列にして Rust 側の `Vec<u8>` へ受ける。
+    // NOTE: `Uint8Array` のままでは IPC で渡せない。
     return invoke<string>('write_asset', { documentPath, extension, data: [...data] });
   },
 
@@ -132,7 +110,6 @@ export const tauriPlatform: Platform = {
   },
 
   listFiles(root) {
-    // 拡張子はここから渡す。Markdown の判断は `lib/path.ts` の 1 か所にしかない。
     return invoke<FileList>('list_files', { path: root, extensions: MARKDOWN_EXTENSIONS });
   },
 
@@ -237,7 +214,6 @@ export const tauriPlatform: Platform = {
   },
 
   inlineImage(src) {
-    // `convertFileSrc` の逆。パスは URL のパス部分に 1 つのセグメントとしてエンコードされている。
     const path = decodeURIComponent(new URL(src).pathname.slice(1));
     return invoke<string>('inline_image', { path });
   },
@@ -301,7 +277,6 @@ export const tauriPlatform: Platform = {
           handler({ type: 'leave' });
           return;
         }
-        // 位置は物理ピクセルで届く。`elementFromPoint` に渡せるよう CSS ピクセルへ直す。
         const x = payload.position.x / globalThis.devicePixelRatio;
         const y = payload.position.y / globalThis.devicePixelRatio;
         if (payload.type === 'drop') handler({ type: 'drop', paths: payload.paths, x, y });

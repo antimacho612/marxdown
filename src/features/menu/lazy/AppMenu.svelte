@@ -1,13 +1,3 @@
-<!--
-  ハンバーガーメニューの中身。
-  遅延チャンクで、ボタンが押されるまでロードされない。
-  何を並べるかは `items.ts` が決め、ここは受け取った配列を描くだけである。
-
-  キーボードだけで完結させる。
-  `Esc` で閉じてボタンへ戻る / `↑↓` で移動 / `Home` `End` で端へ移動する。
-  サブメニューは `→` `Enter` で開き、`←` `Esc` で親の行へ戻る。倍率の行の中は `←→` で移動する。
-  `Tab` は外へ出さずに循環させる（WAI-ARIA は `Tab` で閉じることを勧めるが、逃げ道を `Esc` の 1 本に定めるほうが初学者の逃げ道という役割に合う）。
--->
 <script lang="ts">
   import { onMount, tick } from 'svelte';
 
@@ -18,16 +8,8 @@
 
   const { onclose, focusLast }: AppMenuProps = $props();
 
-  /** ホバーでサブメニューを開くまでの時間。通過しただけの行で開かないようにする。 */
   const HOVER_OPEN_MS = 150;
-  /**
-   * ホバーが別の行へ移ってからサブメニューを閉じるまでの時間。
-   *
-   * 親の行からサブメニューへ斜めにポインターを動かすと、途中で下の行を通過する。
-   * その間に閉じないよう、開くときより長く待つ。
-   */
   const HOVER_CLOSE_MS = 300;
-  /** 画面の端から確保する余白（px）。 */
   const EDGE_MARGIN = 8;
 
   const groups = $derived(buildMenu());
@@ -35,9 +17,7 @@
   let panel: HTMLElement;
   let subPanel = $state<HTMLElement | null>(null);
 
-  /** 開いているサブメニューの id。同時に開くのは 1 つだけである。 */
   let openSub = $state<string | null>(null);
-  /** サブメニューの位置。測るまでは決まらないため、決まるまでは表示しない（`workspace/lazy/TabMenu.svelte` と同じ）。 */
   let subPlaced = $state<{ left: number; top: number } | null>(null);
 
   let openTimer: ReturnType<typeof setTimeout> | undefined;
@@ -48,31 +28,26 @@
     clearTimeout(closeTimer);
   }
 
-  /** `menu` の直下にある行。倍率の行の 2 つ目以降のボタンは、行の先頭で代表させるため含めない。 */
   function rowsOf(menu: HTMLElement): HTMLElement[] {
     return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter(
       (el) => el.closest('[role="menu"]') === menu && !el.hasAttribute('data-mx-inline'),
     );
   }
 
-  /** いまフォーカスがあるメニュー。サブメニューの中ならサブメニューを返す。 */
   function currentMenu(): HTMLElement {
     return (document.activeElement?.closest<HTMLElement>('[role="menu"]') ?? panel) as HTMLElement;
   }
 
-  /** 倍率の行の中のボタンなら、その行の全ボタンを返す。 */
   function stepsOf(el: Element | null): HTMLElement[] {
     const row = el?.closest('.mx-menu__stepper');
     return row ? [...row.querySelectorAll<HTMLElement>('[role="menuitem"]')] : [];
   }
 
-  /** `step` だけ動かして循環させる。 */
   function move(step: number): void {
     const menu = currentMenu();
     const list = rowsOf(menu);
     if (list.length === 0) return;
     const active = document.activeElement as HTMLElement | null;
-    // 倍率の行の中にいるときは、行の先頭にいるものとして数える。
     const index = list.indexOf(stepsOf(active)[0] ?? (active as HTMLElement));
     const next = (index + step + list.length) % list.length;
     list[next]?.focus();
@@ -92,12 +67,7 @@
     return panel.querySelector<HTMLElement>(`[data-mx-submenu="${CSS.escape(id)}"]`);
   }
 
-  /**
-   * サブメニューを開く。`focusFirst` はキーボードで開いたときだけ true にする。
-   *
-   * 位置は親メニューの右隣。右に入らないときは左隣に出す。
-   * 親メニューは `overflow-y: auto` であり、`position: absolute` だと切り取られるため `position: fixed` で置く。
-   */
+  /** NOTE: 親メニューは `overflow-y: auto` で切り取るため、`position: fixed` で置く。 */
   async function openSubmenu(id: string, focusFirst: boolean): Promise<void> {
     clearTimers();
     if (openSub !== id) {
@@ -112,21 +82,17 @@
       const box = subPanel.getBoundingClientRect();
       const fitsRight = parent.right + box.width <= globalThis.innerWidth - EDGE_MARGIN;
       const left = fitsRight ? parent.right : Math.max(EDGE_MARGIN, parent.left - box.width);
-      // 1 行目の項目が親の行と同じ高さに来るよう、パネルの上余白ぶん上げる。
       const padding = (subPanel.firstElementChild?.getBoundingClientRect().top ?? box.top) - box.top;
       const top = Math.max(EDGE_MARGIN, Math.min(row.top - padding, globalThis.innerHeight - box.height - EDGE_MARGIN));
       subPlaced = { left, top };
-      // `visibility: hidden` の間の `focus()` は無視される。表示に切り替わってから移す。
       await tick();
     }
     if (focusFirst && subPanel) {
       const first = rowsOf(subPanel)[0];
-      // 履歴が空のときは押せる項目が無い。パネル自体に置き、`←` `Esc` を受けられるようにする。
       (first ?? subPanel).focus();
     }
   }
 
-  /** サブメニューを閉じる。中にフォーカスがあった場合は親の行へ戻す（`<body>` へ落とさない）。 */
   function closeSubmenu(refocus = false): void {
     clearTimers();
     if (openSub === null) return;
@@ -137,7 +103,6 @@
     if (refocus || hadFocus) triggerOf(id)?.focus();
   }
 
-  /** 親メニューの行にポインターが入った。`id` はサブメニューを持つ行ならその id。 */
   function hover(id: string | null): void {
     clearTimeout(openTimer);
     if (id !== null && id === openSub) {
@@ -156,18 +121,16 @@
   }
 
   function activate(item: MenuAction): void {
-    // 先に閉じる。実行が非同期に終わるもの（ダイアログ・再読み込み）でも、押した瞬間にメニューが消えるほうが操作を受け付けたことが伝わる（NoticeBar と同じ判断）。
     onclose(false);
     item.run();
   }
 
-  /** 倍率の行のボタン。閉じずに実行する。端に達している側は何もしない。 */
   function step(item: MenuAction, disabled: boolean): void {
     if (!disabled) item.run();
   }
 
   function onSubmenuClick(event: MouseEvent, item: MenuSubmenu): void {
-    // `Enter` / `Space` で押されたクリックは `detail` が 0 になる。キーボードのときだけ中へフォーカスを移す。
+    // NOTE: `Enter` / `Space` によるクリックは `detail` が 0 になる。
     void openSubmenu(item.id, event.detail === 0);
   }
 
@@ -178,7 +141,6 @@
 
     switch (event.key) {
       case 'Escape': {
-        // 検索パネルなど、グローバルに Escape を処理している機能へ渡さない。
         event.stopPropagation();
         if (inSub) closeSubmenu(true);
         else onclose();
@@ -218,7 +180,6 @@
         break;
       }
       case 'Tab': {
-        // 閉じ込める。外へ出す実装だと、フォーカスが本文へ移ったのにメニューが開いたまま残る状態が作れてしまう。
         move(event.shiftKey ? -1 : 1);
         break;
       }
@@ -229,16 +190,6 @@
     event.preventDefault();
   }
 
-  /**
-   * 外側を押したら閉じる。
-   *
-   * 外側の判定はパネルの親要素を基準にする。
-   * 親にはメニューボタン自身が含まれており、ボタンを押したときにここで閉じると、直後のクリックで開き直されて閉じないように見える。
-   * トグルの処理はボタン側に任せる。
-   * サブメニューはパネルの子要素として描くため、この判定の内側に入る。
-   *
-   * `click` ではなく `pointerdown` なのは、押した時点で閉じてほしいため。
-   */
   onMount(() => {
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
@@ -268,10 +219,7 @@
     {onpointerenter}
   >
     <span class="mx-menu__label">{item.label}</span>
-    <!--
-      容器と `<bdi>` を分ける。
-      `direction: rtl`（先頭を省略するため）と `dir="ltr"` を同じ要素に置くと、著者スタイルの `direction` が優先されて `<bdi>` の分離が RTL 方向で解決され、結局パスが並べ替わる（`workspace/Welcome.svelte` と同じ形）。
-    -->
+    <!-- NOTE: `direction: rtl` と `dir="ltr"` を同じ要素に置くとパスが並べ替わるため、`<bdi>` で分ける。 -->
     {#if item.detail}<span class="mx-menu__detail"><bdi dir="ltr">{item.detail}</bdi></span>{/if}
     {#if item.shortcut}
       <span class="mx-menu__shortcut">
@@ -281,7 +229,6 @@
   </button>
 {/snippet}
 
-<!-- 親メニューがスクロールされるとサブメニューの位置がずれるため閉じる。 -->
 <div class="mx-menu" role="menu" tabindex="-1" bind:this={panel} onkeydown={onKeydown} onscroll={() => closeSubmenu()}>
   {#each groups as group (group.id)}
     <div class="mx-menu__group" role="group">
@@ -335,17 +282,12 @@
               {#each item.items as sub (sub.id)}
                 {@render action(sub)}
               {/each}
-              <!-- 押せない項目を置く代わりの 1 行。`menuitem` ではないのでフォーカスは来ない。 -->
               {#if item.items.length === 0 && item.empty}
                 <p class="mx-menu__empty">{item.empty}</p>
               {/if}
             </div>
           {/if}
         {:else}
-          <!--
-            1 行に 3 つのボタンを置く。`↑↓` では先頭のボタンだけを行として扱い、行の中は `←→` で移動する。
-            ラベルは視覚上の見出しで、読み上げは `role="group"` の名前が担う。
-          -->
           <div
             class="mx-menu__item mx-menu__stepper"
             role="group"
@@ -394,11 +336,6 @@
 </div>
 
 <style>
-  /*
-   * タイトルバー左端のボタンの下に表示する。位置の基準は `.mx-menubutton`。
-   *
-   * 幅は内容で決めず固定に近い値にしてある。開くたびに幅が変わると、同じ項目が毎回違う場所に来て、位置で覚えられない。
-   */
   .mx-menu {
     position: absolute;
     top: 100%;
@@ -418,10 +355,6 @@
     font-size: var(--mx-font-size-ui);
   }
 
-  /*
-   * 位置は `openSubmenu` が決めて `left` / `top` に書く。
-   * 幅は親と違って内容に合わせる。中身は開くたびに同じなので、位置で覚える妨げにならない。
-   */
   .mx-menu--sub {
     position: fixed;
     inset-inline-start: auto;
@@ -436,7 +369,6 @@
     outline: none;
   }
 
-  /* 区切り線は `<hr>` を挟まず、隣り合ったグループの境界として引く。 */
   .mx-menu__group + .mx-menu__group {
     border-top: 1px solid var(--mx-color-border-subtle);
     margin-top: var(--mx-space-1);
@@ -448,7 +380,6 @@
     align-items: center;
     gap: var(--mx-space-3);
     width: 100%;
-    /* キーの表示（`<kbd>`）がある行とない行で高さが揃うよう、`<kbd>` を含む行の高さに合わせる。 */
     min-height: 1.875rem;
     padding: var(--mx-space-1) var(--mx-space-3);
     border: none;
@@ -468,7 +399,6 @@
     text-overflow: ellipsis;
   }
 
-  /* ディレクトリは補助情報。長いパスは先頭を省略して末尾（＝現在地）を残す（Welcome と同じ）。 */
   .mx-menu__detail {
     flex: 1;
     min-width: 0;
@@ -481,7 +411,6 @@
     text-align: start;
   }
 
-  /* 補足が無い項目でも、キーは右端に揃える。 */
   .mx-menu__shortcut {
     display: inline-flex;
     gap: var(--mx-space-1);
@@ -505,17 +434,11 @@
     background: var(--mx-color-bg-inset);
   }
 
-  /* ホバー中の面（`bg-hover`）では subtle が 4.5:1 に届かない。1 段上げる。 */
   :is(button.mx-menu__item:hover, .mx-menu__item[aria-expanded='true'])
     :is(.mx-menu__detail, .mx-menu__shortcut, .mx-menu__chevron) {
     color: var(--mx-color-fg-muted);
   }
 
-  /*
-   * `:focus` であって `:focus-visible` ではない。
-   *
-   * 項目は `tabindex="-1"` で、フォーカスが来るのはキーボード操作かスクリプトからの `focus()` に限られる。`:focus-visible` にすると `↓` で移動しているのに何も光らない状態が起きる。
-   */
   .mx-menu__item:focus,
   .mx-menu__step:focus {
     outline: none;
@@ -543,7 +466,6 @@
     cursor: default;
   }
 
-  /* 値の桁数が変わってもボタンの位置が動かないよう、最大の `100%` 相当の幅を確保する。 */
   .mx-menu__step--value {
     min-width: 3.5rem;
     border-inline: 1px solid var(--mx-color-border-subtle);

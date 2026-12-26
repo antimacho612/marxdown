@@ -1,9 +1,3 @@
-<!--
-  Explorer の空状態と、見出し行からツリーまでの配置（F-NAV-03）。
-
-  基点が決まるのは `marxdown <dir>` か「フォルダを開く」を通ったときだけなので、実アプリでこの状態を出すには起動し直すしかない。ここでは `loaders` でストアに直接入れる。
-  ツリーそのものの見た目は `lazy/FileTree.stories.svelte`、絞り込みは `lazy/ExplorerBody.stories.svelte` にある。
--->
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
@@ -30,7 +24,6 @@
     readonly: false,
   };
 
-  /** ストアはモジュールの singleton なので、story ごとに入れ直す（`Welcome.stories.svelte` と同じ形）。 */
   function withoutRoot(meta: DocumentMeta | null) {
     return () => {
       treeStore.root = null;
@@ -42,7 +35,6 @@
     };
   }
 
-  /** 基点が決まっている状態。見出し行・ツールバー・ツリーの 3 段が縦に並ぶ。 */
   function withRoot() {
     return () => {
       treeStore.root = ROOT;
@@ -61,17 +53,8 @@
   }
 </script>
 
-<!-- 引数なしで起動した直後。開くフォルダを選ぶ以外にできることが無い。 -->
 <Story name="フォルダも文書も無い" loaders={[withoutRoot(null)]} />
 
-<!--
-  ファイル指定で起動した直後。
-  親ディレクトリは分かっているので、ダイアログを開かずに基点にできる導線を置く（VS Code には無い）。
--->
 <Story name="文書だけ開いている" loaders={[withoutRoot(META)]} />
 
-<!--
-  フォルダを開いた後。ツールバーは遅延チャンク側にあり（`lazy/ExplorerBody.svelte`）、ここで初めて現れる。
-  スクロールするのはツリーだけで、見出し行とツールバーは上に残る。
--->
 <Story name="フォルダを開いている" loaders={[withRoot()]} />

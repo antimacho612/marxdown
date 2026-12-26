@@ -1,15 +1,3 @@
-<!--
-  ライトペイン。
-
-  実アプリと同じ grid（`shell.css` の `grid-template-areas`）の中に置いて、本文とペインの幅の配分を確認するための story。
-  確認できるのは 3 つである。
-
-  - 既定幅 240px でも本文が主役のままか（Principle 2）
-  - 最小幅 180px / 最大幅まで広げたときの見え方
-  - ドラッグ領域（左端 5px）が本文のクリックを妨げていないか
-
-  ドラッグは実際に動作する。離した時点で `setPanes`（Storybook では何もしない実装）が呼ばれる。
--->
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
@@ -78,20 +66,13 @@
   </div>
 {/snippet}
 
-<!-- 既定幅（240px）。 -->
 <Story name="既定幅" loaders={[seed(240)]} template={stage} />
 
-<!-- 最小幅。長い見出しがどこで省略されるかを見る。 -->
 <Story name="最小幅 (180px)" loaders={[seed(PANE_WIDTH_MIN)]} template={stage} />
 
-<!-- 上限まで広げた状態。本文の領域を確保するための上限（`store.rs` と同じ値）。 -->
 <Story name="最大幅" loaders={[seed(PANE_WIDTH_MAX)]} template={stage} />
 
 <style>
-  /*
-   * 実アプリの body grid（`shell.css`）の代わり。
-   * 列の名前は同じにしてある。ここが実装とずれると、story の表示だけが崩れる。
-   */
   .sb-shell {
     display: grid;
     grid-template-columns: auto 1fr auto;

@@ -1,7 +1,3 @@
-<!--
-  読む・書く・探すの紹介。右のウィンドウは画面に留まり、左の段落が画面に入るたびに状態が切り替わる（`client/landing/tour.ts`）。
-  ウィンドウの状態の切り替えはアプリと同じく即座に行い、押したキーだけを動きで見せる。
--->
 <script lang="ts">
   import type { PageContext } from '../../context';
   import type { LandingData } from '../../server/landing';

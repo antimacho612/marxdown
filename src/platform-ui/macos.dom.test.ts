@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * macOS のキーの判定と表記（M10 §4.6）。
- *
- * 実機の WKWebView が送るイベントの形（`Option` で `key` が合成文字になる）を再現して確かめる。
- */
 import { describe, expect, it } from 'vitest';
 
 import { combo, split } from './macos';

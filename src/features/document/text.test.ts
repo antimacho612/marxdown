@@ -1,9 +1,3 @@
-/**
- * 本文テキストの持ち主が状況で変わることの検証（ADR-0005 / `text.ts`）。
- *
- * ここが壊れると、エディターをマウントした時点で本文が空になったり、`huge.md` の 2MB を二重に保持し続けたりする。
- * どちらも画面には出ない。
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -15,7 +9,6 @@ import {
   type EditorTextPort,
 } from './text';
 
-/** テキストを 1 つ持つだけの偽エディター。Monaco は要らない。 */
 function fakePort(initial: string): EditorTextPort & {
   text: string;
   replace: ReturnType<typeof vi.fn>;
@@ -28,13 +21,11 @@ function fakePort(initial: string): EditorTextPort & {
       port.text = next;
     }),
     sync: vi.fn(),
-    /** 1 行だけの差し替え（F-VIEW-01）。 */
     replaceLine: vi.fn((line: number, next: string) => {
       const lines = port.text.split('\n');
       lines[line] = next;
       port.text = lines.join('\n');
     }),
-    /** 文書の切り替え。どのタブのどの文書で呼ばれたかを覚える。 */
     switchTo: vi.fn((key: number, documentId: string, next: string) => {
       port.text = next;
       port.switched.push({ key, documentId });
@@ -88,20 +79,16 @@ describe('エディターが載っているあいだ', () => {
   });
 
   it('二重に持たない', () => {
-    // `huge.md`（2MB）で 2MB 余計に保持し続けることになる。常駐アプリでは蓄積する。
     setDocumentText('控えとして持っている内容');
     const port = fakePort('マウント前の内容');
     attachEditor(port);
 
-    // マウントした時点で控えは渡してある。ここから先の真実はエディター側だけにある。
     port.text = 'その後の編集';
     detachEditor();
     expect(getDocumentText()).toBe('その後の編集');
   });
 
   it('載せた時点で、開いている文書をエディターへ渡す', () => {
-    // エディターは自分がどのタブのものかを知らない（`attachEditor`）。
-    // 渡さないと、`Ctrl+Shift+V` で入った編集面が空になる。
     setDocumentText('本文', { key: 3, documentId: 'C:/work/a.md' });
     const port = fakePort('');
     attachEditor(port);
@@ -111,7 +98,6 @@ describe('エディターが載っているあいだ', () => {
   });
 
   it('文書ごとにキーを渡す。同じタブでも別のファイルなら別の文書として渡る', () => {
-    // 同じものとして渡すと、Undo で前のファイルの本文が編集面へ入る（N-CMP-03）。
     const port = fakePort('');
     attachEditor(port);
 

@@ -11,7 +11,6 @@ function read(path: string): string {
   return readFileSync(resolve(ROOT, path), 'utf8');
 }
 
-/** Issue フォームの欄の `id` の一覧。 */
 function fieldIds(template: string): string[] {
   return Array.from(read(`.github/ISSUE_TEMPLATE/${template}`).matchAll(/^\s+id: (\S+)$/gmu), (m) => m[1] ?? '');
 }
@@ -40,7 +39,7 @@ describe('不具合報告の URL (F-OS-09)', () => {
     expect(url.searchParams.has('extra')).toBe(false);
   });
 
-  /** クエリの名前は欄の `id` と一致していないと、黙って無視される。 */
+  /** NOTE: クエリの名前がフォームの `id` と一致しないと、通知なく無視される。 */
   it('埋める欄はテンプレートに実在する', () => {
     const ids = fieldIds('bug_report.yml');
     const { searchParams } = new URL(bugReportUrl(INFO));

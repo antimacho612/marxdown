@@ -1,15 +1,3 @@
-<!--
-  @component
-  ファイルツリーの右クリックメニュー（F-NAV-11）。
-
-  対象は「右クリックした項目が選択に含まれていれば選択全体、含まれていなければその 1 件」である（`targetsFor`）。
-  余白で開いたときは基点に対するメニューになる。
-
-  複数選択の間、1 件にしか意味を持たない項目は `aria-disabled` にする。
-  隠すと、同じ位置にあった項目がずれて押し間違える。
-
-  見た目とキー操作はタブの右クリックメニュー（`TabMenu.svelte`）に揃える。
--->
 <script lang="ts">
   import { onMount, tick } from 'svelte';
 
@@ -33,11 +21,9 @@
   import { selection, targetsFor } from './selection.svelte';
 
   interface Props {
-    /** 右クリックした項目。余白なら `null`。 */
     path: string | null;
     x: number;
     y: number;
-    /** 閉じる。`refocus` が false のときはツリーへフォーカスを戻さない（実行した操作に関心が移っているため）。 */
     onclose: (refocus?: boolean) => void;
   }
 
@@ -48,7 +34,6 @@
   interface Item {
     id: string;
     label: string;
-    /** 右端に添えるキー。ツリー内のキーと同じものを出す。 */
     keys?: string;
     disabled?: boolean;
     run: () => void;
@@ -57,7 +42,6 @@
   let panel: HTMLElement;
   let placed = $state<{ left: number; top: number } | null>(null);
 
-  // 開いた時点の対象で固定する。開いている間に選択が変わっても、押した項目の意味を変えない。
   // svelte-ignore state_referenced_locally
   const base = path ?? treeStore.root;
   // svelte-ignore state_referenced_locally
@@ -116,7 +100,6 @@
         keys: 'Ctrl+Shift+Alt+C',
         run: () => void copyPaths(targets.length > 0 ? targets : [base ?? ''], true),
       },
-      // ファイルにはリンク、フォルダと余白には配下の構造。どちらも 1 件にしか意味を持たない。
       file
         ? {
             id: 'copy-link',
@@ -165,21 +148,18 @@
       left: Math.max(EDGE_MARGIN, Math.min(x, globalThis.innerWidth - box.width - EDGE_MARGIN)),
       top: Math.max(EDGE_MARGIN, Math.min(y, globalThis.innerHeight - box.height - EDGE_MARGIN)),
     };
-    // 位置が決まるまでは `visibility: hidden` で、その間の `focus()` は無視される。表示に切り替わってから移す。
     await tick();
     buttons()[0]?.focus();
   });
 
   function activate(item: Item): void {
     if (item.disabled === true) return;
-    // 行内の入力欄を出す操作は、閉じた後のフォーカスを入力欄に譲る。
     const keepFocus = item.id === 'new-file' || item.id === 'new-folder' || item.id === 'rename';
     onclose(!keepFocus && item.id !== 'delete');
     item.run();
   }
 
   function onKeydown(event: KeyboardEvent): void {
-    // ツリーのキー操作へ渡さない。
     event.stopPropagation();
     switch (event.key) {
       case 'Escape': {
@@ -255,7 +235,6 @@
 </div>
 
 <style>
-  /* 見た目はタブの右クリックメニュー（`TabMenu.svelte`）とハンバーガーメニューに揃える。 */
   .mx-emenu {
     position: fixed;
     z-index: 40;

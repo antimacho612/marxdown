@@ -1,16 +1,4 @@
-<!--
-@component
-小さな図記号。
-
-一覧の項目に添える用途だけを想定している。
-`CloseIcon` / `ChevronIcon` を別に持っているのは、あちらが「操作そのもの」の印であり、大きさと線幅を呼び出し側の都合で動かさないためである。
-
-線は 1.5px で固定する（13px の本文の隣に置いたとき、文字の太さと釣り合う）。
-色は `currentColor` から取り、状態ごとの塗り分けは CSS 側に任せる。
--->
-
 <script module lang="ts">
-  /** 使える図記号。ここに無いものを増やす前に、その一覧に図記号が要るかを先に決める。 */
   export type IconName =
     | 'appearance'
     | 'preview'
@@ -26,18 +14,11 @@
 <script lang="ts">
   interface Props {
     name: IconName;
-    /** 一辺の長さ（px）。 */
     size?: number;
   }
 
   const { name, size = 16 }: Props = $props();
 
-  /**
-   * 16 の格子で描く。
-   *
-   * `fill` を使うのは「外観」の半月だけで、残りはすべて線である。
-   * 塗りと線が混ざると、同じ一覧に並べたときに重さが揃わない。
-   */
   const PATHS: Record<IconName, string> = {
     appearance: 'M8 2.2a5.8 5.8 0 1 0 0 11.6 5.8 5.8 0 1 0 0-11.6',
     preview:
@@ -58,7 +39,6 @@
 <svg class="mx-icon" viewBox="0 0 16 16" width={size} height={size} aria-hidden="true" focusable="false">
   <path d={path} fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
   {#if name === 'appearance'}
-    <!-- 半分だけ塗って「ライトとダークの切り替え」を表す。線だけでは円と区別が付かない。 -->
     <path d="M8 2.2a5.8 5.8 0 0 0 0 11.6Z" fill="currentColor" stroke="none" />
   {/if}
 </svg>

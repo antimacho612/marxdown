@@ -11,7 +11,6 @@ import {
   stepHistory,
 } from './history';
 
-/** タブ 1 枚ぶんの履歴を見る。タブをまたぐ場合だけ別のキーを使う。 */
 const TAB = 1;
 
 beforeEach(() => {
@@ -43,14 +42,11 @@ describe('リンク遷移の履歴 (F-NAV-07)', () => {
     expect(stepHistory(TAB, 1, 0)?.path).toBe('b.md');
   });
 
-  /** F-NAV-07。スクロール位置も一緒に戻す。 */
   it('離れる直前のスクロール位置を憶えていて、戻ると返す', () => {
     pushHistory(TAB, 'a.md', 0);
-    // a.md を 1200px スクロールしたところで b.md へ移動した
     pushHistory(TAB, 'b.md', 1200);
 
     expect(stepHistory(TAB, -1, 300)?.scrollTop).toBe(1200);
-    // 戻る直前の b.md の位置も記録してある。進み直せば戻ってくる
     expect(stepHistory(TAB, 1, 0)?.scrollTop).toBe(300);
   });
 
@@ -83,7 +79,6 @@ describe('リンク遷移の履歴 (F-NAV-07)', () => {
     expect(historySnapshot(TAB).cursor).toBe(1);
   });
 
-  /** 常駐アプリ（ADR-0007）なので、際限なく伸びない。 */
   it('上限を超えたぶんは古いほうから捨てる', () => {
     for (let i = 0; i < 80; i++) pushHistory(TAB, `${i}.md`, 0);
 
@@ -100,7 +95,6 @@ describe('タブごとに分かれる', () => {
     pushHistory(1, 'b.md', 0);
     pushHistory(2, 'x.md', 0);
 
-    // タブ 2 は 1 枚目を開いただけなので戻れない。
     expect(canGoBack(2)).toBe(false);
     expect(canGoBack(1)).toBe(true);
     expect(stepHistory(1, -1, 0)?.path).toBe('a.md');

@@ -17,7 +17,6 @@ describe('縦罫線の色の引き継ぎ', () => {
     expect(memory.restore([100, 120], [80, RED])).toEqual([RED, 120]);
   });
 
-  /** 1 打鍵ごとに反映されるため、打ち直しの途中でストアから色付きの項目が消える。 */
   it('打ち直しの途中で桁が変わっても、元の桁に戻れば色も戻る', () => {
     const memory = createRulerMemory();
     let current: Ruler[] = [80, RED];

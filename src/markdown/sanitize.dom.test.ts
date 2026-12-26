@@ -1,15 +1,9 @@
 // @vitest-environment jsdom
-/**
- * サニタイズの回帰テスト（ADR-0006 / N-SEC-01）。
- *
- * 中心ユースケースが「LLM が生成した、自分が書いていないファイルを開く」である以上、ここは攻撃者が書いた Markdown を前提に書く。
- */
 import { describe, expect, it } from 'vitest';
 
 import { render } from './pipeline';
 import { sanitize } from './sanitize';
 
-/** 実際の経路と同じ順序で通す（markdown-it → DOMPurify）。 */
 function pipeline(markdown: string): string {
   return sanitize(render(markdown).html);
 }
@@ -39,8 +33,6 @@ describe('スクリプト実行経路を塞ぐ', () => {
   });
 
   it('Markdown 記法の javascript: リンクはリンクにすらならない', () => {
-    // markdown-it 自身の validateLink が先に除外する（Layer 2）。
-    // 結果はリンクではなく素のテキストになる。
     const out = pipeline('[click](javascript:alert(1))');
     expect(out).not.toContain('<a');
     expect(out).not.toContain('href');
@@ -66,8 +58,6 @@ describe('スクリプト実行経路を塞ぐ', () => {
   it.each([['weird://payload'], ['ftp://example.com/a'], ['cid:x'], ['sms:+81'], ['callto:x']])(
     '許可していないスキームを落とす: %s',
     (href) => {
-      // ftp / cid / sms / callto は DOMPurify の既定では通る。
-      // こちらの許可リストのほうが狭いことを固定しておく。
       const out = pipeline(`<a href="${href}">x</a>`);
       expect(out).not.toContain(href);
     },
@@ -111,8 +101,6 @@ describe('正当な内容は壊さない', () => {
     ['親階層', '../assets/a.png'],
     ['エンコード済み', 'img/%E3%81%82.png'],
   ])('相対パスの画像を残す: %s', (_name, href) => {
-    // resolve_asset が後でスコープ検証する（N-SEC-05）。
-    // ここで除去すると、最も普通の書き方の画像が全部消える。
     const out = pipeline(`![alt](${href})`);
     expect(out).toContain(href);
     expect(out).not.toContain('data-mx-blocked');
@@ -161,7 +149,6 @@ describe('リンクの後処理', () => {
   });
 
   it('落とした参照に痕跡を残す', () => {
-    // 痕跡を残さずに消すと「なぜ表示されないのか」が分からなくなる
     expect(pipeline('<img src="ftp://example.com/a.png">')).toContain('data-mx-blocked');
   });
 
@@ -172,7 +159,6 @@ describe('リンクの後処理', () => {
   });
 
   it('srcset の候補が全滅したら属性ごと落として痕跡を残す', () => {
-    // ftp: は DOMPurify 自身は除去しない（こちらの許可リストのほうが狭い）ため、フックまで値が届くことを確認できる
     const out = pipeline('<img src="a.png" srcset="ftp://example.com/a.png 1x, ftp://example.com/b.png 2x">');
     expect(out).not.toContain('srcset=');
     expect(out).toContain('data-mx-blocked');
@@ -181,7 +167,6 @@ describe('リンクの後処理', () => {
 
 describe('input は 1 つも通さない (F-VIEW-01)', () => {
   it('タスクリストのチェックボックスは span で出る', () => {
-    // タスクリストは `<input>` を出さないため、`<input>` に例外を設ける理由が無い（`markdown/plugins/task-list.ts`）。
     const out = pipeline('- [ ] 未完了\n- [x] 完了\n');
     expect(out).not.toContain('<input');
     expect(out).toContain('role="checkbox"');
@@ -202,8 +187,6 @@ describe('input は 1 つも通さない (F-VIEW-01)', () => {
   });
 
   it('生 HTML の span は残るが、行が対応しなければ操作しても何も起きない', () => {
-    // 除去する理由が無い span を除去すると、本文の普通の記述まで消える。
-    // 押しても何も起きないことは `features/preview/task.ts` と `document/task.ts` が担保する。
     expect(pipeline('<span class="mx-task" role="checkbox"></span>')).toContain('mx-task');
   });
 
@@ -223,7 +206,6 @@ describe('本文中の style タグをプレビューへ閉じ込める (issue #
   });
 
   it('文書の先頭に置いても消えない', () => {
-    // <style> が本文の先頭だと、DOMParser のフルドキュメント解析で head 側へ回されて消える（FORCE_BODY で防ぐ）。
     const out = pipeline('<style>ol { color: red; }</style>\n\n見出し\n');
     expect(out).toContain('@scope (#mx-preview)');
     expect(out).toContain('ol { color: red; }');
@@ -261,7 +243,6 @@ describe('GitHub 由来の拡張記法を壊さない', () => {
   });
 
   it('Alerts のアイコン SVG が SVG プロファイルを通る', () => {
-    // USE_PROFILES に svg が入っていないと、ここで path ごと消える。
     expect(pipeline('> [!WARNING]\n> 本文\n')).toContain('<path');
   });
 

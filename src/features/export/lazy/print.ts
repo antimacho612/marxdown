@@ -1,22 +1,10 @@
-/**
- * PDF の書き出し（F-VIEW-18）。
- *
- * 描いた本文を印刷専用の要素に入れてウィンドウに置き、`@media print` でそれ以外を隠してから書き出す（Windows は WebView2 の `PrintToPdf`、Linux は WebKitGTK の印刷操作）。
- * 画面の `#mx-preview` は使わない。印刷のあいだも画面の見た目を変えないためである。
- * 配色は常に明るい既定配色にする。
- */
 import { getPlatform, type CoreError } from '@/platform';
 
 import { lightTokens } from './css';
 
 const HOST_ID = 'mx-print';
 
-/**
- * 印刷のあいだだけ置く規則。
- *
- * 画面の `body` は grid で、面の内側がスクロールする。そのままでは 1 ページ目で切れる。
- * 画像・図・数式はページをまたぐと読めないため分割させない。コードブロックと表は長くなりうるため分割を許す。
- */
+/** ページをまたぐと読めない画像・図・数式は分割させない。 */
 const PRINT_CSS = `
 @media screen {
   #${HOST_ID} { display: none !important; }
@@ -30,14 +18,11 @@ const PRINT_CSS = `
 }
 `;
 
-/** 印刷ダイアログに渡したまま残している印刷用の要素の片付け。次の書き出しの前に呼ぶ。 */
 let pendingCleanup: (() => void) | null = null;
 
 /**
- * 描いた本文を PDF に書き出す。保存先のパスを返し、取り消されたら `null`。
- *
- * `body` の子は印刷用の要素へ移される。
- * 直接書き出せない環境（macOS / dev:web）では印刷ダイアログを出し、`null` を返す。
+ * 保存先のパスを返す。
+ * 取り消された場合と、印刷ダイアログで代用する環境（macOS / dev:web）では `null` を返す。
  */
 export async function printToPdf(
   body: HTMLElement,
@@ -49,7 +34,6 @@ export async function printToPdf(
 
   const host = document.createElement('div');
   host.id = HOST_ID;
-  // 表の見た目などの属性は写す。配色（`data-mx-theme`）と倍率は写さない。
   for (const attribute of surface.attributes) {
     if (attribute.name === 'id' || attribute.name === 'style' || attribute.name === 'data-mx-theme') continue;
     host.setAttribute(attribute.name, attribute.value);
@@ -75,9 +59,7 @@ export async function printToPdf(
       return await getPlatform().exportPdf(suggested);
     } catch (e) {
       if (!isUnsupported(e)) throw e;
-      // 印刷ダイアログは閉じるのを待たずに戻る（macOS）。
-      // 印刷が終わる前に片付けると、別の内容が印刷される。
-      // 画面では `@media screen` で隠れているため、次の書き出しまで残す。
+      // NOTE: macOS の印刷ダイアログは閉じるのを待たずに戻るため、次の書き出しまで残す。
       printing = true;
       pendingCleanup = cleanup;
       await getPlatform().printDialog();
@@ -88,12 +70,11 @@ export async function printToPdf(
   }
 }
 
-/** 画像の読み込みを待つ。読めない画像は代替表示のまま印刷されるだけなので、失敗は無視する。 */
 async function settle(img: HTMLImageElement): Promise<void> {
   try {
     await img.decode();
   } catch {
-    // 上記のとおり無視する。
+    // デコードできない画像は、読み込めないまま印刷する。
   }
 }
 

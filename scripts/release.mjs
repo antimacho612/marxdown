@@ -1,20 +1,5 @@
 #!/usr/bin/env node
-/**
- * 版の番号と変更履歴を扱うリリース用のスクリプト。
- *
- * 版の番号は `package.json` を唯一の情報源とする。
- * `tauri.conf.json` は `"../package.json"` を参照するため書き換えない。
- * `Cargo.toml` / `Cargo.lock` は `--version` の出力に使われるため、ここで同期する。
- *
- * ```bash
- * pnpm release bump 0.2.0                              # 版を上げ、CHANGELOG の Unreleased を 0.2.0 の節にする
- * node scripts/release.mjs check v0.2.0                # タグと版・CHANGELOG・公開鍵が揃っているか（CI 用）
- * node scripts/release.mjs notes 0.2.0                 # CHANGELOG の 0.2.0 の節と release-notes/0.2.0.md から Release の本文を作り、標準出力へ
- * node scripts/release.mjs notes 0.2.0 --preview v0.2.0-beta.1  # macOS / Linux のプレビューの pre-release へ誘導する（CI 用）
- * node scripts/release.mjs title 0.2.0                 # Release のタイトルを標準出力へ（CI 用）
- * node scripts/release.mjs manifest 0.2.0 <dir> <out>  # updater が読む latest.json を書く（CI 用）
- * ```
- */
+/** `Cargo.toml` / `Cargo.lock` の版は `--version` の出力に使われるため、`package.json` に合わせる（ADR-0024）。 */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,11 +42,6 @@ function today() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/**
- * `release-notes/<版>.md` を読む。pre-release とファイルの無い版は `null`。
- *
- * NOTE: pre-release の本文は Unreleased から作るため、版ごとのファイルを持たない。
- */
 function readHighlights(version) {
   if (isPrerelease(version)) return null;
   const path = PATHS.releaseNotes(version);
@@ -81,7 +61,6 @@ function requireVersion(version) {
 function bump(version) {
   requireVersion(version);
 
-  // pre-release では Unreleased を確定させない（`isPrerelease`）。
   if (!isPrerelease(version)) {
     writeFileSync(PATHS.changelog, finalizeChangelog(read(PATHS.changelog), version, today()));
     if (!existsSync(PATHS.releaseNotes(version))) {
@@ -119,13 +98,12 @@ function check(tag) {
   if (conf.version !== '../package.json') {
     errors.push(`tauri.conf.json の version が "../package.json" ではなく ${conf.version} である`);
   }
-  // 公開鍵が空のまま配ると、その版の updater はどの署名も検証できず、以後の更新を受け取れなくなる。
+  // NOTE: 公開鍵が空の版を配ると、その版の updater は以後の更新を受け取れなくなる。
   if (!conf.plugins?.updater?.pubkey) errors.push('tauri.conf.json の plugins.updater.pubkey が空である');
 
   const section = isPrerelease(version) ? 'Unreleased' : version;
   if (!sectionBody(read(PATHS.changelog), section)) errors.push(`CHANGELOG.md に ${section} の節が無いか、空である`);
 
-  // 安定版の Release は下書きのまま公開できる形で作る。英語の本文は CHANGELOG から作れないため、書いてあることを求める。
   if (!isPrerelease(version)) {
     if (existsSync(PATHS.releaseNotes(version))) {
       try {
@@ -179,8 +157,7 @@ function manifest(version, bundleDir, out) {
   const fileName = readdirSync(bundleDir).find((f) => f.endsWith(`_${version}_x64-setup.exe`));
   if (!fileName) throw new Error(`${bundleDir} に ${version} のインストーラが無い。`);
 
-  // 署名が無いのは、ビルドに署名鍵が渡っていないときである。
-  // 署名の無い latest.json を公開すると、利用者の updater が検証に失敗し続ける。
+  // NOTE: 署名の無い latest.json を公開すると、利用者の updater が検証に失敗し続ける。
   const signature = read(join(bundleDir, `${fileName}.sig`)).trim();
 
   const notesText = sectionBody(read(PATHS.changelog), isPrerelease(version) ? 'Unreleased' : version) ?? '';

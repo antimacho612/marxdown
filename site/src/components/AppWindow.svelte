@@ -1,8 +1,3 @@
-<!--
-  アプリのウィンドウの見本。画像ではなく HTML で組み、アプリの `tokens.css` / `preview.css` で塗る。
-  状態（表示モード・開いているタブ・エクスプローラー）は `data-*` 属性で持ち、`client/` のスクリプトが書き換える。
-  中身は本文と同じ内容の繰り返しになるため、支援技術からは隠す。
--->
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
@@ -12,15 +7,12 @@
   interface Props {
     ctx: PageContext;
     docs: WindowDoc[];
-    /** 最初から開いているタブ。並びは `docs` と同じ。 */
     open?: string[];
     active?: string;
     mode?: WindowMode;
     tree?: TreeItem[];
-    /** 論理上の大きさ。表示する幅に合わせて `zoom` で縮める（`client/scale.ts`）。 */
     width?: number;
     height?: number;
-    /** 幅を詰めてよい下限。これより狭い場所では縮めて表示する。 */
     scaleMin?: number;
     class?: string;
     id?: string;

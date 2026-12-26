@@ -4,12 +4,6 @@ import { defineConfig } from 'vite';
 
 import { CACHE_DIR, pages, sharedConfig } from './build/plugin';
 
-/**
- * 紹介サイト（GitHub Pages）のビルド設定。
- *
- * ページは Svelte コンポーネントをビルド時に HTML へ変換したもので、Svelte のランタイムは配信しない。
- * 動きは `src/client/` のスクリプトが担う。
- */
 const shared = sharedConfig();
 
 export default defineConfig({

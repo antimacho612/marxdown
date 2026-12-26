@@ -1,10 +1,5 @@
-/**
- * 英語の UI 文言。キーの構成は `ja/core.ts` に合わせる。
- * 表記の規則は `design/conventions/02-ui-wording.md` の「英語」の節にある。
- */
 import type { Messages } from '../types';
 
-/** 対象（パスや名前）が分かっていれば `本文: 対象` の形にし、空なら本文だけを返す（`ja/core.ts` と同じ）。 */
 function withSubject(message: string, subject: string): string {
   return subject === '' ? message : `${message}: ${subject}`;
 }

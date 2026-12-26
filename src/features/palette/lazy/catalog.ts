@@ -1,38 +1,14 @@
-/**
- * コマンドの見せ方（名前とキー）。ラベルの唯一の置き場所。
- *
- * 実体の表（`id → run`）は `app/commands.ts` にあり、こちらは「人に見せる側」だけを持つ。
- * 分けてあるのは、実体がクリティカルパスに含まれる一方で（キーを押した瞬間に必要）、ラベルはパレットかメニューを開くまで不要なためである。
- *
- * コマンドパレットとハンバーガーメニューが同じ表を読む。
- * メニューは並べる順と区切りを決めるだけで、名前はここから取る（`features/menu/lazy/items.ts`）。
- *
- * 状態で変わる名前は関数で持つ。行き先を言うほうが、押した結果を事前に判断できる（「編集する」/「プレビューに戻る」）。
- */
 import { viewStore } from '@/features/view';
 import { t } from '@/i18n';
 import { isCommandListed, type CommandId } from '@/lib/commands';
 
-/** 1 つのコマンドの見せ方。 */
 export interface CommandEntry {
   id: CommandId;
-  /** 表示名。状態で変わるものだけ関数で渡す。 */
   label: string | (() => string);
-  /**
-   * 英語で検索するための語。表示はしない。
-   *
-   * ラベルが日本語しか無いため、`file` や `save` と打つと 1 件も出てこない。
-   * id（`document.open`）を照合しても「ファイルを開く」に `file` は含まれず届かないので、呼び名として使われる語をここに並べる。
-   *
-   * 表示しないため `i18n/` には置かない。あちらは人に見せる文言の置き場所である。
-   * 省略できない形にしてあり、書き漏らしは `catalog.test.ts` が検出する。
-   */
   keywords: string;
-  /** 右端に出すキー。割り当てが無いものは省く。 */
   shortcut?: string;
 }
 
-/** 表示できる形にしたコマンド 1 つ。`keywords` はパレットの照合にだけ使い、表示しない。 */
 export interface ResolvedCommand {
   id: CommandId;
   label: string;
@@ -40,14 +16,6 @@ export interface ResolvedCommand {
   shortcut?: string;
 }
 
-/**
- * すべてのコマンド。
- *
- * ここに無いコマンドはパレットに出ない。
- * パレットは「すべての機能への到達手段」であり、抜けているとキーを知っている人にしか使えない機能になる。
- *
- * 並びは `app/commands.ts` の実体の表に合わせてある。突き合わせるときに目で追える。
- */
 export const COMMAND_CATALOG: CommandEntry[] = [
   { id: 'document.new', label: t.menu.new, keywords: 'new file document create', shortcut: 'Ctrl+N' },
   { id: 'document.open', label: t.menu.open, keywords: 'open file document', shortcut: 'Ctrl+O' },
@@ -71,7 +39,6 @@ export const COMMAND_CATALOG: CommandEntry[] = [
   { id: 'history.back', label: t.history.back, keywords: 'back history navigate', shortcut: 'Alt+←' },
   { id: 'history.forward', label: t.history.forward, keywords: 'forward history navigate', shortcut: 'Alt+→' },
 
-  // ペインとビューは意味が違う（`app/commands.ts`）。ラベルもそれに合わせる。
   {
     id: 'pane.toggleLeft',
     label: () => (viewStore.panes.left.open ? t.pane.hideExplorer : t.pane.showExplorer),
@@ -153,28 +120,16 @@ export const COMMAND_CATALOG: CommandEntry[] = [
   { id: 'app.quit', label: t.menu.quit, keywords: 'quit exit close app', shortcut: 'Ctrl+Q' },
 ];
 
-/**
- * いま実行できるコマンドだけを、表示できる形にして返す。
- *
- * 押しても何も起きない項目は並べない（Principle 3）。判定は `isListed` が唯一の根拠であり、メニューとパレットで結論がずれない（`app/commands.ts`）。
- *
- * 対象を取るコマンド（`document.openPath` / `tab.select`）は `COMMAND_CATALOG` に載せていない。
- * 引数を渡す経路が別にあり（最近開いたファイルの 1 件 / `Ctrl+1`〜`9`）、一覧からは実行できない。
- *
- * パレット自身（`palette.open`）は載せてある。ハンバーガーメニューから辿れる必要があるためで、パレットの中では呼び出し側が外す。
- */
 export function listedCommands(): ResolvedCommand[] {
   return COMMAND_CATALOG.filter((entry) => isCommandListed(entry.id)).map(resolve);
 }
 
-/** その 1 つを表示できる形にする。メニューが並べる順を決めるときに使う。 */
 export function resolve(entry: CommandEntry): ResolvedCommand {
   const label = typeof entry.label === 'function' ? entry.label() : entry.label;
   const shown = { id: entry.id, label, keywords: entry.keywords };
   return entry.shortcut === undefined ? shown : { ...shown, shortcut: entry.shortcut };
 }
 
-/** id から引く。メニューが自分の並びでラベルを取るのに使う。 */
 export function commandEntry(id: CommandId): CommandEntry | undefined {
   return COMMAND_CATALOG.find((entry) => entry.id === id);
 }

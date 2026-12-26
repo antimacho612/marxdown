@@ -1,15 +1,3 @@
-/**
- * タブ（F-NAV-01, 02）。
- *
- * ここでしか確かめられないのは 2 つである。
- *
- * 1 つは argv 転送がタブを増やすこと。
- * 単一インスタンスの 2 回目の起動（`forwardOpen`）は実際のプロセスを起動しないと再現できず、Vitest 側はプラットフォームをモックしている。
- *
- * もう 1 つはキーの競合である。
- * `Ctrl+W` はブラウザではウィンドウを閉じるキー、`Ctrl+Tab` はフォーカス移動のキーで、どちらも既定動作を止めないとウィンドウごと閉じる。
- * アプリのグローバルキーとエディターのキーバインドが同じキーを奪い合っていないことは、実際のキーイベントを流さないと確かめられない（`e2e/README.md`）。
- */
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
@@ -18,37 +6,24 @@ import { Key } from 'webdriverio';
 import { editorText, enterEditMode, openViaForward, typeAtEnd } from '../helpers/app';
 import { WORK_DIR, WORK_DOC, writeFile } from '../helpers/fixtures';
 
-/**
- * もう 1 枚開くための別ファイル。作業ファイルと同じ場所に置く。
- *
- * `beforeSession` が作り直すのは `doc.md` の 1 枚だけなので（`helpers/fixtures.ts`）、こちらはこの spec が作る。
- */
 const SECOND_DOC = WORK_DOC.replace('doc.md', 'second.md');
 
-/**
- * 下の階層に置くファイル。クイックオープンが再帰していることを見るために使う。
- * ファイルツリーは 1 階層しか読まないので、これはツリーには出てこない。
- */
 const NESTED_DOC = path.join(WORK_DIR, 'nested', 'buried.md');
 
-/** タブの枚数。1 枚でもタブは表示される。 */
 async function tabCount(): Promise<number> {
   return browser.execute(() => document.querySelectorAll('.mx-tab').length);
 }
 
-/** タブの名前。 */
 async function tabNames(): Promise<string[]> {
   return browser.execute(() =>
     [...document.querySelectorAll('.mx-tab__name')].map((element) => element.textContent ?? ''),
   );
 }
 
-/** いま選ばれているタブの名前。 */
 async function activeTabName(): Promise<string> {
   return browser.execute(() => document.querySelector('.mx-tab--active .mx-tab__name')?.textContent ?? '');
 }
 
-/** 各タブの中心座標。ドラッグの始点と終点に使う。 */
 async function tabCenters(): Promise<{ x: number; y: number }[]> {
   return browser.execute(() =>
     [...document.querySelectorAll('.mx-tab__label')].map((element) => {
@@ -58,32 +33,27 @@ async function tabCenters(): Promise<{ x: number; y: number }[]> {
   );
 }
 
-/** レフトペインが閉じていれば開く。開閉は永続化されるため、トグルでは状態が定まらない。 */
 async function openLeftPane(): Promise<void> {
   const open = await browser.execute(() => document.querySelector('.mx-leftpane') !== null);
   if (!open) await browser.keys([Key.Control, Key.Shift, 'b']);
 }
 
-/** ファイルツリーに並んでいる名前。 */
 async function treeNames(): Promise<string[]> {
   return browser.execute(() =>
     [...document.querySelectorAll('.mx-tree__name')].map((element) => element.textContent ?? ''),
   );
 }
 
-/** パレットに並んでいる名前（コマンド名 / ファイル名）。 */
 async function paletteNames(): Promise<string[]> {
   return browser.execute(() =>
     [...document.querySelectorAll('.mx-palette__text')].map((element) => element.textContent ?? ''),
   );
 }
 
-/** ステータスバーの文言。倍率やモードが出る。 */
 async function statusBarText(): Promise<string> {
   return browser.execute(() => document.querySelector('.mx-statusbar')?.textContent ?? '');
 }
 
-/** ステータスバーに出ているフルパス。無題の文書では項目ごと無いので空になる。 */
 async function statusBarPath(): Promise<string> {
   return browser.execute(() => document.querySelector('.mx-statusbar__path')?.textContent ?? '');
 }
@@ -95,13 +65,11 @@ describe('タブ', () => {
   });
 
   it('1 枚でもタブを出す', async () => {
-    // 枚数で表示が切り替わらない。
     expect(await tabNames()).toEqual(['doc.md']);
     expect(await activeTabName()).toBe('doc.md');
   });
 
   it('フルパスはステータスバーに出る', async () => {
-    // タブが持つのはファイル名だけで、どの場所のファイルかはここにしか無い。
     expect(await statusBarPath()).toBe(WORK_DOC);
   });
 
@@ -148,7 +116,6 @@ describe('タブ', () => {
       timeout: 10_000,
       timeoutMsg: 'Ctrl+W で閉じられなかった',
     });
-    // ウィンドウは閉じていない（ブラウザ既定の「ウィンドウを閉じる」を止められている）。
     expect(await activeTabName()).toBe('second.md');
   });
 
@@ -163,16 +130,8 @@ describe('タブ', () => {
   });
 });
 
-/**
- * タブごとの Undo。
- *
- * エディターが 1 つのモデルを使い回していると、ここで前の文書の本文が編集面へ入る。
- * そのまま保存すればファイル全体が別物になる（N-CMP-03）。
- * モデルはタブごとに分かれている必要があり、それを確かめられるのは実際の Monaco だけである。
- */
 describe('タブごとの Undo', () => {
   it('別のタブで Undo しても、他のファイルの本文が入らない', async () => {
-    // doc.md を編集する。
     await enterEditMode();
     await typeAtEnd('ZZZ');
     await browser.waitUntil(
@@ -186,7 +145,6 @@ describe('タブごとの Undo', () => {
       },
     );
 
-    // second.md のタブへ移り、そこで Undo する。並び順に依存しないよう位置を見てから押す。
     const names = await tabNames();
     await browser.keys([Key.Control, String(names.indexOf('second.md') + 1)]);
     await browser.waitUntil(async () => (await activeTabName()) === 'second.md', {
@@ -198,21 +156,14 @@ describe('タブごとの Undo', () => {
 
     const text = await editorText();
     expect(text).toContain('2 枚目');
-    // doc.md の本文も、そこへ打った文字も入ってこない。
     expect(text).not.toContain('本文です。');
     expect(text).not.toContain('ZZZ');
   });
 });
 
-/**
- * 並べ替え（F-NAV-02）。
- *
- * ポインタでドラッグする経路は、実際のイベントでしか検証できない。
- * HTML5 の drag イベントは使えず（`disable_drag_drop_handler()` を呼べないため）、ここで確かめているのは「ポインタの捕捉と、並びの差し替えが実機で成立すること」である。
- */
+/** NOTE: `disable_drag_drop_handler()` を呼べず HTML5 の drag イベントは使えないため、ポインタで並べ替える。 */
 describe('タブの並べ替え', () => {
   it('押せば、そのタブが表示される', async () => {
-    // 並べ替えのため、押したときの経路はポインタイベントを通る。
     const names = await tabNames();
     const current = await activeTabName();
     const other = names.findIndex((name) => name !== current);
@@ -235,7 +186,7 @@ describe('タブの並べ替え', () => {
       .action('pointer')
       .move({ x: Math.round(from.x), y: Math.round(from.y) })
       .down()
-      // しきい値（6px）を超えるまでは動かないので、まず少しだけ動かす。
+      // しきい値（6px）を超えるまでは動かないため、先に少しだけ動かす。
       .move({ x: Math.round(from.x) + 20, y: Math.round(from.y) })
       .move({ x: Math.round(to.x) + 20, y: Math.round(to.y) })
       .up()
@@ -252,12 +203,6 @@ describe('タブの並べ替え', () => {
   });
 });
 
-/**
- * コマンドパレット（`Ctrl+Shift+P` / F-NAV-06）。
- *
- * ここでしか確かめられないのは 2 つである。
- * 遅延チャンク（`palette-*.js`）が実際のビルドで読み込まれること、`Ctrl+Shift+P` が WebView 既定の動作に奪われていないことである。
- */
 describe('コマンドパレット', () => {
   it('Ctrl+Shift+P で開き、コマンドが並ぶ', async () => {
     await browser.keys([Key.Control, Key.Shift, 'p']);
@@ -272,8 +217,6 @@ describe('コマンドパレット', () => {
   });
 
   it('打つと絞り込まれ、Enter で実行される', async () => {
-    // 「拡大」を絞り込んで実行する。倍率はステータスバーに出るので、外から結果が見える。
-    // 倍率は `state.json` に保存されるため、絶対値ではなく変わったことを見る。
     const before = await statusBarText();
 
     await browser.keys('拡大');
@@ -287,7 +230,6 @@ describe('コマンドパレット', () => {
       { timeout: 10_000, timeoutMsg: 'パレットから実行しても倍率が変わらなかった' },
     );
 
-    // 次の実行に影響を残さない。
     await browser.keys([Key.Control, '0']);
   });
 
@@ -300,20 +242,12 @@ describe('コマンドパレット', () => {
   });
 });
 
-/**
- * ファイルツリー（F-NAV-03）。
- *
- * ここでしか確かめられないのは Rust の `list_dir` を通す経路である。
- * Vitest 側はプラットフォームをモックしており、スコープ検証（N-SEC-05）も除外も通っていない。
- */
 describe('ファイルツリー', () => {
   it('表示中のファイルのフォルダを開くと、その隣が並ぶ', async () => {
-    // 開閉は `state.json` に永続化される。
-    // 前回の実行で開いたままのことがあるため、トグルではなく「閉じていたら開く」にする。
     await openLeftPane();
 
     // NOTE: ファイルを開いただけでは基点が決まらない（F-NAV-03）。
-    // 「フォルダを開く」はネイティブダイアログを通るため、ダイアログを使わない空状態の導線から基点を決める。
+    // 「フォルダを開く」はネイティブダイアログを通るため、空状態の導線から決める。
     await browser.waitUntil(
       () =>
         browser.execute(() => {
@@ -333,7 +267,6 @@ describe('ファイルツリー', () => {
       { timeout: 20_000, timeoutMsg: 'ファイルツリーが出なかった' },
     );
 
-    // 作業ディレクトリのファイルが並ぶ（`beforeSession` が作る `doc.md` と、この spec が作った `second.md`）。
     const names = await treeNames();
     expect(names).toContain('second.md');
   });
@@ -346,8 +279,7 @@ describe('ファイルツリー', () => {
       if (item instanceof HTMLElement) item.click();
     });
 
-    // 枚数ではなく表示中のタブが変わるのを待つ。
-    // 枚数は既に条件を満たしていることがあり、その場合は読み込みを待たずに次へ進んでしまう。
+    // NOTE: 枚数は既に条件を満たしていることがあるため、表示中のタブが変わるのを待つ。
     await browser.waitUntil(
       async () => {
         const name = await activeTabName();
@@ -358,7 +290,6 @@ describe('ファイルツリー', () => {
   });
 
   it('Ctrl+Shift+E でツリーへフォーカスが移る', async () => {
-    // 「出してフォーカスする」であって、トグルではない。
     await browser.keys([Key.Control, Key.Shift, 'e']);
 
     await browser.waitUntil(
@@ -368,13 +299,6 @@ describe('ファイルツリー', () => {
   });
 });
 
-/**
- * クイックオープン（`Ctrl+P` / F-NAV-05）。
- *
- * ここでしか確かめられないのは Rust の `list_files` を通す経路である。
- * 再帰・除外・スコープ検証（N-SEC-05）は Vitest 側のモックでは通らない。
- * `Ctrl+P` が WebView 既定の印刷に奪われていないことも、実際のキーでしか確認できない。
- */
 describe('クイックオープン', () => {
   before(() => {
     mkdirSync(path.dirname(NESTED_DOC), { recursive: true });

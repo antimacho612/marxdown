@@ -8,13 +8,8 @@ import { installLinkHandler } from './links';
 
 const original = getPlatform();
 
-/**
- * 開く先。モジュールのモックではなく、注入する関数をそのまま観測する（`installLinkHandler` は `document` を参照しないため）。
- * 引数の形は `bootstrap.ts` が `openPath` へ渡すものに合わせてある。
- */
 const openPathSpy = vi.fn((_path: string, _options: { anchor?: string }) => Promise.resolve(null));
 
-/** 別ウィンドウで開く先（F-OPEN-06 / `Shift+Click`）。こちらも注入する関数をそのまま観測する。 */
 const openInNewWindowSpy = vi.fn((_path: string) => {});
 
 interface Spies {
@@ -44,7 +39,6 @@ beforeEach(() => {
   openInNewWindowSpy.mockClear();
   document.body.innerHTML = '<div id="mx-preview"></div>';
   container = document.querySelector('#mx-preview') as HTMLElement;
-  // 実アプリで `bootstrap.ts` が繋ぐ配線を、ここでも同じ形で組み立てる。
   dispose = installLinkHandler(container, {
     currentPath: () => documentStore.meta?.path ?? '',
     open: (path, anchor) => void openPathSpy(path, anchor === undefined ? {} : { anchor }),
@@ -98,10 +92,6 @@ describe('リンククリックの分岐', () => {
     expect(openPathSpy).toHaveBeenCalledWith('C:\\work\\docs\\../README.md', {});
   });
 
-  /**
-   * `#` 以降はパスの一部ではない。付けたまま Rust へ渡すと not-found になる。
-   * 開いた後の着地点として分けて渡す（F-VIEW-05 / F-VIEW-07）。
-   */
   it('アンカー付きの Markdown リンクは、パスと着地点に分けて渡す', () => {
     click('<a href="./other.md#section">other</a>');
 
@@ -119,7 +109,6 @@ describe('リンククリックの分岐', () => {
     expect(openPathSpy).not.toHaveBeenCalled();
   });
 
-  /** ブラウザの慣習に合わせた導線（F-OPEN-06）。 */
   it('Shift+Click は別ウィンドウで開く (F-OPEN-06)', () => {
     container.innerHTML = '<a href="./other.md">other</a>';
     container.querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
@@ -128,10 +117,6 @@ describe('リンククリックの分岐', () => {
     expect(openPathSpy).not.toHaveBeenCalled();
   });
 
-  /**
-   * 別ウィンドウへ渡せるのはパスだけである。
-   * 起動時に開くファイルへ節を指定する経路が無く（`marxdown foo.md#section` は無い）、アンカーは落ちる。
-   */
   it('Shift+Click ではアンカーを渡さない', () => {
     container.innerHTML = '<a href="./other.md#section">other</a>';
     container.querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
@@ -139,7 +124,6 @@ describe('リンククリックの分岐', () => {
     expect(openInNewWindowSpy).toHaveBeenCalledWith('C:\\work\\docs\\./other.md');
   });
 
-  /** 外部リンクは `Shift` を押していても既定ブラウザである。窓を増やす対象は Markdown だけ（N-SEC-04）。 */
   it('Shift+Click でも外部リンクは既定ブラウザに渡す', () => {
     container.innerHTML = '<a href="https://example.com/x">x</a>';
     container.querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));

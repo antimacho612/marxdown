@@ -1,9 +1,3 @@
-/**
- * ガイドの横断検索。アプリのコマンドパレットと同じく、↑↓ で選んで Enter で移動する。
- *
- * 索引（`search/<言語>.json`）はビルド時に作ったもので、初めて開いたときに 1 回だけ読み込む。
- */
-
 type Kind = 'page' | 'section' | 'shortcut' | 'setting' | 'syntax';
 
 interface Entry {
@@ -39,7 +33,6 @@ function escapeHtml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
-/** 見出しに一致した部分を強調する。一致の判定は NFKC で正規化した文字列で行う。 */
 function highlight(title: string, query: string): string {
   if (query === '') return escapeHtml(title);
   const position = normalize(title).indexOf(query);
@@ -47,11 +40,6 @@ function highlight(title: string, query: string): string {
   return `${escapeHtml(title.slice(0, position))}<mark>${escapeHtml(title.slice(position, position + query.length))}</mark>${escapeHtml(title.slice(position + query.length))}`;
 }
 
-/**
- * 空白で区切った語がすべて含まれるものを残し、見出しへの一致を優先して並べる。
- *
- * 語を空白で区切るのは、`ctrl p` のように修飾キーとキーを分けて打っても見つかるようにするためである。
- */
 function search(entries: readonly Entry[], query: string): Entry[] {
   const terms = normalize(query).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return entries.filter((entry) => entry.k === 'page');
@@ -150,7 +138,6 @@ function bind(dialog: HTMLDialogElement, input: HTMLInputElement): void {
     }
   });
 
-  // 枠の外（::backdrop）を押したら閉じる。
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
   });

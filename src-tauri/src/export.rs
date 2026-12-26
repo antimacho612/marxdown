@@ -1,9 +1,3 @@
-//! PDF / HTML エクスポート（F-VIEW-18）。
-//!
-//! 書き出す中身はフロントが組み立てる。
-//! ここが担当するのは、保存先を選ばせることと、書き込み・PDF 化・画像の埋め込みだけである。
-//! 保存先はダイアログで利用者が選んだパスに限り、フロントからパスを受け取らない。
-
 use std::path::{Path, PathBuf};
 
 use tauri::{State, WebviewWindow};
@@ -12,12 +6,8 @@ use crate::error::{CoreError, CoreResult};
 use crate::scope;
 use crate::state::AppState;
 
-/// 埋め込む画像 1 枚の上限。これを超える画像は元の参照のまま残す。
 const MAX_IMAGE_BYTES: u64 = 20 * 1024 * 1024;
 
-/// 保存先を選ばせる。取り消されたら `None`。
-///
-/// `suggested` は元の文書のパスで、同じ場所・同じ名前（拡張子だけ差し替える）を初期値にする。
 async fn pick(
     window: &WebviewWindow,
     suggested: Option<&str>,
@@ -58,7 +48,6 @@ async fn pick(
         .map_err(|e| CoreError::InvalidArgument(e.to_string()))
 }
 
-/// HTML を書き出す。保存先のパスを返し、取り消されたら `None`。
 #[tauri::command]
 pub async fn export_html(
     window: WebviewWindow,
@@ -72,11 +61,6 @@ pub async fn export_html(
     Ok(Some(path.display().to_string()))
 }
 
-/// 呼び出したウィンドウの表示内容を PDF に書き出す。保存先のパスを返し、取り消されたら `None`。
-///
-/// 印刷用の CSS（`@media print`）で何を印刷させるかは、呼ぶ前にフロントが整えておく。
-/// macOS では `InvalidArgument` を返す。
-/// フロントは印刷ダイアログ（[`print_dialog`]）で代用する（M10 §4.9 の段階 1）。
 #[tauri::command]
 pub async fn export_pdf(
     window: WebviewWindow,
@@ -94,7 +78,7 @@ pub async fn export_pdf(
     Ok(Some(path.display().to_string()))
 }
 
-/// A4（インチ）。WebView2 の既定はレターサイズである。
+/// WebView2 の既定はレターサイズである。
 #[cfg(windows)]
 const A4_INCHES: (f64, f64) = (8.27, 11.69);
 
@@ -120,7 +104,6 @@ async fn print_to_pdf(window: &WebviewWindow, path: &Path) -> CoreResult<()> {
                     let settings = environment.CreatePrintSettings()?;
                     settings.SetPageWidth(A4_INCHES.0)?;
                     settings.SetPageHeight(A4_INCHES.1)?;
-                    // 背景を印刷しないと、コードブロックと表の見出しの面が消える。
                     settings.SetShouldPrintBackgrounds(true)?;
                     settings.SetShouldPrintHeaderAndFooter(false)?;
                     let handler =
@@ -149,8 +132,6 @@ async fn print_to_pdf(window: &WebviewWindow, path: &Path) -> CoreResult<()> {
     }
 }
 
-/// Linux。
-/// WebKitGTK の印刷操作に「ファイルへ出力」の設定を渡し、ダイアログを出さずに書き出す（M10 §4.9）。
 #[cfg(all(unix, not(target_os = "macos")))]
 async fn print_to_pdf(window: &WebviewWindow, path: &Path) -> CoreResult<()> {
     let (tx, mut rx) = tauri::async_runtime::channel::<Result<(), String>>(1);
@@ -193,26 +174,18 @@ async fn print_to_pdf(window: &WebviewWindow, path: &Path) -> CoreResult<()> {
     }
 }
 
-/// macOS は [`export_pdf`] がここへ来る前に `InvalidArgument` を返す。
 #[cfg(target_os = "macos")]
 async fn print_to_pdf(_window: &WebviewWindow, _path: &Path) -> CoreResult<()> {
     Ok(())
 }
 
-/// 印刷ダイアログを出す（macOS の PDF の書き出し / M10 §4.9 の段階 1）。
-///
 /// WKWebView ではページの `window.print()` が何もしないため、ネイティブの印刷操作を呼ぶ。
-/// ダイアログはウィンドウのシートとして開き、閉じるのを待たずに戻る。
-/// 印刷用の要素は、フロントが次の書き出しまで残しておく（`features/export/lazy/print.ts`）。
 #[tauri::command]
 pub fn print_dialog(window: WebviewWindow) -> CoreResult<()> {
     window.print().map_err(|e| CoreError::Io(e.to_string()))
 }
 
-/// 表示中の画像を data URI にする（HTML の書き出しで 1 ファイルに収めるため）。
-///
-/// 受け付けるのは、プレビューが既に表示を許可している範囲（asset のスコープ）の画像だけである。
-/// フロントが `fetch` で asset URL を読むには CSP の `connect-src` を広げる必要があり、それはしない（ADR-0006）。
+/// `fetch` で読むには CSP の `connect-src` を広げる必要があるため、Rust 側で変換する（ADR-0006）。
 #[tauri::command]
 pub fn inline_image(state: State<'_, AppState>, path: String) -> CoreResult<String> {
     let resolved = scope::resolve_within(&state.asset_roots(), Path::new(&path))?;
@@ -226,9 +199,6 @@ pub fn inline_image(state: State<'_, AppState>, path: String) -> CoreResult<Stri
     Ok(format!("data:{mime};base64,{}", base64(&bytes)))
 }
 
-/// Base64（RFC 4648 / パディングあり）。
-///
-/// 使うのはここだけで、クレートを足すほどの量ではない。
 fn base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -248,7 +218,6 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-/// 拡張子から画像の MIME 型を決める。画像でなければ `None`。
 fn mime_of(path: &Path) -> Option<&'static str> {
     let extension = path.extension()?.to_str()?.to_ascii_lowercase();
     Some(match extension.as_str() {
