@@ -152,8 +152,10 @@ export async function startup(renderShell: () => void): Promise<void> {
 
   // 起動時のタブと並行に開くと、後から届いたファイルが表示されないことがあるため、開き終えてから購読する。
   // それまでに届いた要求は Rust 側に溜まり、購読したときに渡される。
-  void openRemainingTabs(bootstrap).finally(installOpenRequestHandler);
-  getPlatform().onTabArrive((arrival) => void receiveTabLazily(arrival));
+  void openRemainingTabs(bootstrap).finally(() => {
+    installOpenRequestHandler();
+    platform.onTabArrive((arrival) => void receiveTabLazily(arrival));
+  });
   installTrayOpen();
   installSaveAndQuit();
   installUpdateNotice();

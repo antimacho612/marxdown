@@ -149,6 +149,15 @@ pub struct TabArrival {
     pub transfer: Option<u64>,
 }
 
+impl TabArrival {
+    pub(crate) fn of_transfer(id: u64) -> Self {
+        Self {
+            paths: Vec::new(),
+            transfer: Some(id),
+        }
+    }
+}
+
 pub const EVENT_TAB_ARRIVE: &str = "marxdown://tab-arrive";
 
 pub fn send_tab<R: tauri::Runtime>(
@@ -319,15 +328,10 @@ pub fn run() {
             if let Some(file) = forwarded.stdin_file.as_deref() {
                 match stdin::take(file) {
                     Ok(transfer) => {
-                        let id = app.state::<state::AppState>().stash_transfer(transfer);
-                        send_tab(
-                            app,
-                            &target,
-                            &TabArrival {
-                                paths: Vec::new(),
-                                transfer: Some(id),
-                            },
-                        );
+                        let id = state.stash_transfer(transfer);
+                        if let Some(id) = state.defer_transfer(id) {
+                            send_tab(app, &target, &TabArrival::of_transfer(id));
+                        }
                     }
                     Err(e) => eprintln!("[marxdown] 標準入力を開けませんでした: {e}"),
                 }
@@ -392,6 +396,7 @@ pub fn run() {
             commands::report_trace,
             commands::ready,
             commands::take_deferred_opens,
+            commands::take_deferred_tabs,
             commands::open_external,
             commands::open_local_file,
             commands::reveal_in_file_manager,
