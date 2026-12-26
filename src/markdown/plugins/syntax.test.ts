@@ -1,30 +1,15 @@
-/**
- * 設定で有効化する追加記法。
- *
- * 検証したいのは「ON にしたものだけが実際に描画へ反映される」ことと、「既定では何も適用されない」ことである。
- * どれも既定 OFF なのは、標準的でない記法が意図せず発火して本文が壊れるほうが認知負荷が高いためで、ここが緩むと `==` や `~` を普通に含む文書の見た目が意図せず変わる。
- */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { render, resetMarkdownIt } from '../pipeline';
-import { loadSyntax, resetSyntax, SYNTAX_NAMES, type SyntaxName } from './syntax';
+import { render } from '../pipeline';
+import { loadSyntax, SYNTAX_NAMES, type SyntaxName } from './syntax';
 
-/** 記法を読み込んだうえで描画する。実際の経路（`markdown/parser.ts`）と同じ順序である。 */
 async function renderWith(text: string, names: readonly string[]): Promise<string> {
   await loadSyntax(names);
-  resetMarkdownIt();
   return render(text, { syntax: names }).html;
 }
 
-/** 行末の `\` で次の行と 1 つのセルにする表。 */
 const MULTILINE_TABLE = '| 方式 | 説明 |\n| --- | --- |\n| TTL | 失効させる。 |\\\n|     | 実装が簡単。 |\n';
 
-/**
- * 記法ごとの見本と、有効にしたときに描画結果へ現れるもの。
- *
- * NOTE: 記法を追加したときに見本の追加を型で強制するため、`Record<SyntaxName, …>` にしてある。
- * 名前の一覧だけを検査していた間は、有効にすると描画が例外で失敗する記法（`multilineTables`）を検出できなかった。
- */
 const SAMPLES: Record<SyntaxName, { source: string; expected: string | RegExp }> = {
   abbreviations: {
     source: '*[HTML]: HyperText Markup Language\n\nHTML を書く\n',
@@ -37,11 +22,6 @@ const SAMPLES: Record<SyntaxName, { source: string; expected: string | RegExp }>
   subscript: { source: 'H~2~O', expected: '<sub>2</sub>' },
   superscript: { source: 'x^2^', expected: '<sup>2</sup>' },
 };
-
-beforeEach(() => {
-  resetSyntax();
-  resetMarkdownIt();
-});
 
 describe('既定では 1 つも効かない', () => {
   it.each([
@@ -90,7 +70,6 @@ describe('複数行の表', () => {
   });
 
   it('空行で区切った表を 1 つの表にまとめない', async () => {
-    // プラグインの既定（`multibody: true`）のままだと、後ろの表が前の表の本文として解釈される。
     const source = '| a | b |\n| --- | --- |\n| 1 | 2 |\n\n| c | d |\n| --- | --- |\n| 3 | 4 |\n';
     const html = await renderWith(source, ['multilineTables']);
     expect(html.match(/<table/g)).toHaveLength(2);
@@ -99,20 +78,22 @@ describe('複数行の表', () => {
 
 describe('壊れた指定', () => {
   it('知らない名前は黙って飛ばす', async () => {
-    // `settings.json` は人が書くファイルであり、綴りの誤りも未知のキーも入りうる。
     await expect(loadSyntax(['この記法は無い'])).resolves.toBeUndefined();
     expect(render('本文', { syntax: ['この記法は無い'] }).html).toContain('本文');
   });
 
-  it('読み込む前に描画しても本文は出る', () => {
-    // 記法が 1 つ適用されないことより、本文が描画されないことのほうがはるかに悪い。
-    expect(render('H~2~O', { syntax: ['subscript'] }).html).toContain('H~2~O');
+  it('読み込む前に描画しても、読み込んだ後の描画には反映される', async () => {
+    vi.resetModules();
+    const fresh = await import('../pipeline');
+    expect(fresh.render('H~2~O', { syntax: ['subscript'] }).html).toContain('H~2~O');
+
+    await fresh.loadSyntax(['subscript']);
+    expect(fresh.render('H~2~O', { syntax: ['subscript'] }).html).toContain('<sub>2</sub>');
   });
 });
 
 describe('一覧', () => {
   it('名前が設定キー（`markdown.*`）と 1 対 1 で対応する', () => {
-    // ずれると、設定を ON にしても何も起きない状態になる。
     expect([...SYNTAX_NAMES].toSorted()).toEqual([
       'abbreviations',
       'definitionLists',

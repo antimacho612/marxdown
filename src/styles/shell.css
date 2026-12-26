@@ -1,34 +1,10 @@
-/**
- * アプリシェルのレイアウトと、コンポーネントを持たない部品のスタイル。
- *
- * ここに置くのは次の 3 つである。
- * - grid そのもの（本文とクロームが共有するので、どちらのコンポーネントにも属さない）
- * - DOM を手続き的に組み立てる機能（例: プレビュー内検索・ドラッグ中の表示）のスタイル（Svelte が描かない要素には scoped なクラスが付かない）
- * - 要素セレクタ（`kbd`）。特定のコンポーネントの持ち物ではない
- *
- * タイトルバー・ステータスバー・通知バー・Welcome のスタイルは置かない。それぞれの .svelte の scoped `<style>` に置く。
- */
-
 body {
   display: grid;
-  /*
-   * body 自体を 3 行の grid にし、Svelte のマウント先は display: contents でその grid にクロームだけを差し込む。
-   * 本文（.mx-preview）はコンポーネントの外にあり、同じ grid のセル 2 を占める。
-   *
-   * 行番号ではなく名前で置く。番号で書いてあると、列が増えた瞬間にすべてのコンポーネントを直して回ることになる。
-   * 名前なら grid の定義だけを差し替えればよい。
-   */
   grid-template-areas:
     'titlebar titlebar titlebar'
     'leftpane main rightpane'
     'statusbar statusbar statusbar';
-  /*
-   * leftpane / rightpane の列は auto にしてある。
-   * 要素を置かなければ幅 0 になるので、既定でペインが存在しないことを表現するために変数もフラグも要らない。
-   *
-   * main に minmax(0, ...) を被せてあるのは Split の 2 列と同じ理由。grid の既定の最小幅（auto = 中身の最小幅）は fr の指定より優先される。
-   * Monaco は自分の要素に px の幅を書き込むので、これが無いとペインを開いた側へ列が縮まず、エディターが画面外へはみ出してライトペインを viewport の外へ押し出す。
-   */
+  /* NOTE: Monaco は要素に px の幅を書き込むため、`minmax(0, …)` でないとペインを開いたときに列が縮まない。 */
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-rows: var(--mx-titlebar-height) 1fr var(--mx-statusbar-height);
 }
@@ -37,16 +13,11 @@ body {
   display: contents;
 }
 
-/* data-mx-mode が無い状態（bootstrap を持たない経路 / Storybook）は Preview 扱い。既定が Preview であることを、属性の有無にも一致させてある。 */
 .mx-preview,
 .mx-editor {
-  /*
-   * 本文の面とエディターの面は同じセルに重ねてある。出し分けはここだけで行い、要素の付け外しはしない（features/mode/mode.ts）。
-   * Split はこの grid を 2 列に分ける形で足す。そのとき変わるのは grid-template-areas の定義と、ここの 2 行だけで済む。
-   */
+  /* NOTE: エディターのインスタンスを破棄しないよう、要素は付け外しせず表示だけを切り替える。 */
   grid-area: main;
   min-height: 0;
-  /* 中身（Monaco が px で書き込む幅）に列を広げさせない。列側の minmax(0, ...) と対で機能する。 */
   min-width: 0;
 }
 
@@ -54,6 +25,14 @@ body {
   display: none;
   position: relative;
   background-color: var(--mx-color-bg);
+}
+
+.mx-content > .mx-editor {
+  display: block;
+}
+
+.mx-content > [data-mx-covered] {
+  display: none;
 }
 
 :root[data-mx-mode='edit'] {
@@ -68,12 +47,7 @@ body {
 
 :root[data-mx-mode='split'] {
   body {
-    /*
-     * 列を 2 つ増やすだけ。変わるのは grid-template-areas の定義と .mx-preview / .mx-editor の行き先だけで、要素の付け外しは無い（エディターのインスタンスを破棄しない）。
-     * 分割比は fr の値そのものを変数で受け取る（features/view/split.ts が 0.3fr のような単位まで含んだ文字列を入れる）。
-     * ピクセルで持つと、ウィンドウの大きさやペインの開閉で左右の比が変わってしまう。
-     * minmax(0, ...) を被せてあるのは、grid の既定の最小幅（auto = 中身の最小幅）が fr の指定より優先されるため。エディターの長い行が比を無視して列を広げる。
-     */
+    /* NOTE: grid の既定の最小幅は `fr` の指定より優先されるため、`minmax(0, …)` にする。 */
     grid-template-columns:
       auto minmax(0, var(--mx-split-editor, 1fr)) var(--mx-split-divider) minmax(0, var(--mx-split-preview, 1fr))
       auto;
@@ -93,26 +67,12 @@ body {
   }
 }
 
-/*
- * 本文の面に重ねるもの（通知バー・Welcome）の置き場所。
- *
- * `grid-area: main` では Split に割り当て先が無い。
- * Split の `grid-template-areas` に `main` という名前は存在せず、解決できない要素は自動配置になる。
- * そのとき暗黙の行と列が作られ、エディターとプレビューの列が 121px まで縮み、重ねたはずの要素はステータスバーの外へ出る。
- *
- * ペインの列は、どのモードでも必ず両端にある。
- * 両端を除いた範囲を指せば、モードによらず本文の面の上に載る。
- * 番号で指す規則をここ 1 か所に閉じてあるのは、列が増えたときに直す場所を 1 つに保つためである（grid の定義を名前で書いてあるのと同じ理由）。
- */
+/* NOTE: Split には `main` という領域が無く、`grid-area: main` では自動配置になる。 */
 .mx-over-main {
   grid-row: 2;
   grid-column: 2 / -2;
 }
 
-/*
- * 分割線そのものは 1px に見せて、ドラッグできる幅はその外側に広げる。
- * 見た目のためにドラッグしにくくしない（ライトペインの `__resizer` と同じ考え方）。
- */
 .mx-split-divider {
   grid-area: divider;
   position: relative;
@@ -139,11 +99,6 @@ body {
   }
 }
 
-/*
- * プレビュー内検索（F-VIEW-10）。
- * 本文の上に浮かせる。本文を押し下げると、検索を開いた瞬間に読んでいた行がずれる。
- * ブラウザや VS Code と同じく右上に置く（Familiar）。
- */
 .mx-search {
   position: fixed;
   top: calc(var(--mx-titlebar-height) + var(--mx-space-2));
@@ -155,7 +110,7 @@ body {
   gap: var(--mx-space-1);
   padding: var(--mx-space-1) var(--mx-space-2);
   border: 1px solid var(--mx-color-border);
-  /* 内側の入力欄は 4px、その外に 4px の余白があるため、外側は 8px にする（同心の角丸）。 */
+  /* 入力欄の角丸（4px）と余白（4px）に合わせ、同心にする。 */
   border-radius: calc(var(--mx-radius-sm) + var(--mx-space-1));
   background: var(--mx-color-bg-subtle);
   box-shadow: var(--mx-shadow-1);
@@ -177,7 +132,6 @@ body {
   }
 }
 
-/* 見つからないことは、件数の文字だけでなく入力欄の縁でも伝える */
 .mx-search[data-mx-empty='true'] .mx-search__input {
   border-color: var(--mx-color-danger);
 }
@@ -216,10 +170,6 @@ body {
   }
 }
 
-/*
- * 一致箇所の強調（CSS Custom Highlight API）。
- * <mark> を挿し込まないので、本文の DOM は検索中も変更されない。
- */
 ::highlight(mx-search) {
   background-color: var(--mx-color-search-match);
 }
@@ -229,10 +179,7 @@ body {
   color: var(--mx-color-accent-fg);
 }
 
-/*
- * ドラッグ中の見た目を属性 1 つで表すのは、ドラッグ中は over が毎フレーム発火するため。
- * リアクティビティを経由させない。
- */
+/* NOTE: ドラッグ中は `over` が毎フレーム届くため、属性 1 つだけで切り替える。 */
 :root[data-mx-dragover] body::after {
   content: '';
   position: fixed;

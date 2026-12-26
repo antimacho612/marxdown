@@ -1,0 +1,157 @@
+// @vitest-environment jsdom
+import { flushSync } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { DocumentPayload, WriteRequest } from '@/platform';
+
+import { stubPlatform } from '../../../tests/platform';
+import { closeAllTabs } from '../../../tests/workspace';
+import { shown } from './shown.svelte';
+import { setDocumentText } from './text';
+import { saveThenCloseWindow, saveThenQuit, watchUnsaved } from './unsaved.svelte';
+import { workspace } from './workspace.svelte';
+
+vi.mock('@/markdown/parser', () => import('../../../tests/parser'));
+
+let calls: string[];
+let disk: Map<string, string>;
+let picked: string | null;
+let failing: string | null;
+let stopWatch: () => void;
+
+function payload(path: string): DocumentPayload {
+  const content = disk.get(path) ?? `disk ${path}`;
+  return { path, content, eol: 'lf', bom: false, encoding: 'utf8', mtimeMs: 1, size: content.length, readonly: false };
+}
+
+function edit(text: string): void {
+  setDocumentText(text);
+  shown.session.textDirty = true;
+  flushSync();
+}
+
+function dirtyReports(): string[] {
+  return calls.filter((call) => call.startsWith('dirty:'));
+}
+
+beforeEach(async () => {
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    cb(0);
+    return 0;
+  });
+  document.body.innerHTML = '<div id="mx-preview"></div>';
+  await closeAllTabs();
+  calls = [];
+  disk = new Map();
+  picked = null;
+  failing = null;
+
+  stubPlatform({
+    files: {
+      readDocument: (path: string) => Promise.resolve(payload(path)),
+      pushRecent: () => Promise.resolve([]),
+      pickSavePath: () => Promise.resolve(picked),
+      writeDocument: ({ path, content }: WriteRequest) => {
+        if (path === failing) return Promise.reject(new Error('failed'));
+        disk.set(path, content);
+        return Promise.resolve({ status: 'saved', mtimeMs: 2, size: content.length });
+      },
+    },
+    lifecycle: {
+      setDirty: (dirty: boolean) => {
+        calls.push(`dirty:${dirty}`);
+        return Promise.resolve();
+      },
+      quitApp: () => {
+        calls.push('quit');
+        return Promise.resolve();
+      },
+    },
+    windows: {
+      closeWindow: () => {
+        calls.push('close');
+        return Promise.resolve();
+      },
+    },
+  });
+
+  stopWatch = watchUnsaved();
+});
+
+afterEach(() => {
+  stopWatch();
+  shown.session.textDirty = false;
+  vi.unstubAllGlobals();
+});
+
+describe('未保存の通知', () => {
+  it('変わり目だけを伝える', async () => {
+    await workspace.openPath('/a.md');
+    edit('1');
+    edit('2');
+    expect(dirtyReports()).toEqual(['dirty:true']);
+
+    shown.session.textDirty = false;
+    flushSync();
+    expect(dirtyReports()).toEqual(['dirty:true', 'dirty:false']);
+  });
+
+  it('未保存のタブが背後に移っても、未保存のままである', async () => {
+    await workspace.openUntitled();
+    edit('hello');
+    await workspace.openUntitled();
+    flushSync();
+
+    expect(workspace.tabs.map((tab) => tab.isDirty)).toEqual([true, false]);
+    expect(dirtyReports().at(-1)).toBe('dirty:true');
+  });
+});
+
+describe('保存して終了・保存して閉じる（N-REL-01）', () => {
+  beforeEach(async () => {
+    await workspace.openPath('/a.md');
+    edit('edit a');
+    await workspace.openPath('/b.md');
+    edit('edit b');
+    await workspace.openPath('/c.md');
+  });
+
+  it('背後のタブも保存してから、終了する', async () => {
+    await saveThenQuit();
+
+    expect([...disk]).toEqual([
+      ['/a.md', 'edit a'],
+      ['/b.md', 'edit b'],
+    ]);
+    expect(calls.slice(-2)).toEqual(['dirty:false', 'quit']);
+  });
+
+  it('背後のタブも保存してから、ウィンドウを閉じる', async () => {
+    await saveThenCloseWindow();
+
+    expect(disk.size).toBe(2);
+    expect(calls.slice(-2)).toEqual(['dirty:false', 'close']);
+  });
+
+  it('1 枚でも保存できなければ終了せず、そのタブを表示する', async () => {
+    failing = '/b.md';
+
+    await saveThenQuit();
+
+    expect(calls).not.toContain('quit');
+    expect(workspace.active?.meta.path).toBe('/b.md');
+    expect(workspace.tabs.map((tab) => tab.isDirty)).toEqual([false, true, false]);
+  });
+
+  it('無題の文書の保存先を取り消したら終了しない', async () => {
+    await workspace.openUntitled();
+    edit('new');
+    const untitled = workspace.activeId ?? 0;
+    await workspace.activate(workspace.tabs[2]?.id ?? 0);
+
+    await saveThenQuit();
+
+    expect(calls).not.toContain('quit');
+    expect(workspace.activeId).toBe(untitled);
+  });
+});

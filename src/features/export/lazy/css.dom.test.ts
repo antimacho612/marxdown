@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * 書き出しに使う CSS の収集（F-VIEW-18）。
- *
- * 画面の規則から本文に関わるものだけを拾えていること、PDF のために明るい配色のトークンだけを取り出せていることを確かめる。
- */
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { collectCss, lightTokens } from './css';
@@ -68,7 +63,6 @@ describe('lightTokens', () => {
     const tokens = lightTokens();
     expect(tokens.get('--mx-color-bg')).toBe('white');
     expect(tokens.get('--mx-color-fg')).toBe('black');
-    // フォントは配色ではない。設定による上書きを印刷でも保つため、ここでは返さない。
     expect(tokens.has('--mx-font-content')).toBe(false);
   });
 });

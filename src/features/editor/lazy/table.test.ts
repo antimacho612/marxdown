@@ -1,21 +1,11 @@
 // @vitest-environment jsdom
-/**
- * 表の入力支援の回帰テスト（F-EDIT-11）。
- *
- * `Tab` は本来インデントのキーであり、表でない場所で処理してしまうと通常のインデントができなくなる。
- * 「何も起きない」ではなく「次のキーバインドへ渡した」ことを確かめる必要があるため、`runMoveAt` は処理しなかったときだけ `null` を返す（`list.test.ts` と同じ）。
- *
- * `|` 記法（`tests/marks.ts`）は使わない。表の本文にも `|` が現れ、区別が付かなくなる。
- */
 import { describe, expect, it } from 'vitest';
 
 import { runMoveAt, runTextAt } from '../../../../tests/editor-harness';
 import { formatTable, moveToNextCell, moveToPreviousCell } from './table';
 
-/** 3 行の表。行頭からの offset を数えやすいよう、各行の長さを揃えてある。 */
 const TABLE = ['| a | b |', '| - | - |', '| 1 | 2 |'].join('\n');
 
-/** `doc` の中で `needle` が現れる位置。 */
 function at(doc: string, needle: string): number {
   return doc.indexOf(needle);
 }
@@ -27,7 +17,6 @@ describe('セル移動 (Tab)', () => {
   });
 
   it('行の末尾からは次の行の先頭へ回り込む', () => {
-    // 区切り行は飛ばす。編集の対象になるセルではない。
     const result = runMoveAt(moveToNextCell, TABLE, at(TABLE, 'b'));
     expect(result?.text).toBe('1');
   });
@@ -54,7 +43,6 @@ describe('セル移動 (Tab)', () => {
   });
 
   it('表の最後のセルでは手を引く', () => {
-    // ここで処理してしまうと、表の下に続けて書くときの `Tab` が機能しなくなる。
     expect(runMoveAt(moveToNextCell, TABLE, at(TABLE, '2'))).toBeNull();
   });
 
@@ -67,7 +55,6 @@ describe('セル移動 (Tab)', () => {
   });
 
   it('区切り行が無ければ表として扱わない', () => {
-    // `a || b` を含むコードブロックの中で `Tab` がセル移動になるのを防ぐ。
     const doc = ['const x = a || b;', 'const y = c || d;'].join('\n');
     expect(runMoveAt(moveToNextCell, doc, 3)).toBeNull();
   });
@@ -82,8 +69,6 @@ describe('列幅の整形 (Shift+Alt+F)', () => {
   });
 
   it('全角を 2 桁として数える', () => {
-    // 文字数で揃えると、日本語を含む列だけ `|` の位置がずれる。
-    // `あ` は 2 桁なので、下限の 3 桁までは空白 1 つで埋まる。
     const doc = ['| あ | b |', '| - | - |'].join('\n');
     expect(runTextAt(formatTable, doc, 0)).toBe(['| あ  | b   |', '| --- | --- |'].join('\n'));
   });
@@ -111,7 +96,6 @@ describe('列幅の整形 (Shift+Alt+F)', () => {
   });
 
   it('既に揃っていれば手を引く', () => {
-    // 処理しないことで、`Shift+Alt+F` を続けて押しても Undo の履歴が増えない。
     const doc = ['| a   | b   |', '| --- | --- |'].join('\n');
     expect(runTextAt(formatTable, doc, 0)).toBeNull();
   });

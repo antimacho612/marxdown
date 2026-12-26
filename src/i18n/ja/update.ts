@@ -1,4 +1,3 @@
-/** 更新の通知だけが使う日本語の文言。`core.ts` と分けてある理由は `../update.ts` にある。 */
 export const jaUpdate = {
   available: (version: string) => `Marxdown ${version} を利用できます`,
   install: '更新して再起動',

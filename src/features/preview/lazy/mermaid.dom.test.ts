@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
-/**
- * Mermaid の描画まわり（F-VIEW-12）。
- *
- * Mermaid 本体はモックに差し替える。jsdom には `getBBox` が無く、実際の Mermaid は図を描画できない。
- * 検証するのは次の 4 つ（遅延ロード / 監視と解放 / キャッシュ / 失敗時のフォールバック）であり、どれも Mermaid が何を返すかには依存しない。
- */
+/** NOTE: jsdom には `getBBox` が無く、実際の Mermaid は図を描画できない。 */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const renderDiagram = vi.fn();
@@ -17,7 +12,6 @@ vi.mock('mermaid', () => ({
   },
 }));
 
-/** 観測した要素を覚えるだけの `IntersectionObserver`。jsdom は実装を持たない。 */
 class FakeObserver {
   static instances: FakeObserver[] = [];
   observed = new Set<Element>();
@@ -40,7 +34,6 @@ class FakeObserver {
     this.disconnected = true;
   }
 
-  /** ビューポートに入ったことにする。 */
   enter(element: Element): void {
     this.callback([{ isIntersecting: true, target: element } as IntersectionObserverEntry], this as never);
   }
@@ -63,7 +56,6 @@ function diagrams(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('.mx-mermaid')];
 }
 
-/** 監視と描画を進めて、非同期の描画が終わるまで待つ。 */
 async function enterAll(root: HTMLElement): Promise<void> {
   const observer = FakeObserver.instances.at(-1);
   for (const element of diagrams(root)) observer?.enter(element);
@@ -82,38 +74,38 @@ beforeEach(() => {
 
 describe('遅延ロードと監視', () => {
   it('ビューポートに入るまで Mermaid を呼ばない', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
 
     const root = container('graph TD;');
-    observeMermaid(root);
+    mermaid.observe(root);
 
     expect(renderDiagram).not.toHaveBeenCalled();
     expect(FakeObserver.instances.at(-1)?.observed.size).toBe(1);
   });
 
   it('描画したものは監視から外す', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
     renderDiagram.mockResolvedValue({ svg: '<svg><g></g></svg>' });
 
     const root = container('graph TD;');
-    observeMermaid(root);
+    mermaid.observe(root);
     await enterAll(root);
 
     expect(FakeObserver.instances.at(-1)?.observed.size).toBe(0);
   });
 
   it('呼び直すと前の監視を捨てる（`paint` が本文を差し替えるため）', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
 
     const first = container('graph TD;');
-    observeMermaid(first);
+    mermaid.observe(first);
     first.remove();
 
     const second = container('graph LR;');
-    observeMermaid(second);
+    mermaid.observe(second);
 
     const observer = FakeObserver.instances.at(-1);
     expect(observer?.observed.size).toBe(1);
@@ -121,20 +113,19 @@ describe('遅延ロードと監視', () => {
   });
 
   it('解放すると監視もキャッシュも残らない（N-PERF-06）', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
     renderDiagram.mockResolvedValue({ svg: '<svg><g></g></svg>' });
 
     const root = container('graph TD;');
-    observeMermaid(root);
+    mermaid.observe(root);
     await enterAll(root);
 
-    disposeMermaid();
+    mermaid.release();
     expect(FakeObserver.instances.at(-1)?.disconnected).toBe(true);
 
-    // キャッシュが残っていれば 2 回目の描画で Mermaid は呼ばれない。
     const again = container('graph TD;');
-    observeMermaid(again);
+    mermaid.observe(again);
     await enterAll(again);
     expect(renderDiagram).toHaveBeenCalledTimes(2);
   });
@@ -142,17 +133,17 @@ describe('遅延ロードと監視', () => {
 
 describe('キャッシュ', () => {
   it('同じ記述は描き直さない（Split の打鍵ごとの再描画）', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
     renderDiagram.mockResolvedValue({ svg: '<svg><g></g></svg>' });
 
     const first = container('graph TD;');
-    observeMermaid(first);
+    mermaid.observe(first);
     await enterAll(first);
     first.remove();
 
     const second = container('graph TD;');
-    observeMermaid(second);
+    mermaid.observe(second);
     await enterAll(second);
 
     expect(renderDiagram).toHaveBeenCalledTimes(1);
@@ -162,12 +153,12 @@ describe('キャッシュ', () => {
 
 describe('描けなかったとき', () => {
   it('コードブロックとして記述を残す（N-REL-04）', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
     renderDiagram.mockRejectedValue(new Error('Syntax error in text'));
 
     const root = container('これは Mermaid の記法ではない');
-    observeMermaid(root);
+    mermaid.observe(root);
     await enterAll(root);
 
     const element = diagrams(root)[0];
@@ -176,10 +167,9 @@ describe('描けなかったとき', () => {
   });
 
   it('Mermaid が body に残した図を片付ける', async () => {
-    const { observeMermaid, disposeMermaid } = await import('./mermaid');
-    disposeMermaid();
+    const { MermaidDiagrams } = await import('./mermaid');
+    const mermaid = new MermaidDiagrams();
 
-    // 失敗時、Mermaid は測定用の要素に「Syntax error」の図を描いたまま残す。
     renderDiagram.mockImplementation((id: string) => {
       const scratch = document.createElement('div');
       scratch.id = id;
@@ -188,7 +178,7 @@ describe('描けなかったとき', () => {
     });
 
     const root = container('壊れた記述');
-    observeMermaid(root);
+    mermaid.observe(root);
     await enterAll(root);
 
     expect([...document.body.children].some((child) => child.id.startsWith('mx-mermaid-'))).toBe(false);

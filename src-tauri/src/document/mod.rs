@@ -1,6 +1,4 @@
-//! ドキュメントの読み書き。
-//!
-//! `tauri-plugin-fs` を使わず自作しているのは、EOL / BOM / mtime / 原子性の制御が要件だからである（F-EDIT-14 / N-REL-01 / N-CMP-03）。
+//! EOL / BOM / mtime / 原子性を制御するため、`tauri-plugin-fs` を使わない。
 
 pub mod atomic;
 pub mod encoding;
@@ -16,21 +14,14 @@ use crate::error::{CoreError, CoreResult};
 use encoding::{Detected, Encoding};
 use eol::Eol;
 
-/// 開けるファイルの上限。
-/// 性能予算は「10MB を超えるファイルの快適な編集」を対象外としているが、開くこと自体は許可してクラッシュしないことを保証する。
-/// ここを超えるものはメタ情報だけ返し、本文は読まない。
 pub const MAX_READ_BYTES: u64 = 64 * 1024 * 1024;
 
-/// 初期化スクリプトへ本文ごと埋め込む上限。
-/// これを超える場合はメタ情報のみ注入し、本文は非同期で受け取る。
 pub const INLINE_CONTENT_LIMIT: u64 = 256 * 1024;
 
-/// 本文を除いたドキュメントの情報。
-/// 保存時に読み込み時と同じバイト列へ戻すために必要な値をすべて含む（N-CMP-03）。
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentMeta {
-    /// 正規化済み絶対パス
     pub path: String,
     pub eol: Eol,
     pub bom: bool,
@@ -40,60 +31,46 @@ pub struct DocumentMeta {
     pub readonly: bool,
 }
 
-/// [`read`] の結果。メタ情報と、LF 正規化した本文の組。
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentPayload {
     #[serde(flatten)]
     pub meta: DocumentMeta,
-    /// EOL を LF に正規化した本文。
     pub content: String,
 }
 
-/// [`write`] への要求。
-/// `eol` / `bom` / `encoding` は読み込み時の値をそのまま返すことを前提とする（N-CMP-03）。
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WriteRequest {
     pub path: String,
-    /// LF 正規化された本文。保存時に `eol` へ戻す。
     pub content: String,
     pub eol: Eol,
+    /// 変わっていない行の改行を引き継ぐ元のファイル。無ければ全体を `eol` に揃える。
+    pub eol_source: Option<String>,
     pub bom: bool,
     pub encoding: Encoding,
-    /// 読み込み時（または前回保存時）の mtime。`None` は新規ファイル。
+    /// 新規ファイルには無い。
     pub expected_mtime_ms: Option<i64>,
 }
 
-/// 保存の結果。
-///
-/// `rename_all_fields` が必要である。
-/// enum に付けた `rename_all` が変えるのはバリアント名だけで（`Saved` → `"saved"`）、中のフィールドは `mtime_ms` のまま送られる。
-/// 構造体と同じつもりで書くと、フロント側の `mtimeMs` が `undefined` になる。
-///
-/// この不具合は画面上に現れない。
-/// 1 回目の保存は成功し、2 回目が「別のプロセスが変更しています」になる（`expectedMtimeMs` が欠けるため、Rust 側が新規作成として扱い、既存ファイルとの衝突になる）。
-/// `serializes_fields_in_camel_case` がこれを検証している。
+// NOTE: `rename_all` は enum ではフィールド名を変換しないため、`rename_all_fields` も要る。
+// 欠けると、2 回目の保存が常に衝突になる。
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(
     tag = "status",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
 pub enum SaveResult {
-    /// 保存に成功した。新しい mtime を返す。
     Saved { mtime_ms: i64, size: u64 },
-    /// ディスク上の mtime が `expected_mtime_ms` と一致しない。
-    /// UI が「上書き / 再読込 / 差分を見る」を提示する。
     Conflict { disk_mtime_ms: i64 },
 }
 
-/// パスを正規化する。symlink も解決する。
-///
-/// Windows の `std::fs::canonicalize` は `\\?\C:\...` を返し、表示にも比較にも使えない。
-/// `dunce` で通常形式に戻す。
-///
-/// 存在しないパスは canonicalize できないため、親ディレクトリだけ解決して結合する。
+/// NOTE: Windows の `std::fs::canonicalize` は `\\?\C:\...` を返すため、`dunce` を使う。
+/// 存在しないパスは、親ディレクトリだけ解決して結合する。
 pub fn canonicalize(path: &Path) -> CoreResult<PathBuf> {
     if let Ok(p) = dunce::canonicalize(path) {
         return Ok(p);
@@ -109,8 +86,6 @@ pub fn canonicalize(path: &Path) -> CoreResult<PathBuf> {
     Ok(parent.join(name))
 }
 
-/// `pub` なのは、ファイル監視（`watch.rs`）が同じ規則で mtime を見る必要があるためである。
-/// 自己イベントの照合が読み書きと 1ms でもずれると、自己イベントを除外できなくなる。
 pub fn mtime_ms(meta: &std::fs::Metadata) -> i64 {
     meta.modified()
         .ok()
@@ -119,13 +94,6 @@ pub fn mtime_ms(meta: &std::fs::Metadata) -> i64 {
         .unwrap_or(0)
 }
 
-/// ファイルを読んで `DocumentPayload` を作る。
-///
-/// この関数は起動シーケンスのクリティカルパス上で、WebView 初期化と並行して呼ばれる。
-/// 余計な処理を追加しない。
-///
-/// `forced` はエンコーディングの指定。
-/// `None` が通常の経路であり、そのときだけ推定を実行する。
 pub fn read(path: &Path, forced: Option<Encoding>) -> CoreResult<DocumentPayload> {
     let path = canonicalize(path)?;
     let fs_meta = std::fs::metadata(&path)?;
@@ -145,11 +113,7 @@ pub fn read(path: &Path, forced: Option<Encoding>) -> CoreResult<DocumentPayload
         });
     }
 
-    // 先頭だけ先に読んでバイナリを除外する（N-REL-03）。
-    //
-    // 全体を読んでから判定すると、書庫や画像でも一度は 64MB を確保することになる。
-    // さらに UTF-8 として不正なバイト列は `encoding::detect` の推定が全バイトを走査し、その結果を U+FFFD だらけの巨大な文字列へ展開したうえでフロントの Markdown パーサへ渡ることになる。
-    // 判定はデコードより前になければ意味がない。
+    // 推定とデコードが全バイトを走査するより前に、先頭だけで判定する。
     let mut file = std::fs::File::open(&path)?;
     let mut bytes = Vec::with_capacity(size.min(encoding::SNIFF_BYTES) as usize);
     (&mut file)
@@ -183,11 +147,9 @@ pub fn read(path: &Path, forced: Option<Encoding>) -> CoreResult<DocumentPayload
     })
 }
 
-/// 衝突を検知したうえで原子的に保存する。
 pub fn write(req: &WriteRequest) -> CoreResult<SaveResult> {
     let path = canonicalize(Path::new(&req.path))?;
 
-    // 1. 衝突検知。expected が None（新規）のときは、既存ファイルがあれば衝突とみなす。
     match (std::fs::metadata(&path), req.expected_mtime_ms) {
         (Ok(m), Some(expected)) => {
             let disk = mtime_ms(&m);
@@ -202,11 +164,13 @@ pub fn write(req: &WriteRequest) -> CoreResult<SaveResult> {
                 disk_mtime_ms: mtime_ms(&m),
             });
         }
-        (Err(_), _) => {} // 存在しない。新規作成として続行
+        (Err(_), _) => {}
     }
 
-    // 2. LF → 元の EOL → 元のエンコーディング（+ BOM）の順で戻す
-    let restored = eol::restore(&req.content, req.eol);
+    let restored = match read_eol_source(req) {
+        Some(original) => eol::restore_from(&req.content, &original, req.eol),
+        None => eol::restore(&req.content, req.eol),
+    };
     let bytes = encoding::encode(
         &restored,
         Detected {
@@ -224,17 +188,22 @@ pub fn write(req: &WriteRequest) -> CoreResult<SaveResult> {
     })
 }
 
+/// NOTE: 元のファイルが無くなっていても保存は続けるため、読めなければ `None` を返す。
+fn read_eol_source(req: &WriteRequest) -> Option<String> {
+    let path = Path::new(req.eol_source.as_deref()?);
+    if std::fs::metadata(path).ok()?.len() > MAX_READ_BYTES {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    let detected = encoding::force(&bytes, req.encoding);
+    Some(encoding::decode(&bytes, detected))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::ErrorKind;
 
-    /// フロントとの対応表を固定する（`src/platform/types.ts`）。
-    ///
-    /// serde の `rename_all` は enum ではバリアント名しか変えない。
-    /// 構造体と同じつもりで書くと、フィールドが snake_case のまま送られ、フロント側の `mtimeMs` / `diskMtimeMs` が `undefined` になる。
-    ///
-    /// この壊れ方は 1 回目の保存では表に出ない。
-    /// 2 回目で「別のプロセスが変更しています」として現れるため、症状から原因を辿りにくい。
     #[test]
     fn serializes_fields_in_camel_case() {
         let saved = serde_json::to_value(SaveResult::Saved {
@@ -254,14 +223,14 @@ mod tests {
         );
     }
 
-    /// `WriteRequest` は逆向き（フロント → Rust）。こちらも形を固定する。
     #[test]
     fn deserializes_write_request_from_camel_case() {
         let req: WriteRequest = serde_json::from_str(
-            r#"{"path":"a.md","content":"x","eol":"lf","bom":false,"encoding":"utf8","expectedMtimeMs":7}"#,
+            r#"{"path":"a.md","content":"x","eol":"lf","eolSource":"b.md","bom":false,"encoding":"utf8","expectedMtimeMs":7}"#,
         )
         .unwrap();
         assert_eq!(req.expected_mtime_ms, Some(7));
+        assert_eq!(req.eol_source.as_deref(), Some("b.md"));
     }
 
     fn temp_dir(tag: &str) -> PathBuf {
@@ -283,15 +252,10 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// エンコーディングの再解釈。
-    ///
-    /// 推定は使わない。指定したエンコーディングで読み、メタ情報もそのエンコーディングにする。
-    /// メタ情報が変わらないと、次の保存が推定側のエンコーディングで書き戻してしまう。
     #[test]
     fn reading_with_a_forced_encoding_reports_that_encoding() {
         let dir = temp_dir("forced");
         let p = dir.join("c.md");
-        // UTF-8 として妥当なので、推定に任せれば必ず UTF-8 になるバイト列。
         std::fs::write(&p, "日本語\n").unwrap();
 
         let guessed = read(&p, None).unwrap();
@@ -316,13 +280,13 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// N-CMP-03 の中核。読んで、触らずに保存したらバイト列が一致すること。
     #[test]
     fn read_then_save_untouched_keeps_bytes_identical() {
         let dir = temp_dir("roundtrip");
         let cases: Vec<(&str, Vec<u8>)> = vec![
             ("lf.md", b"# a\nb\n".to_vec()),
             ("crlf.md", b"# a\r\nb\r\n".to_vec()),
+            ("mixed.md", b"# a\r\nb\nc\r\n".to_vec()),
             ("no-trailing.md", b"# a\nb".to_vec()),
             ("bom-crlf.md", {
                 let mut v = vec![0xEF, 0xBB, 0xBF];
@@ -338,6 +302,7 @@ mod tests {
                 path: doc.meta.path.clone(),
                 content: doc.content.clone(),
                 eol: doc.meta.eol,
+                eol_source: Some(doc.meta.path.clone()),
                 bom: doc.meta.bom,
                 encoding: doc.meta.encoding,
                 expected_mtime_ms: Some(doc.meta.mtime_ms),
@@ -357,13 +322,45 @@ mod tests {
     }
 
     #[test]
+    fn saving_a_mixed_file_changes_only_the_edited_line() {
+        let dir = temp_dir("mixed");
+        let p = dir.join("m.md");
+        let request = |path: &Path, source: Option<&Path>, expected| WriteRequest {
+            path: path.display().to_string(),
+            content: "一\n二を編集\n三\n".to_string(),
+            eol: Eol::Crlf,
+            eol_source: source.map(|s| s.display().to_string()),
+            bom: false,
+            encoding: Encoding::ShiftJis,
+            expected_mtime_ms: expected,
+        };
+        let sjis = |text: &str| encoding_rs::SHIFT_JIS.encode(text).0.into_owned();
+        std::fs::write(&p, sjis("一\r\n二\n三\r\n")).unwrap();
+        let mtime = mtime_ms(&std::fs::metadata(&p).unwrap());
+
+        let copy = dir.join("copy.md");
+        write(&request(&copy, Some(&p), None)).unwrap();
+        assert_eq!(
+            std::fs::read(&copy).unwrap(),
+            sjis("一\r\n二を編集\n三\r\n")
+        );
+
+        write(&request(&p, None, Some(mtime))).unwrap();
+        assert_eq!(
+            std::fs::read(&p).unwrap(),
+            sjis("一\r\n二を編集\r\n三\r\n"),
+            "改行コードを指定したら全体を揃える"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn detects_a_save_conflict() {
         let dir = temp_dir("conflict");
         let p = dir.join("c.md");
         std::fs::write(&p, "original\n").unwrap();
         let doc = read(&p, None).unwrap();
 
-        // 外部から書き換えられたことにする
         std::thread::sleep(std::time::Duration::from_millis(20));
         std::fs::write(&p, "changed by someone else\n").unwrap();
 
@@ -371,6 +368,7 @@ mod tests {
             path: doc.meta.path.clone(),
             content: "my edit\n".to_string(),
             eol: doc.meta.eol,
+            eol_source: Some(doc.meta.path.clone()),
             bom: doc.meta.bom,
             encoding: doc.meta.encoding,
             expected_mtime_ms: Some(doc.meta.mtime_ms),
@@ -386,14 +384,10 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// N-REL-03。バイナリはデコードの前に除外する。
-    ///
-    /// 通すと、推定・デコード・Markdown のパースが順に全バイトに対して実行され、数十 MB のファイルで UI が数秒止まる。
     #[test]
     fn reading_a_binary_file_is_rejected() {
         let dir = temp_dir("binary");
         let p = dir.join("a.png");
-        // PNG の署名と IHDR。実際のバイナリと同じく先頭に NUL を含む。
         std::fs::write(
             &p,
             [
@@ -404,11 +398,10 @@ mod tests {
 
         let err = read(&p, None).unwrap_err();
 
-        assert_eq!(err.kind(), "binary");
+        assert_eq!(err.kind(), ErrorKind::Binary);
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// BOM 付き UTF-16 は本文に NUL を含む。バイナリと判定されると、読めるはずのファイルが読めなくなる。
     #[test]
     fn utf16_with_a_bom_is_still_readable() {
         let dir = temp_dir("utf16");
@@ -430,7 +423,7 @@ mod tests {
     fn reading_a_missing_file_is_not_found() {
         let dir = temp_dir("missing");
         let err = read(&dir.join("nope.md"), None).unwrap_err();
-        assert_eq!(err.kind(), "not-found");
+        assert_eq!(err.kind(), ErrorKind::NotFound);
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -438,7 +431,7 @@ mod tests {
     fn reading_a_directory_is_rejected() {
         let dir = temp_dir("isdir");
         let err = read(&dir, None).unwrap_err();
-        assert_eq!(err.kind(), "invalid-argument");
+        assert_eq!(err.kind(), ErrorKind::InvalidArgument);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

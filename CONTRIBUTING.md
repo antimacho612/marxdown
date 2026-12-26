@@ -36,9 +36,9 @@ PR を出す前に、[テンプレート](.github/pull_request_template.md) の�
 
 - Node 24
 - pnpm 12（npm / yarn ではない）
-- Rust stable 1.80+
+- Rust（版は [`rust-toolchain.toml`](rust-toolchain.toml) に固定している。`rustup` があれば自動で入る）
 - macOS: Xcode Command Line Tools（`xcode-select --install`）
-- Linux: Tauri が要求するシステムライブラリ（CI の `rust-other-platforms` と同じ一覧）
+- Linux: Tauri が要求するシステムライブラリ（CI の `rust` と同じ一覧）
 
 ```bash
 # Ubuntu / Debian
@@ -93,7 +93,7 @@ main へのマージで `.github/workflows/pages.yml` が公開する。
 | ページ | 元になるもの |
 | --- | --- |
 | キーボードショートカット | `docs/keybindings.md` / `docs/keybindings.en.md` |
-| 設定 | `src/platform/settings-schema.ts`・設定画面の並び（`features/settings/lazy/layout.ts`）・`src/i18n/*/settings.ts` |
+| 設定 | `src-tauri/src/settings/schema.rs`・設定画面の並び（`features/settings/lazy/layout.ts`）・`src/i18n/*/settings.ts` |
 | 記法 | 書き方は `site/src/content/syntax.ts`、表示はアプリの Markdown パイプライン |
 | はじめに | `site/src/content/guide/start.*.md` |
 
@@ -105,12 +105,19 @@ main へのマージで `.github/workflows/pages.yml` が公開する。
 pnpm check            # eslint + prettier --check + tsc --noEmit + svelte-check
 pnpm fix              # eslint --fix + prettier --write
 pnpm test             # Vitest
+pnpm test:browser     # レイアウトや IME に依存するテスト。インストール済みの Chrome で動く
 pnpm size             # バンドル予算のチェック
 ```
+
+Chrome が既定の場所に無いときは、環境変数 `CHROME_PATH` に実行ファイルのパスを指定する。
 
 `tsc` は `.svelte` を読まないので、型チェックは `svelte-check` と 2 本立てになっている。
 
 Rust 側は `src-tauri/` で `cargo fmt` / `cargo clippy --all-targets -- -D warnings` / `cargo test`。
+
+フロントエンドと受け渡す型は Rust 側が正で、`cargo test` が `src/platform/bindings.ts` に書き出す。
+設定の既定値・範囲・選択肢も同じで、`src-tauri/src/settings/schema.rs` の `settings!` に 1 行で書いた定義から `src/platform/settings-table.ts` に書き出す。
+Rust の定義を変えると、生成し直したうえでテストが 1 度失敗する。もう一度実行して通ることを確かめ、差分をコミットする。
 
 ## 計測
 
@@ -303,7 +310,7 @@ src/
   features/       document / preview / editor / …
   i18n/           UI の文言（ja/ と en/）
   markdown/       markdown-it パイプライン・サニタイズ
-  platform/       Tauri API の唯一の呼び出し口（テスト時は差し替え）
+  platform/       Tauri API の唯一の呼び出し口（テスト時は `tests/platform.ts` で差し替え）
   styles/         デザイントークンとプレビューのタイポグラフィ
                   （コンポーネント固有の CSS は各 .svelte の <style> に同居）
 site/             紹介サイト（GitHub Pages）。アプリには含まれない

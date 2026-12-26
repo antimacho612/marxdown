@@ -1,10 +1,3 @@
-<!--
-  ライトペイン。
-  `shell.css` の `grid-template-areas` には最初から `rightpane` 列があり（列幅 `auto` で要素を置かなければ幅 0 になる）、このコンポーネントを置くだけで展開状態になる。
-
-  「ペイン」と「ビュー」の分離により、ここは枠と幅だけを持ち、中身は関知しない（中身はスニペットとして `App.svelte` が渡す）。
-  `Outline` を直接 import すると `panes → outline → panes` の循環参照が生じる。
--->
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
@@ -14,20 +7,16 @@
   import { PANE_WIDTH_DEFAULT, PANE_WIDTH_MAX, PANE_WIDTH_MIN, setRightPaneWidth } from './panes';
 
   interface Props {
-    /** ペインに表示する内容。何を表示するかはここでは決めない。 */
     children: Snippet;
   }
 
   const { children }: Props = $props();
 
-  /** キーボードでリサイズするときの刻み。ドラッグより粗くてよい。 */
   const KEY_STEP = 16;
 
   const width = $derived(viewStore.panes.right.width);
 
-  /** ドラッグ開始時の位置と幅。ドラッグ中の 1 フレームごとに読むだけなので状態にしない。 */
   let dragFrom: { x: number; width: number } | null = null;
-  /** rAF の予約。間引かないと 1 フレームに複数回レイアウトが発生する。 */
   let pending = 0;
 
   function onPointerDown(event: PointerEvent): void {
@@ -41,12 +30,10 @@
     const from = dragFrom;
     if (!from) return;
 
-    // ペインは右端にあるので、左へ動かすほど広くなる。
     const next = from.width - (event.clientX - from.x);
     if (pending !== 0) return;
     pending = requestAnimationFrame(() => {
       pending = 0;
-      // ドラッグ中は保存しない。離した時点で 1 回だけ書く（`panes.ts`）。
       setRightPaneWidth(next, false);
     });
   }
@@ -62,12 +49,6 @@
     setRightPaneWidth(width);
   }
 
-  /**
-   * キーボードでも幅を変えられるようにする。
-   *
-   * 左右キーで幅を変え、`Home` で既定に戻す。
-   * ポインタ操作でしか扱えない要素を増やさない。
-   */
   function onKeyDown(event: KeyboardEvent): void {
     switch (event.key) {
       case 'ArrowLeft': {
@@ -91,13 +72,7 @@
 </script>
 
 <aside class="mx-rightpane" style:width="{width}px">
-  <!--
-    ドラッグ領域。ペインの左端に重ねてある。
-    `aria-*` を付けているのは、キーボードで操作できる以上、現在の幅が読み上げられないと増減を判断できないためである。
-
-    ロールが `separator` ではなく `slider` なのは、フォーカス可能な separator（ウィンドウスプリッタ）を Svelte の a11y 検査が操作できない要素と判定するためである。
-    伝えたい内容（取りうる範囲と現在値）も slider のほうが読み上げに適している。
-  -->
+  <!-- `separator` は Svelte の a11y 検査が操作できない要素と判定するため、`slider` にする。 -->
   <div
     class="mx-rightpane__resizer"
     role="slider"
@@ -119,12 +94,7 @@
 </aside>
 
 <style>
-  /*
-   * 領域は名前で指す（`shell.css` の `grid-template-areas`）。
-   * 幅はインラインスタイルで指定し、トークンにはしない（左右別々に記憶する値であり変数が増えても意味がないため）。
-   * 開閉にアニメーションは付けない。
-   * `width` を遷移させると本文全体の再レイアウトが毎フレーム発生し、`huge.md` で処理が遅延するためである（N-PERF-03）。
-   */
+  /* NOTE: `width` を遷移させると、本文全体の再レイアウトが毎フレーム発生する。 */
   .mx-rightpane {
     grid-area: rightpane;
     position: relative;
@@ -136,18 +106,12 @@
     font-size: var(--mx-font-size-ui);
   }
 
-  /*
-   * ドラッグ領域は表示されないが、境界線の 1px より広く取る。
-   * 1px を対象に操作させるのは難しいためである。
-   * ペインの外側（本文側）へはみ出させると本文のクリックを妨げるため、内側に配置する。
-   */
   .mx-rightpane__resizer {
     position: absolute;
     inset-block: 0;
     inset-inline-start: 0;
     width: 5px;
     cursor: col-resize;
-    /* ドラッグ中に本文の上を通っても、テキスト選択を始めさせない */
     touch-action: none;
     user-select: none;
   }

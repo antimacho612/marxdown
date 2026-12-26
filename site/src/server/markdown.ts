@@ -1,24 +1,16 @@
-/**
- * ビルド時の Markdown の描画。
- *
- * パースはアプリ本体の `markdown/pipeline.ts` をそのまま使う。
- * アプリが表示後に行う処理のうち、シンタックスハイライトと数式だけをここで済ませ、Mermaid はブラウザ側に残す（レイアウトの計測が要るため）。
- * 入力はこのリポジトリに置いた文書だけなので、DOMPurify は通さない。
- */
+/** 入力はこのリポジトリの文書だけなので、DOMPurify を通さない。 */
 import hljs from 'highlight.js';
 import { JSDOM } from 'jsdom';
 import { renderToString } from 'katex';
 
 import { frontMatterTableHtml } from '@/markdown/front-matter-table';
-import { frontMatterCodeHtml, loadSyntax, render, resetMarkdownIt, type SyntaxName } from '@/markdown/pipeline';
+import { frontMatterCodeHtml, loadSyntax, render, type SyntaxName } from '@/markdown/pipeline';
 import type { OutlineItem } from '@/markdown/plugins/line-map';
 
 export interface MarkdownOptions {
-  /** 有効にする追加記法（`markdown.*`）。 */
   syntax?: readonly SyntaxName[];
 }
 
-/** KaTeX の指定。アプリの `features/preview/lazy/math.ts` と同じ値にしてある。 */
 const KATEX_OPTIONS = {
   throwOnError: false,
   trust: false,
@@ -32,17 +24,12 @@ const LANGUAGE_CLASS = /(?:^|\s)language-([\w+#-]+)/;
 export interface RenderedMarkdown {
   html: string;
   outline: OutlineItem[];
-  /** Front Matter の HTML。アプリの既定（`preview.frontMatter` が `table`）と同じく表にする。 */
   frontMatterHtml: string | null;
 }
 
-/** Markdown を、アプリのプレビューと同じ HTML にする。見出しの一覧と Front Matter も返す。 */
 export async function renderDocument(source: string, options: MarkdownOptions = {}): Promise<RenderedMarkdown> {
   const syntax = options.syntax ?? [];
-  if (syntax.length > 0) {
-    await loadSyntax(syntax);
-    resetMarkdownIt();
-  }
+  await loadSyntax(syntax);
   const result = render(source, { syntax });
   const { frontMatter } = result;
   const frontMatterHtml =
@@ -50,7 +37,6 @@ export async function renderDocument(source: string, options: MarkdownOptions = 
   return { html: enhance(result.html), outline: result.outline, frontMatterHtml };
 }
 
-/** Markdown を、アプリのプレビューと同じ HTML にする。 */
 export async function renderMarkdown(source: string, options: MarkdownOptions = {}): Promise<string> {
   const { html } = await renderDocument(source, options);
   return html;
@@ -73,10 +59,8 @@ function enhance(html: string): string {
     element.dataset['mxMathRendered'] = '';
   }
 
-  // タスクリストの印はアプリでは押して切り替えられるが、サイトでは押しても何も起きない。フォーカスの対象から外す。
   for (const task of document.querySelectorAll('.mx-task')) task.removeAttribute('tabindex');
 
-  // NOTE: jsdom は `getHTML()` を実装していない。
   // eslint-disable-next-line unicorn/prefer-dom-node-html-methods
   return document.body.innerHTML;
 }
@@ -86,15 +70,9 @@ const escapeHtml = (text: string): string =>
 
 const span = (className: string, text: string): string => `<span class="${className}">${escapeHtml(text)}</span>`;
 
-/**
- * 行の中の記法。先に書いたものが優先される。
- *
- * 強調の `_` は語の途中では扱わない（`t_m` を強調にしない）。CommonMark と同じ扱いである。
- */
 const INLINE =
   /(?<code>(?<ticks>`+).*?\k<ticks>)|(?<strong>\*\*[^*]+\*\*)|(?<em>(?<![\w*])\*[^*\s][^*]*?\*(?![\w*])|(?<![\w_])_[^_\s][^_]*?_(?![\w_]))|(?<link>!?\[[^\]]*\])(?<url>\([^)]*\))|(?<tag><\/?[a-zA-Z][^>]*>)|(?<footnote>\[\^[^\]]+\])/g;
 
-/** 行の中の記法ごとの色。`INLINE` の名前付きグループと対応する。 */
 const INLINE_CLASSES = {
   code: 'hljs-code',
   strong: 'hljs-strong',
@@ -143,12 +121,6 @@ function highlightLine(line: string): string {
   return highlightInline(line);
 }
 
-/**
- * Markdown のソースを、エディターの見た目に近い色付きの行に分ける。
- *
- * 画面のエディター（Monaco）の定義そのものではなく、行ごとの簡単な規則で近似している。
- * フェンスの中は、言語が分かれば highlight.js で色を付ける。
- */
 export function highlightSource(source: string): string[] {
   const lines = source.split('\n');
   const out: string[] = [];
@@ -189,11 +161,6 @@ export function highlightSource(source: string): string[] {
   return out;
 }
 
-/**
- * ハイライト済みの HTML を行ごとに分ける。
- *
- * 複数行にまたがる `<span>` は、行の境界でいったん閉じて次の行で開き直す。
- */
 export function splitHighlightedLines(html: string): string[] {
   const lines: string[] = [];
   const open: string[] = [];

@@ -1,18 +1,4 @@
-//! ファイル監視（F-EDIT-16）。
-//!
-//! 監視対象は開いているファイルと、`settings.json` と、配色のディレクトリ（`themes/`）と、ファイルツリーで開いている枝だけである。
-//! ディレクトリを再帰的に監視することはしない（N-PERF-05）。
-//! ファイルツリーの枝は見えている範囲だけを非再帰で監視し、閉じれば解放する（ADR-0021）。
-//!
-//! 監視しているファイルはアプリ自身も書き込む（設定 UI からの保存、本文の保存）。
-//! そのため、書き込み直後のイベントをそのまま処理すると、保存するたびに再読み込みが発生してしまう。
-//! この自己イベントの除外は「最後に自分が把握しているファイルの状態」との照合として一般化してある。
-//! 保存直後は `note_self_write` がこの状態を更新するため自己イベントは除外され、実体が変わっていないイベント（属性の変更、一時ファイル作成に伴う付随イベント）も同じ経路で除外される。
-//!
-//! ここにタイマーもポーリングも置かない。
-//! OS の変更通知で起きるスレッドが 1 本あるだけで、待機中の CPU 使用率は 0 になる。
-//! ただしデバウンス処理自体は `notify-debouncer-full` の内部スレッドが `TICK` ごとに溜まったイベントをまとめて処理する構造になっている。
-//! この定期的な起動はクレートの構造によるものであり、こちらが追加したものではない（`TICK` の項を参照）。
+//! 保存による自己イベントは、最後に把握したファイルの状態と照合して除外する。
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -26,46 +12,21 @@ use tauri::{AppHandle, Emitter};
 
 use crate::document;
 
-/// 外部変更の通知。
 pub const EVENT_FILE_CHANGED: &str = "marxdown://file-changed";
-/// `settings.json` の外部変更。フロントは受け取ったら `read_settings` で読み直す。
 pub const EVENT_SETTINGS_CHANGED: &str = "marxdown://settings-changed";
-/// `themes/` の中身の変更。フロントは `list_user_themes` で読み直して適用し直す。
 pub const EVENT_THEMES_CHANGED: &str = "marxdown://themes-changed";
-/// ファイルツリーで開いている枝の中身の変更（ADR-0021）。フロントはそのディレクトリを 1 階層読み直す。
 pub const EVENT_DIR_CHANGED: &str = "marxdown://dir-changed";
 
-/// 変更が落ち着いたと見なすまでの時間。
-///
-/// エディターの保存は 1 回の操作でも複数のイベントになる（一時ファイルの作成、rename、属性の変更）。
-/// ここを短くすると、書き換えの途中の状態を読みに行くことになる。
 const DEBOUNCE: Duration = Duration::from_millis(300);
 
-/// デバウンスの掃き出し間隔。
-///
-/// `notify-debouncer-full` の内部スレッドはこの間隔で起動し、溜まったイベントのうち変更が落ち着いたものを流す。
-/// `None` を渡すとクレートの既定（`DEBOUNCE` の 1/4 = 75ms）になるため、明示的に半分にして起動回数を減らしている。
-/// 引き換えに通知が最大 `DEBOUNCE + TICK` まで遅れるが、変更が反映されたと感じられる範囲に収まる。
+/// `None` ではクレートの既定（`DEBOUNCE` の 1/4）になるため、起動回数を減らす値にする。
 const TICK: Duration = Duration::from_millis(150);
 
-/// 監視対象の役割。パスではなく役割でイベントの宛先が決まる。
-///
-/// 監視・デバウンス・自己イベントの排除は役割によらず共通で、変わるのはイベント名と対象がディレクトリかどうかだけである。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
-    /// 開いているドキュメント（F-EDIT-16 / N-REL-02）。
     Document,
-    /// `settings.json`。
     Settings,
-    /// ユーザーが追加した配色（`themes/`）。
-    ///
-    /// ここだけ対象がディレクトリである。
-    /// 1 枚ごとに登録すると、後から置かれたファイルを検出できない。
     Themes,
-    /// ファイルツリーで開いている枝（ADR-0021）。対象はディレクトリで、ウィンドウに属する。
-    ///
-    /// 通知にはディレクトリ自身のパスを載せる。
-    /// 受け取る側は中身をすべて読み直すだけであり、どの項目が変わったかでは処理が分かれない。
     Tree,
 }
 
@@ -80,31 +41,24 @@ impl Role {
     }
 }
 
-/// 何が起きたか。削除されたことも伝える。
-///
-/// 削除されたファイルを読みに行かせないよう、区別できる形で渡す必要がある。
-/// 読みに行かせると「開けません」の通知が出て、直後に作り直されるともう一度表示されることになる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FileChangeKind"))]
 #[serde(rename_all = "lowercase")]
 pub enum ChangeKind {
     Modified,
     Removed,
 }
 
-/// フロントへ渡す変更（`path, mtime, kind`）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FileChange {
     pub path: String,
-    /// 消えている場合は 0。
     pub mtime_ms: i64,
     pub kind: ChangeKind,
 }
 
-/// 「最後に自分が知っているファイルの姿」。
-///
-/// mtime だけで判定しないのは、書き換えが同じミリ秒に収まったときに検出できないためである。
-/// サイズも併せて見ることで、その多くを検出できる。
+/// 同じミリ秒の書き換えを検出できるよう、mtime 以外も比べる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Stamp {
     mtime_ms: i64,
@@ -121,50 +75,26 @@ fn stamp_of(path: &Path) -> Option<Stamp> {
 
 struct Target {
     role: Role,
-    /// notify に渡した監視元。対象そのものか、まだ存在しない場合はその親ディレクトリ。
     root: PathBuf,
-    /// `None` はファイルが存在しないことを表す。ディレクトリの監視では使わない。
     seen: Option<Stamp>,
-    /// 対象がディレクトリか（`Role::Themes`）。中身のパスが届く。
     directory: bool,
-    /// この対象を必要としているウィンドウのラベル（F-OPEN-06）。
-    ///
-    /// `Role::Document` と `Role::Tree` でのみ使う。`settings.json` と `themes/` はウィンドウに属さないため空のままである。
-    ///
-    /// 集合で持つ必要がある。
-    /// 同じファイルを 2 つのウィンドウで開くと 1 つの対象を共有するため、片方が閉じただけで解除するともう片方の自動再読み込みが止まる。
+    /// NOTE: 同じファイルを複数のウィンドウで開くと、1 つの対象を共有する。
     owners: HashSet<String>,
 }
 
-/// 監視対象の台帳。Tauri に依存しない。
-///
-/// どのイベントを流すかの判断（`decide`）をここだけで完結させることで、自己イベントの排除をユニットテストで検証できるようにしてある。
 #[derive(Default)]
 struct Registry {
-    /// キーは正規化済み絶対パス。
     targets: HashMap<PathBuf, Target>,
-    /// notify に渡した監視元 → ぶら下がっている対象。
-    ///
-    /// まだ存在しないファイルは親ディレクトリを監視するため、1 つの監視元に複数の対象が対応しうる（同じフォルダーの 2 枚を開いた場合がこれにあたる）。
-    /// 片方を解除したときにもう片方の監視まで解除しないよう、対応を保持しておく。
+    /// NOTE: 存在しないファイルは親ディレクトリを監視するため、1 つの監視元に複数の対象が対応しうる。
     roots: HashMap<PathBuf, HashSet<PathBuf>>,
 }
 
 impl Registry {
-    /// イベントが届いたパスに対して、流すべき変更を 1 つ決める。
-    ///
-    /// `None` を返す場合:
-    /// - 監視していないパス（親ディレクトリごと見ているときの巻き添え）
-    /// - 実体が変わっていない（自分が書いた直後、または属性だけの変更）
     fn decide(&mut self, path: &Path) -> Option<(Role, FileChange)> {
         let key = self.resolve(path)?;
         let target = self.targets.get_mut(&key)?;
 
-        // ディレクトリの監視は 1 枚ごとの姿を覚えない。
-        // 中身の増減も編集も、受け取る側にとっては「全部読み直せ」でしかなく、どの枚が変わったかで処理が分かれない。
-        // 覚えないぶん自分が書いた直後のイベントも通るが、通った先で読み直して同じ結果になるだけである。
         if target.directory {
-            // ファイルツリーはディレクトリ単位で読み直すため、中身ではなくディレクトリ自身を渡す（ADR-0021）。
             let reported = if target.role == Role::Tree {
                 key.as_path()
             } else {
@@ -205,10 +135,6 @@ impl Registry {
         ))
     }
 
-    /// [`decide`](Self::decide) に加えて、そのパスを中身に持つファイルツリーの枝にも知らせる。
-    ///
-    /// 開いている文書が枝の中にあると、`decide` は文書の側だけを返す。
-    /// その文書が消えたり作られたりしたことは、枝の一覧にとっても変化である。
     fn decide_all(&mut self, path: &Path) -> Vec<(Role, FileChange)> {
         let mut decided = self.decide(path).into_iter().collect::<Vec<_>>();
         if decided.iter().any(|(role, _)| *role == Role::Tree) {
@@ -235,11 +161,7 @@ impl Registry {
         decided
     }
 
-    /// イベントのパスを、登録済みのキーに合わせる。
-    ///
-    /// notify が返すパスは監視元から組み立てられるため、多くはそのまま一致する。
-    /// 一致しないときだけ正規化して引き直す。
-    /// `document::canonicalize` は存在しないパスでも親まで解決するため、削除されたファイルでも引ける。
+    /// 削除されたファイルも引けるよう、`document::canonicalize` で親まで解決する。
     fn resolve(&self, path: &Path) -> Option<PathBuf> {
         if self.targets.contains_key(path) {
             return Some(path.to_path_buf());
@@ -249,11 +171,9 @@ impl Registry {
                 return Some(canonical);
             }
         }
-        // ディレクトリを対象にしている場合、届くのは中身のパスである。
         self.directory_of(path)
     }
 
-    /// 親がディレクトリの対象として登録されていれば、そのキーを返す。
     fn directory_of(&self, path: &Path) -> Option<PathBuf> {
         let parent = path.parent()?;
         let is_dir_target = |key: &PathBuf| self.targets.get(key).is_some_and(|t| t.directory);
@@ -267,17 +187,12 @@ impl Registry {
     }
 }
 
-/// ファイル監視の入口。`AppState` とは別に `manage` する。
-///
-/// 監視を作れなかった場合（OS 側の上限、権限）も起動は止めない。
-/// 自動での再読み込みが行われなくなるだけで、`F5` は変わらず使える。
 pub struct FileWatcher {
     debouncer: Mutex<Option<Debouncer<RecommendedWatcher, RecommendedCache>>>,
     registry: Arc<Mutex<Registry>>,
 }
 
 impl FileWatcher {
-    /// 監視スレッドを立てる。この時点ではまだ監視対象を登録していない。
     pub fn start(app: AppHandle) -> Self {
         let registry: Arc<Mutex<Registry>> = Arc::default();
         let for_handler = Arc::clone(&registry);
@@ -286,7 +201,6 @@ impl FileWatcher {
             let events = match result {
                 Ok(events) => events,
                 Err(errors) => {
-                    // 監視が停止しても本文は表示されたままであるため、通知はしない。
                     for e in errors {
                         eprintln!("[marxdown] ファイル監視のエラー: {e}");
                     }
@@ -294,8 +208,6 @@ impl FileWatcher {
                 }
             };
 
-            // 1 回の保存が複数のイベントになるため、パス単位にまとめてから判断する。
-            // まとめないと、同じファイルに対して `metadata` を何度も呼ぶことになる。
             let mut paths = events
                 .iter()
                 .flat_map(|e| e.paths.clone())
@@ -303,13 +215,9 @@ impl FileWatcher {
             paths.sort_unstable();
             paths.dedup();
 
-            // ディレクトリの監視では、中身の数だけ同じ通知ができる。1 回にまとめてから流す。
             let mut emitted: Vec<(Role, FileChange)> = Vec::new();
             for path in paths {
-                let decided = for_handler
-                    .lock()
-                    .map(|mut r| r.decide_all(&path))
-                    .unwrap_or_default();
+                let decided = for_handler.lock().unwrap().decide_all(&path);
                 for item in decided {
                     if emitted.contains(&item) {
                         continue;
@@ -331,25 +239,16 @@ impl FileWatcher {
         }
     }
 
-    /// 監視を始める。既に同じ役割で見ているパスなら何もしない。
-    ///
-    /// ファイルがまだ存在しない場合は親ディレクトリを監視し、届いたイベントをパスで絞り込む。
-    /// `settings.json` は最初の保存まで存在しないため、この扱いが無いと手で作成された時点を検出できない。
+    /// NOTE: `settings.json` は最初の保存まで存在しないため、親ディレクトリを監視する。
     pub fn watch(&self, path: &Path, role: Role) -> bool {
         self.watch_for(path, role, None)
     }
 
-    /// 監視を始め、必要としているウィンドウを記録する。
-    ///
-    /// `owner` を渡すのは `Role::Document` だけである（`watch_document`）。
-    /// 既に同じパスを見ている場合でも、記録だけは追加する。
     fn watch_for(&self, path: &Path, role: Role, owner: Option<&str>) -> bool {
         let Ok(key) = document::canonicalize(path) else {
             return false;
         };
 
-        // ディレクトリはそれ自身を監視元にする（中身のイベントが届く）。
-        // ファイルは、まだ存在しないうちは親を見る（後から作られたときに検出するため）。
         let directory = key.is_dir();
         let root = if directory || key.is_file() {
             key.clone()
@@ -360,15 +259,11 @@ impl FileWatcher {
             parent.to_path_buf()
         };
 
-        let Ok(mut debouncer) = self.debouncer.lock() else {
-            return false;
-        };
+        let mut debouncer = self.debouncer.lock().unwrap();
         let Some(debouncer) = debouncer.as_mut() else {
             return false;
         };
-        let Ok(mut registry) = self.registry.lock() else {
-            return false;
-        };
+        let mut registry = self.registry.lock().unwrap();
 
         if let Some(target) = registry.targets.get_mut(&key) {
             if target.role == role && target.root == root {
@@ -379,7 +274,6 @@ impl FileWatcher {
             }
         }
 
-        // 同じ監視元に既にぶら下がっているなら、notify への登録は 1 回で足りる。
         let known_root = registry.roots.contains_key(&root);
         if !known_root && debouncer.watch(&root, RecursiveMode::NonRecursive).is_err() {
             return false;
@@ -402,10 +296,6 @@ impl FileWatcher {
         true
     }
 
-    /// 監視をやめる。
-    ///
-    /// 解除の経路は必ず用意しておく。
-    /// 常駐アプリであるため、解除しなかった監視はプロセスが終わるまで残る（ADR-0004）。
     pub fn unwatch(&self, path: &Path) {
         let Ok(key) = document::canonicalize(path) else {
             return;
@@ -413,9 +303,6 @@ impl FileWatcher {
         self.unwatch_key(&key);
     }
 
-    /// そのウィンドウがそのパスを必要としなくなったことを伝える（タブを閉じたとき）。
-    ///
-    /// [`unwatch`](Self::unwatch) と違い、他のウィンドウが同じファイルを開いている間は監視を解除しない。
     pub fn release(&self, label: &str, path: &Path) {
         let Ok(key) = document::canonicalize(path) else {
             return;
@@ -424,17 +311,12 @@ impl FileWatcher {
     }
 
     fn unwatch_key(&self, key: &Path) {
-        let Ok(mut debouncer) = self.debouncer.lock() else {
-            return;
-        };
-        let Ok(mut registry) = self.registry.lock() else {
-            return;
-        };
+        let mut debouncer = self.debouncer.lock().unwrap();
+        let mut registry = self.registry.lock().unwrap();
         let Some(target) = registry.targets.remove(key) else {
             return;
         };
 
-        // 監視元を共有している対象が残っている間は、notify への解除はできない。
         let empty = match registry.roots.get_mut(&target.root) {
             Some(paths) => {
                 paths.remove(key);
@@ -450,29 +332,20 @@ impl FileWatcher {
         }
     }
 
-    /// そのウィンドウが表示しているドキュメントを差し替える。
-    ///
-    /// 1 つのウィンドウが表示しているドキュメントは 1 つだけである。
-    /// 前のドキュメントの監視をここで必ず解除することで、タブを切り替えるたびに監視が蓄積しない。
-    ///
-    /// 解除するのはそのウィンドウが持っていた監視だけである（F-OPEN-06）。
-    /// ウィンドウの区別なく解除すると、別のウィンドウでファイルを開いた時点でこちらの自動再読み込みが止まる。
     pub fn watch_document(&self, label: &str, path: &Path) -> bool {
         let keep = document::canonicalize(path).ok();
 
-        let stale = match self.registry.lock() {
-            Ok(registry) => registry
-                .targets
-                .iter()
-                .filter(|(p, t)| {
-                    t.role == Role::Document
-                        && t.owners.contains(label)
-                        && Some(*p) != keep.as_ref()
-                })
-                .map(|(p, _)| p.clone())
-                .collect::<Vec<_>>(),
-            Err(_) => return false,
-        };
+        let stale = self
+            .registry
+            .lock()
+            .unwrap()
+            .targets
+            .iter()
+            .filter(|(p, t)| {
+                t.role == Role::Document && t.owners.contains(label) && Some(*p) != keep.as_ref()
+            })
+            .map(|(p, _)| p.clone())
+            .collect::<Vec<_>>();
         for path in stale {
             self.release_key(label, &path);
         }
@@ -480,10 +353,6 @@ impl FileWatcher {
         self.watch_for(path, Role::Document, Some(label))
     }
 
-    /// そのウィンドウのファイルツリーで開いている枝を差し替える（ADR-0021）。
-    ///
-    /// 渡した集合がそのまま監視の対象になる。
-    /// 含まれなくなった枝（閉じた枝・基点が変わる前の枝）はここで解放し、空を渡せばすべて手放す。
     pub fn watch_tree(&self, label: &str, dirs: &[PathBuf]) {
         let keep = dirs
             .iter()
@@ -491,17 +360,15 @@ impl FileWatcher {
             .filter(|dir| dir.is_dir())
             .collect::<Vec<_>>();
 
-        let stale = match self.registry.lock() {
-            Ok(registry) => registry
-                .targets
-                .iter()
-                .filter(|(p, t)| {
-                    t.role == Role::Tree && t.owners.contains(label) && !keep.contains(p)
-                })
-                .map(|(p, _)| p.clone())
-                .collect::<Vec<_>>(),
-            Err(_) => return,
-        };
+        let stale = self
+            .registry
+            .lock()
+            .unwrap()
+            .targets
+            .iter()
+            .filter(|(p, t)| t.role == Role::Tree && t.owners.contains(label) && !keep.contains(p))
+            .map(|(p, _)| p.clone())
+            .collect::<Vec<_>>();
         for path in stale {
             self.release_key(label, &path);
         }
@@ -510,54 +377,41 @@ impl FileWatcher {
         }
     }
 
-    /// 閉じたウィンドウが持っていたドキュメントの監視をすべて手放す。
-    ///
-    /// 常駐するアプリであるため、ウィンドウを閉じただけでは監視スレッドは止まらない（ADR-0004 / N-PERF-06）。
-    /// ここで解除しないと、ウィンドウを開き閉じした回数だけ監視が増え続ける。
     pub fn release_window(&self, label: &str) {
-        let owned = match self.registry.lock() {
-            Ok(registry) => registry
-                .targets
-                .iter()
-                .filter(|(_, t)| {
-                    matches!(t.role, Role::Document | Role::Tree) && t.owners.contains(label)
-                })
-                .map(|(p, _)| p.clone())
-                .collect::<Vec<_>>(),
-            Err(_) => return,
-        };
+        let owned = self
+            .registry
+            .lock()
+            .unwrap()
+            .targets
+            .iter()
+            .filter(|(_, t)| {
+                matches!(t.role, Role::Document | Role::Tree) && t.owners.contains(label)
+            })
+            .map(|(p, _)| p.clone())
+            .collect::<Vec<_>>();
         for path in owned {
             self.release_key(label, &path);
         }
     }
 
-    /// そのウィンドウの分の記録を破棄し、誰も必要としなくなったら監視を解除する。
     fn release_key(&self, label: &str, key: &Path) {
-        let abandoned = match self.registry.lock() {
-            Ok(mut registry) => match registry.targets.get_mut(key) {
-                Some(target) => {
-                    target.owners.remove(label);
-                    target.owners.is_empty()
-                }
-                None => false,
-            },
-            Err(_) => false,
+        let abandoned = match self.registry.lock().unwrap().targets.get_mut(key) {
+            Some(target) => {
+                target.owners.remove(label);
+                target.owners.is_empty()
+            }
+            None => false,
         };
         if abandoned {
             self.unwatch_key(key);
         }
     }
 
-    /// 自分がファイルを書いた直後に呼ぶ。
-    ///
-    /// これを忘れると、設定 UI から保存するたびに「外部で変更された」通知が発生する。
     pub fn note_self_write(&self, path: &Path) {
         let Ok(key) = document::canonicalize(path) else {
             return;
         };
-        let Ok(mut registry) = self.registry.lock() else {
-            return;
-        };
+        let mut registry = self.registry.lock().unwrap();
         let stamp = stamp_of(&key);
         if let Some(target) = registry.targets.get_mut(&key) {
             target.seen = stamp;
@@ -569,16 +423,13 @@ impl FileWatcher {
 mod tests {
     use super::*;
 
-    /// 台帳のキーは正規化済みパスなので、テスト側も正規化した場所を使う。
-    /// Windows の `%TEMP%` は 8.3 形式のことがあり、素の `join` では引けなくなる。
+    /// NOTE: Windows の `%TEMP%` は 8.3 形式のことがあり、正規化しないと一致しない。
     fn temp_dir(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("marxdown-watch-{}-{}", tag, std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         dunce::canonicalize(&d).unwrap_or(d)
     }
 
-    /// notify を通さずに台帳だけを組み立てる。
-    /// ここで確かめたいのは「どのイベントを流すか」の判断だけ。
     fn registry_with(path: &Path, role: Role) -> Registry {
         let key = document::canonicalize(path).unwrap();
         let mut registry = Registry::default();
@@ -596,8 +447,6 @@ mod tests {
         registry
     }
 
-    /// 中身が変わっていないイベントは流さない。
-    /// 保存直後の自己イベントが落ちるのはこの性質による。
     #[test]
     fn an_event_without_a_real_change_is_dropped() {
         let d = temp_dir("noop");
@@ -627,7 +476,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 自己イベントの排除。保存した側が姿を教えておけば、続くイベントは落ちる。
     #[test]
     fn a_self_write_is_not_reported() {
         let d = temp_dir("self");
@@ -636,15 +484,12 @@ mod tests {
 
         let mut registry = registry_with(&p, Role::Settings);
         std::fs::write(&p, r#"{"theme":"dark"}"#).unwrap();
-        // `note_self_write` 相当。書いた側が「いまの姿」を台帳に入れる。
         registry.targets.get_mut(&p).unwrap().seen = stamp_of(&p);
 
         assert!(registry.decide(&p).is_none());
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 消えたことは 1 回だけ伝える。
-    /// 繰り返し流すと、通知バーが同じ内容で何度も入れ替わる。
     #[test]
     fn a_removal_is_reported_once() {
         let d = temp_dir("removed");
@@ -662,7 +507,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 親ディレクトリごと見ているときに届く無関係なイベント（`state.json` の保存など）を除外する。
     #[test]
     fn an_event_for_an_unwatched_path_is_dropped() {
         let d = temp_dir("other");
@@ -677,7 +521,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 役割が宛先を決める。設定の変更がドキュメントの再読み込みを起こさない。
     #[test]
     fn the_role_decides_the_event() {
         assert_eq!(Role::Document.event(), EVENT_FILE_CHANGED);
@@ -686,7 +529,6 @@ mod tests {
         assert_eq!(Role::Tree.event(), EVENT_DIR_CHANGED);
     }
 
-    /// ファイルツリーの枝には、中身ではなく枝自身のパスを渡す（ADR-0021）。
     #[test]
     fn a_tree_is_told_its_own_path() {
         let d = temp_dir("tree");
@@ -701,7 +543,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 開いている文書が枝の中にあっても、枝への通知は落とさない。
     #[test]
     fn a_document_inside_a_tree_notifies_both() {
         let d = temp_dir("tree-doc");
@@ -731,10 +572,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 同じフォルダーの 2 枚を開いたときの帰結。
-    ///
-    /// まだ無いファイルは親ディレクトリを見るため、監視元を共有することがある。
-    /// 共有しているので、片方を外したときにもう片方の監視まで解除されないことを台帳の側で担保する必要がある。
     #[test]
     fn two_targets_can_share_one_root() {
         let d = temp_dir("shared-root");
@@ -760,7 +597,6 @@ mod tests {
                 .insert(path.clone());
         }
 
-        // 後から作られたファイルも検出できる（親ディレクトリを見ているため）。
         std::fs::write(&second, "# 後から作られた").unwrap();
 
         let (role, change) = registry.decide(&second).expect("後から作られても拾う");

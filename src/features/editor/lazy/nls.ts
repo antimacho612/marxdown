@@ -1,9 +1,6 @@
 /**
- * Monaco の UI 文言の言語（ADR-0026）。`monaco.ts` の最初に import する。
- *
- * NOTE: `nls/lang/ja.js` は評価時に `_VSCODE_NLS_MESSAGES` を設定するだけであり、`localize()` を呼ぶモジュールより先に評価されないと効果が無い。
- * 動的 import にすると順序を保証できないため、表示言語によらず静的に読み込み、日本語でなければ直後に取り消す。
- * 取り消した状態では Monaco は組み込みの英語を使う。
+ * NOTE: `localize()` を呼ぶモジュールより先に評価する必要があり、動的 import では順序を保証できない。
+ * 日本語でなければ直後に取り消す（ADR-0026）。
  */
 import 'monaco-editor/nls/lang/ja.js';
 

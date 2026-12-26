@@ -1,14 +1,7 @@
-//! Rust 側で表示する文言（ADR-0026）。
-//!
-//! 画面の文言はフロントエンド（`src/i18n/`）が持つ。
-//! ここにあるのは、フロントエンドを経由しないもの（ネイティブダイアログ・トレイのメニュー・ファイル選択の絞り込み・`themes/README.css`・`marxdown -` の標準エラー出力）だけである。
-//! 言語は起動時に 1 回だけ決め、フロントエンドと同じく再起動まで変えない。
-
 use std::sync::OnceLock;
 
 use crate::settings::UiLanguage;
 
-/// Rust 側の文言の言語。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
     Ja,
@@ -17,14 +10,10 @@ pub enum Lang {
 
 static LANG: OnceLock<Lang> = OnceLock::new();
 
-/// 設定 `ui.language` から言語を決める。起動時に設定を読んだ直後に 1 回だけ呼ぶ。
-///
-/// 呼ぶ前（`--help` や `marxdown -` の経路）は OS の表示言語に従う。
 pub fn init(setting: UiLanguage) {
     let _ = LANG.set(resolve(setting, os_is_japanese()));
 }
 
-/// 設定と OS の表示言語から言語を決める。`auto` は OS が日本語なら日本語、それ以外は英語にする（フロントエンドの `resolveLocale` と同じ規則）。
 pub fn resolve(setting: UiLanguage, os_japanese: bool) -> Lang {
     match setting {
         UiLanguage::Ja => Lang::Ja,
@@ -34,7 +23,6 @@ pub fn resolve(setting: UiLanguage, os_japanese: bool) -> Lang {
     }
 }
 
-/// 現在の言語の文言。
 pub fn text() -> &'static Text {
     match *LANG.get_or_init(|| resolve(UiLanguage::Auto, os_is_japanese())) {
         Lang::Ja => &JA,
@@ -42,22 +30,18 @@ pub fn text() -> &'static Text {
     }
 }
 
-/// OS の表示言語が日本語か。
 #[cfg(windows)]
 pub fn os_is_japanese() -> bool {
-    // 下位 10 ビットが主言語で、0x11 は LANG_JAPANESE である。
     // SAFETY: 引数を取らず、呼び出し元の状態に依存しない。
     let lang = unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() };
     lang & 0x3ff == 0x11
 }
 
-/// OS の表示言語が日本語か。
 #[cfg(target_os = "macos")]
 pub fn os_is_japanese() -> bool {
     crate::macos::prefers_japanese()
 }
 
-/// OS の表示言語が日本語か。
 #[cfg(all(unix, not(target_os = "macos")))]
 pub fn os_is_japanese() -> bool {
     ["LC_ALL", "LC_MESSAGES", "LANG"]
@@ -66,12 +50,8 @@ pub fn os_is_japanese() -> bool {
         .is_some_and(|v| v.starts_with("ja"))
 }
 
-/// Rust 側の文言。
-///
-/// ダイアログのボタンは、押された結果がラベルの文字列で返る（tauri-plugin-dialog の仕様）。
-/// 判定もこの値で行うため、同じダイアログの中でラベルを重複させない。
+/// NOTE: ダイアログの結果はラベルの文字列で返るため、同じダイアログの中でラベルを重複させない。
 pub struct Text {
-    /// 未保存の変更があることを伝える文面。終了・ウィンドウを閉じる・別の文書へ移るの 3 つの確認で共有する。
     pub dirty_message: &'static str,
     pub save_and_quit: &'static str,
     pub quit_without_saving: &'static str,
@@ -80,15 +60,12 @@ pub struct Text {
     pub save: &'static str,
     pub discard: &'static str,
     pub cancel: &'static str,
-    /// 初めて `✕` を押したときの説明。
     pub tray_intro: &'static str,
     pub tray_intro_stash: &'static str,
     pub tray_intro_quit: &'static str,
     pub tray_open: &'static str,
     pub tray_quit: &'static str,
     pub tray_recent: &'static str,
-    /// macOS のアプリのメニュー（`macos.rs`）。
-    /// 項目の名前は macOS の標準の訳語に合わせる。
     pub menu_quit: &'static str,
     pub menu_hide: &'static str,
     pub menu_hide_others: &'static str,
@@ -104,9 +81,7 @@ pub struct Text {
     pub menu_minimize: &'static str,
     pub menu_zoom: &'static str,
     pub menu_fullscreen: &'static str,
-    /// ファイル選択ダイアログの絞り込み。
     pub all_files: &'static str,
-    /// `themes/README.css` の雛形。全体を 1 つのコメントにする（`themes.rs`）。
     pub themes_template: &'static str,
     pub stdin_needs_pipe: &'static str,
     pub stdin_read_failed: &'static str,
@@ -192,8 +167,6 @@ const EN: Text = Text {
     help: crate::cli::HELP_EN,
 };
 
-/// 初めて `✕` を押したときの説明（日本語）。
-/// Linux ではトレイを「システムトレイ」と呼ぶ（M10 §4.13）。
 #[cfg(not(all(unix, not(target_os = "macos"))))]
 const TRAY_INTRO_JA: &str = "ウィンドウを閉じても、Marxdown はタスクトレイで動作し続けます。次に開くときにすぐ表示されます。\n\n\
                              この動作は、設定の「閉じるときにタスクトレイに格納する」で変更できます。";
@@ -269,7 +242,6 @@ const THEMES_TEMPLATE_EN: &str = "/*
  */
 ";
 
-/// 全言語の `themes/README.css` の雛形（`themes.rs` のテストが検査する）。
 #[cfg(test)]
 pub(crate) fn all_themes_templates() -> [&'static str; 2] {
     [THEMES_TEMPLATE_JA, THEMES_TEMPLATE_EN]

@@ -1,26 +1,21 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { documentStore } from '@/features/document';
-import { getPlatform, setPlatform, type Platform } from '@/platform';
+import { shown } from '@/features/workspace';
+import { noticeStore } from '@/lib/notices.svelte';
+import type { Platform } from '@/platform';
 
+import { stubPlatform } from '../../../tests/platform';
 import { installLinkHandler } from './links';
 
-const original = getPlatform();
-
-/**
- * 開く先。モジュールのモックではなく、注入する関数をそのまま観測する（`installLinkHandler` は `document` を参照しないため）。
- * 引数の形は `bootstrap.ts` が `openPath` へ渡すものに合わせてある。
- */
 const openPathSpy = vi.fn((_path: string, _options: { anchor?: string }) => Promise.resolve(null));
 
-/** 別ウィンドウで開く先（F-OPEN-06 / `Shift+Click`）。こちらも注入する関数をそのまま観測する。 */
 const openInNewWindowSpy = vi.fn((_path: string) => {});
 
 interface Spies {
-  openExternal: ReturnType<typeof vi.fn>;
-  openLocalFile: ReturnType<typeof vi.fn>;
-  revealInFileManager: ReturnType<typeof vi.fn>;
+  openExternal: Mock<Platform['shell']['openExternal']>;
+  openLocalFile: Mock<Platform['shell']['openLocalFile']>;
+  revealInFileManager: Mock<Platform['shell']['revealInFileManager']>;
 }
 
 let spies: Spies;
@@ -38,23 +33,19 @@ beforeEach(() => {
     openLocalFile: vi.fn(() => Promise.resolve()),
     revealInFileManager: vi.fn(() => Promise.resolve()),
   };
-  setPlatform({ ...original, ...spies } as Platform);
+  stubPlatform({ shell: spies });
 
   openPathSpy.mockClear();
   openInNewWindowSpy.mockClear();
   document.body.innerHTML = '<div id="mx-preview"></div>';
   container = document.querySelector('#mx-preview') as HTMLElement;
-  // 実アプリで `bootstrap.ts` が繋ぐ配線を、ここでも同じ形で組み立てる。
   dispose = installLinkHandler(container, {
-    currentPath: () => documentStore.meta?.path ?? '',
+    currentPath: () => shown.session.meta?.path ?? '',
     open: (path, anchor) => void openPathSpy(path, anchor === undefined ? {} : { anchor }),
     openInNewWindow: (path) => void openInNewWindowSpy(path),
-    notify: (notice) => {
-      documentStore.notice = notice;
-    },
   });
 
-  documentStore.meta = {
+  shown.session.meta = {
     path: 'C:\\work\\docs\\index.md',
     eol: 'lf',
     bom: false,
@@ -63,12 +54,11 @@ beforeEach(() => {
     size: 1,
     readonly: false,
   };
-  documentStore.notice = null;
+  noticeStore.current = null;
 });
 
 afterEach(() => {
   dispose();
-  setPlatform(original);
 });
 
 describe('リンククリックの分岐', () => {
@@ -98,10 +88,6 @@ describe('リンククリックの分岐', () => {
     expect(openPathSpy).toHaveBeenCalledWith('C:\\work\\docs\\../README.md', {});
   });
 
-  /**
-   * `#` 以降はパスの一部ではない。付けたまま Rust へ渡すと not-found になる。
-   * 開いた後の着地点として分けて渡す（F-VIEW-05 / F-VIEW-07）。
-   */
   it('アンカー付きの Markdown リンクは、パスと着地点に分けて渡す', () => {
     click('<a href="./other.md#section">other</a>');
 
@@ -119,7 +105,6 @@ describe('リンククリックの分岐', () => {
     expect(openPathSpy).not.toHaveBeenCalled();
   });
 
-  /** ブラウザの慣習に合わせた導線（F-OPEN-06）。 */
   it('Shift+Click は別ウィンドウで開く (F-OPEN-06)', () => {
     container.innerHTML = '<a href="./other.md">other</a>';
     container.querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
@@ -128,10 +113,6 @@ describe('リンククリックの分岐', () => {
     expect(openPathSpy).not.toHaveBeenCalled();
   });
 
-  /**
-   * 別ウィンドウへ渡せるのはパスだけである。
-   * 起動時に開くファイルへ節を指定する経路が無く（`marxdown foo.md#section` は無い）、アンカーは落ちる。
-   */
   it('Shift+Click ではアンカーを渡さない', () => {
     container.innerHTML = '<a href="./other.md#section">other</a>';
     container.querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
@@ -139,7 +120,6 @@ describe('リンククリックの分岐', () => {
     expect(openInNewWindowSpy).toHaveBeenCalledWith('C:\\work\\docs\\./other.md');
   });
 
-  /** 外部リンクは `Shift` を押していても既定ブラウザである。窓を増やす対象は Markdown だけ（N-SEC-04）。 */
   it('Shift+Click でも外部リンクは既定ブラウザに渡す', () => {
     container.innerHTML = '<a href="https://example.com/x">x</a>';
     container.querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
@@ -153,7 +133,7 @@ describe('リンククリックの分岐', () => {
 
     expect(spies.openLocalFile).not.toHaveBeenCalled();
 
-    const notice = documentStore.notice;
+    const notice = noticeStore.current;
     expect(notice?.level).toBe('info');
     expect(notice?.actions?.map((a) => a.label)).toEqual(['開く', 'エクスプローラーで表示']);
 
@@ -175,7 +155,7 @@ describe('リンククリックの分岐', () => {
     expect(spies.openExternal).not.toHaveBeenCalled();
     expect(spies.openLocalFile).not.toHaveBeenCalled();
     expect(openPathSpy).not.toHaveBeenCalled();
-    expect(documentStore.notice).toBeNull();
+    expect(noticeStore.current).toBeNull();
   });
 
   it('どの分岐でも既定動作を止める（ページ遷移させない / N-SEC-04）', () => {

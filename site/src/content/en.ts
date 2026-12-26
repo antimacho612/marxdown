@@ -1,6 +1,5 @@
 import type { Messages } from './ja';
 
-/** サイトの文言（英語）。語はアプリの英語 UI（`src/i18n/en/`）と README.en.md に合わせる。 */
 export const en: Messages = {
   meta: {
     siteName: 'Marxdown',

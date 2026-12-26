@@ -1,18 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { measureTables, observeTables, releaseTables } from './table';
+import { measureTables, TableObserver } from './table';
 
-/** 本文幅と、張り出したときのプレビュー幅。実際の値は CSS が決めるので、比率だけが意味を持つ。 */
 const CONTENT_WIDTH = 600;
 const PANE_WIDTH = 900;
 
-/**
- * 表 1 つを作る。`natural` は中身が必要とする幅である。
- *
- * jsdom はレイアウトを行わないため、`clientWidth` / `scrollWidth` を自分で答える。
- * `clientWidth` が `data-mx-wide` で変わるのが、CSS 側の張り出しにあたる。
- */
+/** NOTE: jsdom はレイアウトを持たないため、`clientWidth` と `scrollWidth` を返す値で差し替える。 */
 function addTable(container: HTMLElement, natural: number): HTMLElement {
   const table = document.createElement('div');
   table.className = 'mx-table';
@@ -26,6 +20,7 @@ function addTable(container: HTMLElement, natural: number): HTMLElement {
   return table;
 }
 
+const tables = new TableObserver();
 let container: HTMLElement;
 
 beforeEach(() => {
@@ -35,7 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  releaseTables();
+  tables.release();
 });
 
 describe('表の幅の判定（features/preview/table.ts）', () => {
@@ -68,7 +63,6 @@ describe('表の幅の判定（features/preview/table.ts）', () => {
     expect(table.dataset['mxFits']).toBeUndefined();
   });
 
-  /** 見出しの固定と横スクロールは両立しない（`table.ts` の冒頭）。どちらか一方しか付かない。 */
   it('収まる判定とスクロール判定が同時に付かない', () => {
     const tables = [addTable(container, 400), addTable(container, 800), addTable(container, 2000)];
 
@@ -84,7 +78,6 @@ describe('表の幅の判定（features/preview/table.ts）', () => {
     measureTables(container);
     expect(table.dataset['mxScrolls']).toBe('');
 
-    // 中身が変わって収まるようになった場合にあたる（再描画後の測り直し）。
     Object.defineProperty(table, 'scrollWidth', { get: () => table.clientWidth });
     measureTables(container);
 
@@ -114,10 +107,10 @@ describe('幅の監視（N-PERF-05 / N-PERF-06）', () => {
     );
 
     addTable(container, 400);
-    observeTables(container);
+    tables.observe(container);
     expect(observe).toHaveBeenCalledTimes(1);
 
-    releaseTables();
+    tables.release();
 
     expect(disconnect).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();

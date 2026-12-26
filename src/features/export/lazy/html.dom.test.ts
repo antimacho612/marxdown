@@ -1,17 +1,8 @@
 // @vitest-environment jsdom
-/**
- * HTML の書き出し（F-VIEW-18）。
- *
- * 書き出した HTML は Marxdown の外（ブラウザ）で開かれる。
- * 中心ユースケースは「自分が書いていない Markdown を開く」ことであり、その内容をスクリプトが動く形で持ち出さないことを確かめる（ADR-0006）。
- */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { getPlatform, setPlatform, type Platform } from '@/platform';
-
+import { stubPlatform } from '../../../../tests/platform';
 import { buildHtml } from './html';
-
-const original = getPlatform();
 
 function surface(): HTMLElement {
   const element = document.createElement('div');
@@ -35,10 +26,6 @@ async function parse(html: string): Promise<Document> {
 beforeEach(() => {
   document.body.replaceChildren();
   document.head.replaceChildren();
-});
-
-afterEach(() => {
-  setPlatform(original);
 });
 
 describe('buildHtml', () => {
@@ -66,13 +53,14 @@ describe('buildHtml', () => {
   });
 
   it('ローカル画像を data URI にし、読めないものは代替テキストにする', async () => {
-    setPlatform({
-      ...original,
-      inlineImage: (src: string) =>
-        src.includes('ok.png')
-          ? Promise.resolve('data:image/png;base64,AAAA')
-          : Promise.reject({ kind: 'out-of-scope', message: 'x' }),
-    } as Platform);
+    stubPlatform({
+      files: {
+        inlineImage: (src: string) =>
+          src.includes('ok.png')
+            ? Promise.resolve('data:image/png;base64,AAAA')
+            : Promise.reject({ kind: 'out-of-scope', message: 'x' }),
+      },
+    });
 
     const out = await parse(
       await buildHtml({

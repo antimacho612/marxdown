@@ -1,18 +1,3 @@
-<!--
-@component
-数値の設定項目。
-
-@prop key
-@prop label
-@prop description
-@prop value
-@prop min
-@prop max
-@prop step
-@prop onInput
-@prop onReset?
--->
-
 <script lang="ts">
   import { SETTINGS_SCHEMA, type NumericKey } from '@/platform';
 
@@ -23,10 +8,8 @@
     label: string;
     description: string;
     value: number;
-    /** 刻み幅。スキーマには無く、`layout.ts` が UI の都合で決める。 */
     step: number;
     onInput: (value: number) => void;
-    /** リセット時のコールバック。未指定時は「既定に戻す」ボタン自体表示されない。 */
     onReset?: (() => void) | undefined;
   }
 
@@ -34,7 +17,6 @@
 
   const id = $props.id();
 
-  /** 許容範囲はキーから決まる。呼び出し側に渡させるとスキーマと二重管理になる。 */
   const range = $derived(SETTINGS_SCHEMA[settingKey]);
 
   function handleInput(event: Event & { currentTarget: HTMLInputElement }): void {
@@ -66,7 +48,6 @@
 
 <style>
   .mx-settings__number {
-    /* 列の幅は `Field.svelte` が `--mx-control-column` で決める。ここは残りを埋めるだけにする。 */
     flex: 1;
     min-inline-size: 0;
     block-size: var(--mx-control-height);

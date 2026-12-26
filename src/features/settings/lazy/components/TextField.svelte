@@ -1,27 +1,9 @@
-<!--
-@component
-文字列の設定項目。
-
-@prop key
-@prop label
-@prop description
-@prop value
-@prop placeholder
-@prop inputmode
-@prop onInput
-@prop onReset
--->
-
 <script lang="ts">
   import type { SettingKey } from '@/platform';
 
   import Field from './Field.svelte';
 
   interface Props {
-    /**
-     * どの項目か。値の型は縛らない。
-     * 文字列の項目のほか、縦罫線（`ruler[]`）が打っている途中の文字列を流し込む先でもある。
-     */
     settingKey: SettingKey;
     label: string;
     description: string;
@@ -29,7 +11,6 @@
     placeholder?: string;
     inputmode?: 'text' | 'numeric';
     onInput: (value: string) => void;
-    /** リセット時のコールバック。未指定時は「既定に戻す」ボタン自体表示されない。 */
     onReset?: (() => void) | undefined;
   }
 
@@ -63,7 +44,6 @@
 
 <style>
   .mx-settings__text {
-    /* 列の幅は `Field.svelte` が `--mx-control-column` で決める。ここは残りを埋めるだけにする。 */
     flex: 1;
     min-inline-size: 0;
     block-size: var(--mx-control-height);

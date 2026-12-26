@@ -1,4 +1,3 @@
-/** Marp のスライドの表示だけが使う英語の文言。キーの構成は `ja/marp.ts` に合わせる。 */
 import type { MarpMessages } from '../types';
 
 export const enMarp = {

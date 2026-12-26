@@ -1,6 +1,3 @@
-/**
- * ページの描画の入口。ビルド時と開発時に、サーバ側で実行される（`build/plugin.ts`）。
- */
 import { render } from 'svelte/server';
 
 import pkg from '../../package.json';
@@ -12,22 +9,14 @@ import { loadGuide } from './server/guide';
 import { loadLanding } from './server/landing';
 import { buildSearchIndex } from './server/search';
 
-/** 公開先。GitHub Pages のプロジェクトサイトで、`BASE` はこの後ろに付く。 */
 const ORIGIN = 'https://antimacho612.github.io';
 
-/**
- * GoatCounter のサイトコード（`<code>.goatcounter.com` の `<code>`）。空のあいだは計測のスクリプトを出力しない。
- *
- * Cookie を使わず、個人を識別しない集計だけを行う。ダウンロードの導線のクリックは `data-goatcounter-click` で数える。
- */
 const GOATCOUNTER_CODE = 'antimacho612';
 
-/** SNS で共有したときの画像（`build/plugin.ts` の `EXTRA_ASSETS`）。言語ごとに文言が違う。 */
 function ogImage(ctx: PageContext): string {
   return `${ORIGIN}${ctx.url(ctx.route.locale === 'ja' ? 'og.png' : 'og.en.png')}`;
 }
 
-/** 外観の指定を、スタイルが当たる前に反映する。遅れると一瞬だけ OS の外観で表示される。 */
 const THEME_BOOT = `(()=>{const d=document.documentElement;d.classList.replace('no-js','js');try{const t=localStorage.getItem('marxdown-site-theme');if(t==='light'||t==='dark')d.dataset.theme=t}catch{}})();`;
 
 const ENTRIES = {
@@ -35,10 +24,6 @@ const ENTRIES = {
   guide: '/src/client/guide.ts',
 } as const;
 
-/**
- * ページごとの CSS。スクリプトではなく <link> で読み込み、最初の描画の前に当てる（`styles/common.css`）。
- * 共通部分を別のファイルにしてあるのは、ページを移動したときにブラウザのキャッシュを使えるようにするためである。
- */
 const STYLES = {
   home: ['/src/styles/common.css', '/src/styles/window.css', '/src/styles/landing.css'],
   guide: ['/src/styles/common.css', '/src/styles/guide.css'],
@@ -52,11 +37,7 @@ function escapeHtml(text: string): string {
     .replaceAll('>', '&gt;');
 }
 
-/**
- * Svelte がハイドレーションのために出力する印（`<!--[-->` や `<!--$s1-->` など）。ハイドレーションはしないので取り除く。
- *
- * 印は空白を含まない。空白を含む通常のコメントは残す。
- */
+/** Svelte がハイドレーション用に出力する印（`<!--[-->` など）を取り除く。 */
 function stripMarkers(html: string): string {
   return html.replaceAll(/<!--[^\s>]*-->/g, '');
 }
@@ -75,7 +56,6 @@ function analyticsTag(): string {
   return `<script data-goatcounter="https://${GOATCOUNTER_CODE}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>`;
 }
 
-/** 検索エンジンにアプリとして認識させる構造化データ。トップページにだけ付ける。 */
 function structuredData(ctx: PageContext, pageUrl: string): string {
   const { m, version } = ctx;
   const data = {
@@ -181,11 +161,6 @@ export async function renderSearchIndex(locale: Locale): Promise<string> {
   return JSON.stringify(await buildSearchIndex(locale));
 }
 
-/**
- * `sitemap.xml`。全ページを列挙し、各ページに言語違いの URL を `hreflang` で対応づける。
- *
- * `robots.txt` はホストのルートにしか置けず、このサイトの公開先（プロジェクトサイト）では管理できない。検索エンジンへは Search Console から送る。
- */
 export function renderSitemap(): string {
   const locUrl = (route: Route) => `${ORIGIN}${createContext(route, pkg.version).href(route.page)}`;
   const entries = ROUTES.map((route) => {

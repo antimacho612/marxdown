@@ -1,14 +1,4 @@
-/**
- * プレビュー本文のタイポグラフィ。
- *
- * 方針:
- * - 本文幅を制限する（可読性）
- * - 見出しの階層を、サイズだけでなくウェイトと余白で表現する
- * - コードブロックは背景で面を作り、本文のリズムを乱さない
- */
-
 .mx-preview {
-  /* 固定した見出し行が止まる位置の計算にも使う（`.mx-table[data-mx-fits] thead th`）。 */
   --mx-preview-padding-block-start: var(--mx-space-10);
 
   height: 100%;
@@ -20,36 +10,19 @@
   font-size: calc(var(--mx-font-size-content) * var(--mx-zoom));
   line-height: var(--mx-line-height);
   color: var(--mx-color-fg);
-  /*
-   * 面の背景色を自分で持つ（ADR-0013）。
-   *
-   * 配色（preview.theme）はこの要素にトークンを上書きする形で適用されるので、背景を body 任せにしていると文字色だけがテーマの色になって背景が残る。
-   * 既定の配色では body と同じ値になるため、テーマを使わない人の見た目は変わらない。
-   */
+  /* NOTE: 配色はこの要素でトークンを上書きするため、`body` の背景では配色が反映されない（ADR-0013）。 */
   background-color: var(--mx-color-bg);
 
-  /* 本文は選択できる */
   user-select: text;
 
-  /*
-   * 表が本文幅の外へ張り出すときの基準（`.mx-table[data-mx-wide]`）。
-   * `cqi` はこの要素の内容領域（padding の内側）を指すため、張り出しても横スクロールバーは出ない。
-   */
   container-type: inline-size;
 
-  /* 日本語と英数字の間隔を整える */
   text-spacing-trim: trim-start;
   word-break: normal;
   overflow-wrap: anywhere;
   line-break: strict;
 }
 
-/*
- * 本文幅の基準はここ 1 箇所だけ。
- * .mx-content は .mx-preview の font-size をそのまま継承するので、ch は子要素ごとの font-size （h1: 1.9em など）に左右されない。
- * 子要素側は上下マージンだけを持ち、自分の max-width / margin-inline は持たない。
- * 分散させると要素ごとに列幅が変わる。
- */
 .mx-content {
   max-width: var(--mx-content-width);
   margin-inline: auto;
@@ -60,17 +33,9 @@
   line-height: 1.3;
   letter-spacing: -0.01em;
   scroll-margin-top: var(--mx-space-6);
-  /* 2 行になる見出しを均等に割る。1 行目が長く 2 行目に 1 語だけ残る形を避ける。 */
   text-wrap: balance;
 }
 
-/*
- * 「余白で階層を作る」— 上の余白が下より大きいことで、見出しが「次のまとまりの始まり」として読める。
- *
- * 上下の比を 3:1 以上に保つのが規則である。
- * 段落どうしの間隔（24px）より見出しと本文の間隔を小さくして初めて、見出しが下の段落に結びつく。
- * h1 と h2 は罫線が区切りの一部を担うため、比を 3:1 に留めてある。
- */
 .mx-content h1 {
   font-size: 1.9em;
   font-weight: 700;
@@ -103,16 +68,8 @@
   margin: var(--mx-space-6) 0 var(--mx-space-2);
 }
 
-/*
- * ブロックの下余白は 24px。
- *
- * 行送りは 1.75em ≒ 28px なので、これは「1 行の隙間よりわずかに狭い」値にあたる。
- * 段落・リスト・コードブロック・引用の間隔がすべて同じだと、文書のどこを見ても単調になる。
- * 見出しの下（4〜16px）・箇条書きの中（4px）と 3 段階に分けることで、まとまりが見えるようになる。
- */
 .mx-content p {
   margin: 0 0 var(--mx-space-6);
-  /* 最終行に単語が 1 つだけ落ちるのを避ける。 */
   text-wrap: pretty;
 }
 
@@ -121,7 +78,6 @@
   padding-inline-start: 1.6em;
 }
 
-/* 箇条書きの中は詰める。項目どうしは段落どうしより近い関係にある。 */
 .mx-preview li {
   margin-bottom: var(--mx-space-1);
 }
@@ -131,20 +87,10 @@
   margin-bottom: 0;
 }
 
-/*
- * 中黒と番号は本文より一段淡くする。
- * 本文と同じ濃さだと、箇条書きが 1 行ごとに同じ強さの点を打つことになり、本文より先に目に入る。
- */
 .mx-preview :is(ul, ol) > li::marker {
   color: var(--mx-color-fg-subtle);
 }
 
-/*
- * 引用の帯だけアクセントを混ぜる。
- *
- * 本文の面はコードのトークン色以外が無彩色であり、ここだけがアクセントを持つ。
- * 透過で混ぜてあるので、配色（`preview.theme`）を変えてもその面に馴染む。
- */
 .mx-content blockquote {
   margin: 0 0 var(--mx-space-6);
   padding-block: var(--mx-space-1);
@@ -157,12 +103,6 @@
   margin-bottom: 0;
 }
 
-/*
- * 話題の切れ目。段落の間隔（24px）と区別が付く必要があるので、節の入れ替わりと同じ 48px にする。
- *
- * 面の上に線 1 本だけで立つ罫線は `--mx-color-border` を使う。
- * `--mx-color-border-subtle` は面（コードブロック・Front Matter）の縁を示すための濃さで、地色の上に単独で置くと線があること自体が読み取れない。
- */
 .mx-content hr {
   margin: var(--mx-space-12) 0;
   border: 0;
@@ -175,13 +115,6 @@
   font-variant-ligatures: var(--mx-font-ligatures-code);
 }
 
-/*
- * インラインコードは「面」ではなく「印」。本文のリズムを乱さない量にとどめる。
- *
- * 背景は文字色を地色に混ぜて作る。
- * `--mx-color-bg-subtle` は多くの配色で地色との差が小さく、背景が地色に溶けて印として読み取れない。
- * 既定の配色での文字と背景のコントラストは `tokens.contrast.test.ts` が検証する。
- */
 .mx-preview :not(pre) > code {
   padding: 0.15em 0.35em;
   border-radius: var(--mx-radius-sm);
@@ -189,13 +122,6 @@
   color: var(--mx-color-code-builtin);
 }
 
-/*
- * コードブロックは背景で面を作る。
- * 本文幅より少し広げて、コードが折り返される頻度を下げる。
- *
- * .mx-content 配下にあるため、この +8ch は .mx-content 自体の max-width を超えて広がりはしない（フォントサイズによって列幅が変わらないようにするためのトレードオフとして許容する）。
- * ウィンドウ幅が本文幅より狭いときの「はみ出さない」動作は維持される。
- */
 .mx-content pre {
   max-width: min(100%, calc(var(--mx-content-width) + 8ch));
   margin: 0 auto var(--mx-space-6);
@@ -213,12 +139,6 @@
   white-space: pre;
 }
 
-/*
- * コピーボタン。
- *
- * ホバーとフォーカスのときだけ現れる。
- * 常に見えていると、コードブロックが並ぶドキュメントで「操作可能な部品」が画面いっぱいに増えて、本文の静けさが失われる。
- */
 .mx-preview pre {
   position: relative;
 }
@@ -258,20 +178,13 @@
   border-color: currentColor;
 }
 
-/* 動きを減らす設定を尊重する */
 @media (prefers-reduced-motion: reduce) {
   .mx-copy {
     transition: none;
   }
 }
 
-/*
- * シンタックスハイライト。
- *
- * highlight.js のテーマ CSS は読み込まない。
- * あちらは自前の色を持ち込むので、ライト / ダークの切り替えと配色がトークン層と二重になる。
- * 必要な 8 クラスだけをトークンで色付けする。
- */
+/* highlight.js の同梱テーマは色を持つため使わない。 */
 .hljs-comment,
 .hljs-quote {
   color: var(--mx-color-code-comment);
@@ -334,13 +247,6 @@
   font-style: italic;
 }
 
-/*
- * 参照が拒まれた画像。
- *
- * 壊れた画像アイコンを出さない。
- * 「読めなかった」ではなく「読ませなかった」ことが伝わる必要がある。
- */
-/* 破線は「読ませなかった」ことの記号として意図的に残す（Front Matter の実線とは役割が違う）。 */
 .mx-image-blocked {
   display: inline-flex;
   align-items: baseline;
@@ -359,11 +265,6 @@
   color: var(--mx-color-warning);
 }
 
-/*
- * 「このフォルダの画像を許可」。
- * 押した結果が防御を 1 段緩めるものなので、本文の中で目立ちすぎない見た目にする。
- * 押せるものが `<button>` であることは崩さない。
- */
 .mx-image-blocked__allow {
   flex: none;
   padding: 2px var(--mx-space-2);
@@ -388,105 +289,50 @@
   color: var(--mx-color-fg-subtle);
 }
 
-/*
- * 表は `.mx-table` で包んである（`markdown/plugins/table.ts`）。
- * 横スクロールと端の処理は包む要素が持ち、表自身は罫線と揃えだけを担当する。
- *
- * 属性は描画後に `features/preview/table.ts` が測って付ける。
- * `data-mx-wide` は本文幅に収まらなかった表、`data-mx-fits` は（張り出した後に）収まった表、`data-mx-scrolls` は張り出しても収まらなかった表である。
- * どれも付いていないのは測る前の状態で、そのときは横スクロールだけができる。
- */
 .mx-table {
   max-width: 100%;
   margin: 0 auto var(--mx-space-6);
   overflow-x: auto;
 }
 
-/*
- * 本文幅に収まらない表は、プレビューの幅いっぱいまで張り出す。
- *
- * 本文の測度（既定 72ch）は文章を読むための幅であり、7 列の表を入れると 1 列あたり 10 文字で折り返す。
- * 単位が `cqi` なのは、基準がプレビューの内容領域（`.mx-preview` の padding の内側）だからである。
- * 本文幅の設定にも、ペインの開閉にも、この 1 本で追従する。
- *
- * 本文の直下にある表だけを対象にする。
- * 箇条書きや引用の中にある表は、基準になる幅が本文幅ではないため、張り出させると位置がずれる。
- */
+/* NOTE: 箇条書きや引用の中の表は、基準の幅が本文幅と異なるため対象にしない。 */
 .mx-content > .mx-table[data-mx-wide] {
   width: 100cqi;
   max-width: 100cqi;
   margin-inline: calc(50% - 50cqi);
 }
 
-/*
- * 張り出した包む要素の中で、表を中央に置く。
- * 包む要素はプレビューの左端から始まるため、指定しないと表がプレビューの左端に寄る。
- * 張り出しても収まらない表では `auto` が 0 に解決され、左端から横スクロールする。
- */
 .mx-content > .mx-table[data-mx-wide] > table {
   margin-inline: auto;
 }
 
-/*
- * 横に収まった表だけ、スクロール容器であることをやめる。
- *
- * 見出し行の `position: sticky` は、スクロール容器の縦方向のスクロール量を基準に位置が決まる。
- * `overflow-x` を持つ要素は縦にもスクロール容器になるため、包む要素を基準にすると見出しが固定されない。
- * ここを `visible` にすると、基準が `.mx-preview` になって本文のスクロールに対して固定される。
- */
+/* NOTE: `overflow-x` を持つ要素は縦にもスクロール容器になり、見出しが固定されない。 */
 .mx-table[data-mx-fits] {
   overflow: visible;
 }
 
 .mx-table[data-mx-fits] thead th {
   position: sticky;
-  /*
-   * 止まる位置は、スクロール容器の padding の内側が基準になる。
-   * `0` にすると本文は padding の帯を通って見え、固定した見出しの上を行が流れていく。
-   * padding のぶんだけ戻して、面の上端で止める。
-   */
   top: calc(-1 * var(--mx-preview-padding-block-start));
   z-index: 1;
-  /* 下の行が透けて見えないよう、面を自分で塗る。 */
   background-color: var(--mx-color-bg);
-  /*
-   * 罫線ではなく影で引く。
-   * `border-collapse: collapse` の罫線はセルの間で共有されるため、固定された見出しと一緒には動かない。
-   */
+  /* NOTE: `border-collapse: collapse` の罫線は、固定した見出しと一緒に動かない。 */
   border-bottom: 0;
   box-shadow: inset 0 -2px 0 var(--mx-color-border);
 }
 
-/*
- * 列は中身の幅を取る（`max-content`）。
- *
- * 既定（`auto`）だと、表は与えられた幅に収まるところまで各セルを折り返す。
- * 8 列の表が本文幅に押し込まれて、1 列あたり数文字で折り返された状態は「収まっている」と判定され、張り出しも横スクロールも起きない。
- * 1 列あたりの上限はセル側の `max-width` が持つ。
- */
 .mx-content table {
   width: max-content;
   border-collapse: collapse;
   font-size: 0.925em;
 }
 
-/*
- * 罫線は横だけにする（既定 / `preview.tableStyle` が `lines`）。
- *
- * 全セルを囲むと、数行の表でも格子が本文の中で最も強い図形になる。
- * 行を追うために要るのは横の区切りであって、縦の区切りは列の間隔が担える。
- */
 .mx-preview :is(th, td) {
   padding: var(--mx-space-2) var(--mx-space-4) var(--mx-space-2) 0;
   border: 0;
   border-bottom: 1px solid var(--mx-color-border);
   text-align: start;
   vertical-align: top;
-  /*
-   * 1 列が伸び続けるのを止める。
-   * URL や識別子が 1 つ混じるだけで、列幅の配分が崩れて他の列が潰れる。
-   * 折り返し自体は `.mx-preview` の `overflow-wrap: anywhere` が行う。
-   */
   max-width: 44ch;
 }
 
@@ -494,28 +340,19 @@
   padding-inline-end: 0;
 }
 
-/* 見出し行は面ではなく、少し太い罫線で区切る。 */
 .mx-preview th {
   border-bottom: 2px solid var(--mx-color-border);
   font-weight: 620;
 }
 
-/* 最終行の罫線は表の下端になる。段落との間に線が 1 本残ると、次の見出しの罫線と紛らわしい。 */
 .mx-preview tbody > tr:last-child > td {
   border-bottom: 0;
 }
 
-/* 行を追う手がかり。横に長い表で、視線が 1 行の中に留まる。 */
 .mx-preview tbody > tr:hover {
   background-color: var(--mx-color-bg-hover);
 }
 
-/*
- * 揃え（`markdown/plugins/table.ts`）。
- *
- * GFM の `---:` は markdown-it が `style` 属性で出力するが、`markdown/sanitize.ts` がそれを除去する。
- * 属性へ移し替えたものをここで解釈する。
- */
 .mx-preview :is(th, td)[data-mx-align='left'] {
   text-align: left;
 }
@@ -528,12 +365,10 @@
   text-align: right;
 }
 
-/* 数値だけの列。桁の位置が縦に揃う。 */
 .mx-preview :is(th, td)[data-mx-num] {
   font-variant-numeric: tabular-nums;
 }
 
-/* 格子（`preview.tableStyle` が `grid`）。列が多い表では、縦の区切りがあるほうがセルの対応を追いやすい。 */
 .mx-preview[data-mx-table-style='grid'] :is(th, td) {
   padding-inline: var(--mx-space-3);
   border: 1px solid var(--mx-color-border);
@@ -547,17 +382,10 @@
   border-bottom: 1px solid var(--mx-color-border);
 }
 
-/* 交互の塗り（`preview.tableStyle` が `zebra`）。行数が多い表で、横方向に視線が滑らない。 */
 .mx-preview[data-mx-table-style='zebra'] tbody > tr:nth-child(even) {
   background-color: var(--mx-color-bg-subtle);
 }
 
-/*
- * 端のフェード。横に切れていることを示す。
- *
- * スクロールバーは自動で隠れるため、それだけでは「全部見えている」と読める。
- * 幅は `features/preview/table.ts` が測るので、実際にはみ出している表にしか付かない。
- */
 .mx-table[data-mx-scrolls] {
   --mx-table-fade: 2rem;
   --mx-table-fade-start: 0px;
@@ -572,12 +400,7 @@
   );
 }
 
-/*
- * スクロール位置に追従させる（progressive enhancement）。
- *
- * 端まで送った側のフェードは消す。残したままだと、まだ続きがあるように見える。
- * `animation-timeline` が無い環境では上の静的な指定が残り、右端だけがフェードした状態になる。
- */
+/* `animation-timeline` が無い環境では、上の静的な指定が残る。 */
 @property --mx-table-fade-start {
   syntax: '<length>';
   inherits: false;
@@ -622,26 +445,15 @@
   }
 }
 
-/*
- * 下線はフォント自身の指標から引く。
- * 既定の位置は日本語のディセンダと重なりやすく、`reset.css` の一律 1px / 2px では本文（16px）と脚注（0.85em）で見え方が揃わない。
- */
 .mx-content a {
   text-underline-position: from-font;
   text-decoration-thickness: from-font;
 }
 
-/* クリック可能と分かるよう、ホバーで文字色を変える。href を持たない data-mx-blocked は対象外。 */
 .mx-content a:not([data-mx-blocked]):hover {
   color: var(--mx-color-accent-hover);
 }
 
-/*
- * 画像は本文幅を超えない。LLM が貼るスクリーンショットは大きいことが多い。
- *
- * 縁を 1px 置くのは、白地のスクリーンショットが本文の面に溶けるのを防ぐため。
- * 無彩色の半透明にしてあるので、配色を変えてもその面に馴染む（色の付いた灰を敷くと縁が汚れて見える）。
- */
 .mx-preview img {
   max-width: 100%;
   height: auto;
@@ -650,19 +462,16 @@
   outline-offset: -1px;
 }
 
-/* サニタイザが除去した参照は、痕跡を残さずに消すのではなく痕跡を残す */
 .mx-preview [data-mx-blocked] {
   color: var(--mx-color-fg-subtle);
   text-decoration: line-through;
   cursor: not-allowed;
 }
 
-/* Front Matter（F-VIEW-09）。見せ方は `preview.frontMatter` で、表と YAML のどちらも同じ面の上に置く。 */
 .mx-front-matter {
   max-width: var(--mx-content-width);
   margin: 0 auto var(--mx-space-6);
   padding: var(--mx-space-3) var(--mx-space-4);
-  /* 破線は「まだ出来ていない」ものの記号として読まれる。ここは正しく表示できている状態である。 */
   border: 1px solid var(--mx-color-border-subtle);
   border-radius: var(--mx-radius);
   background: var(--mx-color-bg-subtle);
@@ -671,7 +480,6 @@
   user-select: text;
 }
 
-/* NOTE: 文字を小さくするのは中身だけにする。面の側で小さくすると `ch` も縮み、面の幅が本文幅より狭くなる。 */
 .mx-front-matter > table {
   font-size: 0.85em;
 }
@@ -680,22 +488,13 @@ pre.mx-front-matter {
   font-family: inherit;
 }
 
-/*
- * 本文のコードブロックと違い、横スクロールさせずに折り返す。Front Matter の値は 1 行が長い文になりやすい。
- * `block` にするのは、行の高さを `pre` 側の文字サイズではなくこの要素の文字サイズで決めるためである。
- */
+/* `block` でないと、行の高さが `pre` の文字サイズで決まる。 */
 .mx-preview .mx-front-matter > code {
   display: block;
   font-size: 0.8em;
   white-space: pre-wrap;
 }
 
-/*
- * 表（`table`）。キーと値を 1 行ずつ並べる。
- *
- * `.mx-preview :is(th, td)` の規則と `preview.tableStyle` の規則がそのまま当たるため、ここで打ち消す。
- * Front Matter は本文の表ではなく文書の情報であり、本文の表と同じ強さの罫線は要らない。
- */
 .mx-front-matter table {
   width: 100%;
   border-collapse: collapse;
@@ -717,7 +516,6 @@ pre.mx-front-matter {
   border-bottom: 0;
 }
 
-/* キーの列は中身の幅に揃える。値の列に残りの幅を渡す。 */
 .mx-preview .mx-front-matter th {
   width: 1%;
   font-family: var(--mx-font-code);
@@ -734,12 +532,10 @@ pre.mx-front-matter {
   background-color: transparent;
 }
 
-/* 入れ子のマッピング。外側の行の罫線と重ならないよう、上下の余白を詰める。 */
 .mx-preview .mx-front-matter td > table {
   margin-block: calc(-1 * var(--mx-space-1));
 }
 
-/* 文字列だけの配列（`tags: [a, b]`）。 */
 .mx-preview .mx-front-matter-tags {
   display: flex;
   flex-wrap: wrap;
@@ -758,7 +554,6 @@ pre.mx-front-matter {
   white-space: nowrap;
 }
 
-/* それ以外の配列。項目ごとに左の線でまとまりを示す。 */
 .mx-preview .mx-front-matter-list {
   margin: 0;
   padding: 0;
@@ -776,17 +571,7 @@ pre.mx-front-matter {
   font-family: var(--mx-font-code);
 }
 
-/*
- * 5 種の色は配色の accent から導出する（ADR-0015）。
- *
- * 明度と彩度を accent から取り、色相だけを種別ごとに固定する。
- * accent は面に対して読める濃さに選ばれているので、どの配色でもその面に合った濃さの 5 色になる。
- * プリセット（`theme/lazy/presets.ts`）にキーを足さないため、`theme` チャンクのサイズは変わらない。
- *
- * WARNING: 宣言を `:root` へ移してはいけない。
- * カスタムプロパティの値に含まれる var() は宣言した要素で置換を終える。
- * 配色は `#mx-preview` に適用されるので、`:root` で宣言すると上書きされる前の accent で確定し、どの配色でも既定の色のまま描かれる。
- */
+/* NOTE: 配色は `#mx-preview` に適用されるため、`:root` で宣言すると既定の accent で確定する（ADR-0015）。 */
 .mx-preview {
   --mx-color-alert-note: var(--mx-color-accent);
   --mx-color-alert-tip: oklch(from var(--mx-color-accent) l c 150);
@@ -795,17 +580,6 @@ pre.mx-front-matter {
   --mx-color-alert-caution: oklch(from var(--mx-color-accent) l c 25);
 }
 
-/*
- * > [!NOTE] の引用を色付きの面にする。
- *
- * 引用（`blockquote`）と同じ形の親戚として描く。
- * 左に色の帯を持ち、本文のリズムは変えない。
- * GitHub は背景を塗らずボーダーだけだが、こちらはごく薄い面を敷いている。
- * ダークテーマでは色の帯だけだと種別が読み取りにくい。
- *
- * 色は種別ごとに --mx-alert へ入れ、その下は 1 組の規則だけで済ませる。
- * 種別が増えたときに直すのが 1 行になる。
- */
 .mx-content .markdown-alert {
   --mx-alert: var(--mx-color-alert-note);
 
@@ -846,36 +620,19 @@ pre.mx-front-matter {
   line-height: 1.3;
 }
 
-/* アイコンは currentColor で描く。種別ごとに色を書き足さずに済む */
 .mx-preview .markdown-alert-title > svg {
   flex: none;
   fill: currentcolor;
 }
 
-/*
- * マーカーを消すのはタスク項目だけ。
- * リスト全体に適用すると、同じリストに混ざった普通の項目までビュレットを失う（GitHub は失わない）。
- */
 .mx-preview .task-list-item {
   list-style: none;
 }
 
-/*
- * チェックボックス。
- *
- * `<input>` ではなく `role="checkbox"` の `<span>` である（markdown/plugins/task-list.ts）。
- * 生 HTML が本文へ操作可能なフォーム部品を持ち込む経路を塞ぐため、部品を自前で描く。
- *
- * 大きさを em で持つのが要点。px で固定すると、表示倍率を上げたときに本文だけが大きくなって取り残される。
- * .mx-preview の font-size には --mx-zoom が掛かっている。
- *
- * NOTE: 項目を display: flex にしてはいけない。
- * tight なリストでは `<p>` が無く、本文のテキストとリンクがそれぞれ別のフレックスアイテムになり、アイテム単位で折り返される。
- */
+/* NOTE: 項目を `display: flex` にすると、本文のテキストとリンクが別々に折り返される。 */
 .mx-preview .mx-task {
   display: inline-block;
   box-sizing: border-box;
-  /* 本文は記号直後の空白から始まるため、その空白と合わせて間隔を取る */
   margin-inline-end: 0.25em;
   width: 0.95em;
   height: 0.95em;
@@ -883,7 +640,6 @@ pre.mx-front-matter {
   border-radius: var(--mx-radius-sm);
   background-color: var(--mx-color-bg);
   cursor: pointer;
-  /* baseline 揃えの微調整。空の要素にはベースラインが無い */
   transform: translateY(0.1em);
 }
 
@@ -893,7 +649,6 @@ pre.mx-front-matter {
   background-color: var(--mx-color-accent);
 }
 
-/* チェック印。字形を持ち込まずに済むよう、2 辺だけ残した矩形を回して描く */
 .mx-preview .mx-task[aria-checked='true']::after {
   content: '';
   position: absolute;
@@ -911,14 +666,12 @@ pre.mx-front-matter {
   outline-offset: 2px;
 }
 
-/* 参照側は本文の流れを乱さない大きさに留める */
 .mx-preview .footnote-ref > a {
   padding: 0 0.15em;
   font-size: 0.85em;
   text-decoration: none;
 }
 
-/* 脚注の本体は本文の末尾にまとまって出る。本文より一段弱く描いて、「ここから先は注釈」であることを、見出しを足さずに伝える。 */
 .mx-content .footnotes-sep {
   margin: var(--mx-space-12) 0 var(--mx-space-6);
 }

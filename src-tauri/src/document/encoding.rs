@@ -1,13 +1,7 @@
-//! エンコーディングの検出とデコード / エンコード。
-//!
-//! `DocumentPayload` が要求する `bom` / `encoding` を扱う。
-//! 保存時に読み込み時と同じバイト列へ戻せることが要件（N-CMP-03）。
-
 use serde::{Deserialize, Serialize};
 
-/// 扱えるエンコーディング。
-/// ここに無いものは UTF-8 として読み、不正なバイト列は U+FFFD に置換する（[`decode`]）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub enum Encoding {
     Utf8,
@@ -39,7 +33,6 @@ impl Encoding {
     }
 }
 
-/// 検出結果。`bom` は「元のファイルに BOM があったか」であり、保存時に復元する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Detected {
     pub encoding: Encoding,
@@ -50,10 +43,7 @@ const BOM_UTF8: &[u8] = &[0xEF, 0xBB, 0xBF];
 const BOM_UTF16LE: &[u8] = &[0xFF, 0xFE];
 const BOM_UTF16BE: &[u8] = &[0xFE, 0xFF];
 
-/// BOM を最優先に、無ければ chardetng で推定する。
-///
-/// 中心ユースケースは「LLM が生成した UTF-8 のファイル」であるため、UTF-8 として妥当ならそれ以上推定しない。
-/// 推定を誤って文字化けさせるよりも確実である。
+/// UTF-8 として妥当なら、それ以上推定しない。
 pub fn detect(bytes: &[u8]) -> Detected {
     if bytes.starts_with(BOM_UTF8) {
         return Detected {
@@ -74,7 +64,6 @@ pub fn detect(bytes: &[u8]) -> Detected {
         };
     }
 
-    // BOM 無し。UTF-8 として妥当ならそれを採る。
     if std::str::from_utf8(bytes).is_ok() {
         return Detected {
             encoding: Encoding::Utf8,
@@ -82,7 +71,7 @@ pub fn detect(bytes: &[u8]) -> Detected {
         };
     }
 
-    // NOTE: chardetng 0.1 の `new()` は ISO-2022-JP を常に候補に含めていた。1.0 で明示が必要になったため、同じ挙動になるよう `Allow` を渡す。
+    // NOTE: chardetng 1.0 では、ISO-2022-JP を候補に含めるのに `Allow` の指定が要る。
     let mut detector = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Allow);
     detector.feed(bytes, true);
     let codec = detector.guess(None, chardetng::Utf8Detection::Allow);
@@ -92,18 +81,9 @@ pub fn detect(bytes: &[u8]) -> Detected {
     }
 }
 
-/// バイナリ判定のために先頭を見る長さ。
-///
-/// 全体を走査しない。判定の材料は先頭に出そろっており、64MB のファイルを最後まで見る理由が無い。
 pub const SNIFF_BYTES: u64 = 8 * 1024;
 
-/// テキストとして扱えないバイト列か（N-REL-03）。
-///
-/// 判定は NUL バイトの有無だけで行う。画像・書庫・実行ファイルはいずれも先頭付近に NUL を含み、テキストは含まない。
-/// 制御文字の割合などは見ない。ここで要るのは「Markdown として解釈してよいか」の可否だけであり、種別を推定する必要はない。
-///
-/// BOM 付きの UTF-16 は本文に NUL を含むため対象から外す。
-/// BOM の無い UTF-16 はバイナリとして扱われるが、[`detect`] も UTF-16 とは推定しないため、元から読めない。
+/// NOTE: UTF-16 は本文に NUL を含むため、BOM があれば対象から外す。
 pub fn looks_binary(head: &[u8]) -> bool {
     if head.starts_with(BOM_UTF16LE) || head.starts_with(BOM_UTF16BE) {
         return false;
@@ -111,27 +91,17 @@ pub fn looks_binary(head: &[u8]) -> bool {
     head.contains(&0)
 }
 
-/// エンコーディングを指定して読み直す。
-///
-/// `detect` を経由しないのは、再解釈を選ぶのが推定の外れたファイルを人が見て指定し直す場面だからである。
-/// ここでもう一度推定を挟むと、指定する意味がなくなる。
-/// BOM だけは指定に従って判定する。
-/// BOM は当該エンコーディングであることを示すと同時に、保存時に付け直すかどうかの記録でもある（`encode`）。
-/// 取り除かずに本文へ含めると、先頭に不可視の文字が残る。
+/// 推定が外れたファイルを人が指定し直す操作のため、`detect` を経由しない。
 pub fn force(bytes: &[u8], encoding: Encoding) -> Detected {
     let bom = match encoding {
         Encoding::Utf8 => bytes.starts_with(BOM_UTF8),
         Encoding::Utf16Le => bytes.starts_with(BOM_UTF16LE),
         Encoding::Utf16Be => bytes.starts_with(BOM_UTF16BE),
-        // Shift_JIS / EUC-JP に BOM は無い。
         Encoding::ShiftJis | Encoding::EucJp => false,
     };
     Detected { encoding, bom }
 }
 
-/// バイト列を `String` にする。BOM は取り除く。
-///
-/// 不正なバイト列は U+FFFD に置換する（`N-REL-04`: 壊れた入力でも表示できること）。
 pub fn decode(bytes: &[u8], detected: Detected) -> String {
     let body = if detected.bom {
         match detected.encoding {
@@ -146,7 +116,6 @@ pub fn decode(bytes: &[u8], detected: Detected) -> String {
     cow.into_owned()
 }
 
-/// 保存用にバイト列へ戻す。BOM があったファイルには BOM を付け直す。
 pub fn encode(text: &str, detected: Detected) -> Vec<u8> {
     let (cow, _, _) = detected.encoding.codec().encode(text);
     let mut out = Vec::with_capacity(cow.len() + 3);
@@ -225,12 +194,8 @@ mod tests {
         }
     }
 
-    /// 再解釈。推定を経由しない。
-    ///
-    /// 推定が外れたファイルを人が見て直すための操作なので、ここでもう一度推定を混ぜてはいけない。
     #[test]
     fn forcing_an_encoding_skips_detection() {
-        // UTF-8 として妥当なので、`detect` は必ず UTF-8 と答えるバイト列。
         let bytes = "abc".as_bytes();
         assert_eq!(detect(bytes).encoding, Encoding::Utf8);
 
@@ -244,8 +209,6 @@ mod tests {
         );
     }
 
-    /// BOM だけは指定に従って判定する。
-    /// 取り除かないと本文の先頭に不可視の文字が残り、保存時に付け直すかどうかの記録（`encode`）も失われる。
     #[test]
     fn forcing_still_strips_a_matching_bom() {
         let mut bytes = BOM_UTF8.to_vec();
@@ -255,11 +218,9 @@ mod tests {
 
         assert!(d.bom);
         assert_eq!(decode(&bytes, d), "# 見出し");
-        // 往復してもバイト列が変わらない（N-CMP-03）。
         assert_eq!(encode(&decode(&bytes, d), d), bytes);
     }
 
-    /// BOM を持たないエンコーディングを指定したときに、BOM を探しに行かない。
     #[test]
     fn forcing_shift_jis_never_reports_a_bom() {
         let mut bytes = BOM_UTF8.to_vec();
@@ -279,14 +240,12 @@ mod tests {
 "
             .as_bytes()
         ));
-        // タブ・改行・CR はテキストに現れる。
         assert!(!looks_binary(
             b"a	b
 c"
         ));
     }
 
-    /// BOM 付き UTF-16 は本文に NUL を含む。ここで除外すると読めるはずのファイルが読めなくなる。
     #[test]
     fn utf16_with_a_bom_is_not_binary() {
         let mut le = BOM_UTF16LE.to_vec();
@@ -303,6 +262,6 @@ c"
     fn invalid_bytes_do_not_panic() {
         let bytes = [0xFFu8, 0x00, 0x80, 0x41];
         let d = detect(&bytes);
-        let _ = decode(&bytes, d); // 置換文字になるだけで落ちないこと
+        let _ = decode(&bytes, d);
     }
 }

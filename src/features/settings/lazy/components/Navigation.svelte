@@ -1,7 +1,3 @@
-<!--
-@component 設定ダイアログのナビゲーション
--->
-
 <script lang="ts">
   import { tSettings } from '@/i18n/settings';
   import Icon, { type IconName } from '@/lib/Icon.svelte';
@@ -9,12 +5,6 @@
 
   import type { CategoryId } from '../layout';
 
-  /**
-   * カテゴリごとの図記号。
-   *
-   * 数の少ない一覧に図記号を追加するのは、数を数えるためではなく位置で覚えられるようにするためである。
-   * 語の長さが揃っていない縦並びでは、左端の形が目印になる。
-   */
   const ICONS: Record<CategoryId, IconName> = {
     application: 'appearance',
     preview: 'preview',
@@ -33,13 +23,7 @@
   let { items, selected, onSelectionChange }: Props = $props();
 </script>
 
-<!--
-タブの ARIA ロールにしていない。
-`tablist` を名乗ると矢印キーでの移動を自分で実装する義務が生まれる。
-素のボタンなら `Tab` だけで全部に届き、実装は 0 行で済む。
--->
 <nav class="mx-settings__nav" aria-label={tSettings.title}>
-  <!-- `<main>` にしない。文書に 1 つだけ置くランドマークであり、ナビゲーションの内側に来るものではない。 -->
   <div class="mx-settings__categories">
     {#each items as item (item.id)}
       <button
@@ -56,7 +40,7 @@
   </div>
 
   <footer>
-    <button type="button" class="mx-settings__openjson" onclick={() => void getPlatform().openSettingsFile()}>
+    <button type="button" class="mx-settings__openjson" onclick={() => void getPlatform().settings.openSettingsFile()}>
       {tSettings.edit}↗
     </button>
   </footer>
@@ -111,11 +95,6 @@
     }
   }
 
-  /*
-   * 選択中。
-   * ホバーと同じ背景色だけで表すと、ポインタを乗せている項目と区別が付かない。
-   * 一覧の現在位置の印（`--mx-current-marker`）を使う。
-   */
   .mx-settings__category--current,
   .mx-settings__category--current:hover {
     background: var(--mx-color-bg-inset);

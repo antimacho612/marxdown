@@ -1,4 +1,3 @@
-/** 設定画面だけが使う日本語の文言。`core.ts` と分けてある理由は `../settings.ts` にある。 */
 export const jaSettings = {
   title: '設定',
   close: '設定を閉じる',
@@ -25,7 +24,6 @@ export const jaSettings = {
   themeDark: 'ダーク',
   themeHint: 'ライトとダークを切り替えます。色の組み合わせは「配色」で、プレビューとエディターそれぞれに選べます。',
 
-  /** 選択肢の言語名は、表示言語によらずその言語自身で書く。 */
   language: {
     label: '表示言語',
     description:
@@ -147,6 +145,7 @@ export const jaSettings = {
       label: '見出しの固定表示',
       description: 'スクロールしている間、いま読んでいる箇所の見出しをエディターの上端に表示し続けます。',
     },
+    findMatchesInScrollbar: '検索の一致位置をスクロールバーに表示',
     rulers: {
       label: '縦罫線',
       description:
@@ -169,6 +168,13 @@ export const jaSettings = {
     wordWrapIndicator: {
       label: '折り返しの記号',
       description: '折り返した行の端に記号を表示して、本当の改行と区別できるようにします。',
+    },
+    wrappingIndent: '折り返した行の字下げ',
+    wrappingIndentOptions: {
+      none: 'しない',
+      same: '元の行に揃える',
+      indent: '1 段深くする',
+      deepIndent: '2 段深くする',
     },
     tabSize: { label: 'タブ幅', description: 'タブ 1 つの幅を、スペースの数で指定します。' },
     insertSpaces: {
@@ -271,7 +277,6 @@ export const jaSettings = {
   sampleBody: '本文とコードの見本',
   sampleList: 'リストの項目',
 
-  /** 説明文の末尾に付ける。括弧の形が言語ごとに違うため、括弧も文言に含める。 */
   defaultValue: (value: boolean) => `（既定: ${value ? 'オン' : 'オフ'}）`,
   reset: '既定に戻す',
   resetOf: (label: string) => `${label}を既定に戻す`,

@@ -1,10 +1,4 @@
-/**
- * Mermaid の図を、画面に入ったときにブラウザで描く。
- *
- * アプリの `features/preview/lazy/mermaid.ts` は `#mx-preview` の背景色で明暗を決めるため、見本が何枚もあるこのサイトでは使えない。
- * 図ごとに置かれた面の背景色で明暗を決め、図の先頭の指定でその図にだけ適用する（アプリの書き出しと同じ方法）。
- * 生成した SVG は、アプリと同じサニタイザを通してから入れる。
- */
+/** アプリの Mermaid は `#mx-preview` の背景色で明暗を決めるため、見本が複数あるこのサイトでは使えない。 */
 import type mermaid from 'mermaid';
 
 let engine: Promise<typeof mermaid> | undefined;
@@ -52,7 +46,6 @@ async function draw(element: HTMLElement): Promise<void> {
   }
 }
 
-/** `root` の中の図を監視し、画面の近くに来たものから描く。外観を切り替えたら描き直す。 */
 export function observeMermaid(root: ParentNode = document): void {
   const elements = [...root.querySelectorAll<HTMLElement>('.mx-mermaid')];
   if (elements.length === 0) return;

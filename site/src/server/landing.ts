@@ -1,6 +1,3 @@
-/**
- * 紹介ページのウィンドウに入れる中身を、ビルド時に作る。
- */
 import type { TokenKey } from '@/features/theme/lazy/preset';
 import { PRESETS } from '@/features/theme/lazy/presets';
 import { measure } from '@/markdown/text-stats';
@@ -11,13 +8,10 @@ import type { TreeItem, WindowDoc } from '../lib/window';
 import type { Locale } from '../routes';
 import { highlightSource, renderMarkdown } from './markdown';
 
-/** 配色の一覧に並べる 1 枚。色は見本の丸に使う分だけを持つ。 */
 export interface PresetSwatch {
   id: string;
   label: string;
-  /** `both` はライトとダークの両方を持つ。 */
   scheme: 'both' | 'light' | 'dark';
-  /** `[ライト, ダーク]`。一方だけの配色は同じ値を 2 つ持つ。 */
   bg: [string, string];
   fg: [string, string];
   accent: [string, string];
@@ -25,17 +19,14 @@ export interface PresetSwatch {
   string: [string, string];
 }
 
-/** バイト列の見本の 1 マス。 */
 export interface ByteCell {
   hex: string;
   kind: 'bom' | 'eol' | 'text' | 'target';
 }
 
 export interface BytesData {
-  /** 表示用の行。改行の記号は描画側で足す。 */
   lines: string[];
   cells: ByteCell[];
-  /** 書き換える文字の位置（行・行内の位置）と、書き換え後のバイト。 */
   target: { line: number; column: number; hex: string };
 }
 
@@ -47,7 +38,6 @@ export interface LandingData {
   themeDoc: WindowDoc;
   typographyDoc: WindowDoc;
   presets: PresetSwatch[];
-  /** 既定の配色（Marxdown）の宣言。`tokens.css` のライトとダークの値から作る。 */
   defaultDeclarations: string;
 }
 
@@ -91,7 +81,6 @@ const TOKEN_NAMES: Record<TokenKey, string> = {
   builtin: '--mx-color-code-builtin',
 };
 
-/** `tokens.css` の 1 つの規則から、変数の値を取り出す。 */
 function readBlock(selector: string): Map<string, string> {
   const start = tokensCss.indexOf(selector);
   const body = tokensCss.slice(tokensCss.indexOf('{', start) + 1, tokensCss.indexOf('\n}', start));
@@ -100,12 +89,6 @@ function readBlock(selector: string): Map<string, string> {
   );
 }
 
-/**
- * 既定の配色を、組み込みの配色と同じ形の宣言にする。
- *
- * 既定の配色は `:root` と `[data-theme='dark']` の 2 つの規則で書かれており、`light-dark()` を使っていない。
- * 見本のウィンドウでは外観をサイトと別に切り替えるため、ここで 1 つの宣言にまとめ直す。
- */
 function defaultDeclarations(): string {
   const light = readBlock(':root {');
   const dark = readBlock(":root[data-theme='dark'] {");
@@ -159,11 +142,6 @@ function presetSwatches(defaultLabel: string): PresetSwatch[] {
 
 const hex = (byte: number): string => byte.toString(16).toUpperCase().padStart(2, '0');
 
-/**
- * BOM 付き UTF-8・CRLF で保存された文書のバイト列を作る。
- *
- * 書き換えるのは 1 文字（`from` → `to`）だけで、どちらも 1 バイトに収まる文字であることを前提にしている。
- */
 function toBytes(lines: readonly string[], from: string, to: string): BytesData {
   const encoder = new TextEncoder();
   const cells: ByteCell[] = [0xef, 0xbb, 0xbf].map((byte) => ({ hex: hex(byte), kind: 'bom' }));

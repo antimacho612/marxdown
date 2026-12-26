@@ -1,4 +1,3 @@
-<!-- 文字サイズ・行間・本文幅・表の罫線を、その場で変えられる見本（`client/landing/typography.ts`）。 -->
 <script lang="ts">
   import { SETTINGS_SCHEMA } from '@/platform/settings-schema';
 

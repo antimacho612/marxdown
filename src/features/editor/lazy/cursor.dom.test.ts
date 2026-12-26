@@ -1,59 +1,53 @@
 // @vitest-environment jsdom
-/**
- * カーソル位置の間引き（ADR-0005）。
- *
- * `installCursorReport` が使うのは `getPosition()` と `onDidChangeCursorPosition` の 2 つだけであり、本物のエディターを必要としないため Monaco はマウントしない。
- * 偽のエディターなら「1 フレームに何度も動かす」状況を正確に作れるため、間引きをそのまま検証できる。
- *
- * rAF も自前で持つ。
- * jsdom の rAF は実時間で実行されるため、「まだ描画していない」状態を確認できない。
- */
+/** NOTE: jsdom の rAF は実時間で実行されるため、描画前の状態を確認できるよう差し替える。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { documentStore } from '@/features/document';
+import { shown } from '@/features/workspace';
 
-import { installCursorReport, stopCursorReport } from './cursor';
+import { installCursorReport } from './cursor';
 import type { monaco } from './monaco';
 
 type Listener = (e: { position: monaco.IPosition }) => void;
 
-/** 位置を動かせるだけの偽エディター。 */
 function fakeEditor(initial: monaco.IPosition | null) {
   let listener: Listener | null = null;
+  let onModel: (() => void) | null = null;
+  let current = initial;
   return {
     editor: {
-      getPosition: () => initial,
+      getPosition: () => current,
+      onDidChangeModel: (fn: () => void) => {
+        onModel = fn;
+        return { dispose: () => (onModel = null) };
+      },
       onDidChangeCursorPosition: (fn: Listener) => {
         listener = fn;
         return { dispose: () => (listener = null) };
       },
     } as unknown as monaco.editor.IStandaloneCodeEditor,
     move(lineNumber: number, column: number): void {
-      listener?.({ position: { lineNumber, column } });
+      current = { lineNumber, column };
+      listener?.({ position: current });
+    },
+    switchModel(position: monaco.IPosition | null): void {
+      current = position;
+      onModel?.();
     },
   };
 }
 
-/** 予約された rAF のコールバック。`flush()` を呼ぶまで実行されない。 */
 let frames: (() => void)[] = [];
-let cancelled = 0;
 
 beforeEach(() => {
   frames = [];
-  cancelled = 0;
-  documentStore.cursor = null;
+  shown.cursor = null;
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => {
     frames.push(() => fn(0));
     return frames.length;
   });
-  vi.stubGlobal('cancelAnimationFrame', (handle: number) => {
-    cancelled = handle;
-    frames = [];
-  });
 });
 
 afterEach(() => {
-  stopCursorReport();
   vi.unstubAllGlobals();
 });
 
@@ -68,8 +62,7 @@ describe('カーソル位置の報告', () => {
     const { editor } = fakeEditor({ lineNumber: 3, column: 5 });
     installCursorReport(editor);
 
-    // フレームを進めていなくても、既に反映されている。
-    expect(documentStore.cursor).toEqual({ line: 3, column: 5 });
+    expect(shown.cursor).toEqual({ line: 3, column: 5 });
     expect(frames).toHaveLength(0);
   });
 
@@ -81,48 +74,50 @@ describe('カーソル位置の報告', () => {
     move(11, 1);
     move(12, 4);
 
-    // まだ描画していないため、マウントした時点の位置のまま。
-    expect(documentStore.cursor).toEqual({ line: 1, column: 1 });
-    // 予約は 1 つだけ。
-    // 打鍵の数だけ rAF を予約しない。
+    expect(shown.cursor).toEqual({ line: 1, column: 1 });
     expect(frames).toHaveLength(1);
 
     flush();
-    expect(documentStore.cursor).toEqual({ line: 12, column: 4 });
+    expect(shown.cursor).toEqual({ line: 12, column: 4 });
   });
 
   it('同じ位置に動いた通知では、ストアを書き換えない', () => {
     const { editor, move } = fakeEditor({ lineNumber: 7, column: 2 });
     installCursorReport(editor);
-    const first = documentStore.cursor;
+    const first = shown.cursor;
 
     move(7, 2);
     flush();
 
-    // 参照ごと同じ。変化していない値でリアクティビティを発生させない。
-    expect(documentStore.cursor).toBe(first);
+    expect(shown.cursor).toBe(first);
   });
 
-  it('止めると `null` に戻り、予約したフレームも取り消される', () => {
-    const { editor, move } = fakeEditor({ lineNumber: 1, column: 1 });
+  it('別の文書に切り替えると、移動しなくても新しい文書の位置になる', () => {
+    const { editor, move, switchModel } = fakeEditor({ lineNumber: 1, column: 1 });
     installCursorReport(editor);
-
-    move(99, 1);
-    expect(frames).toHaveLength(1);
-
-    stopCursorReport();
-
-    expect(documentStore.cursor).toBeNull();
-    expect(cancelled).toBe(1);
-    // 取り消したフレームが後から実行されて、古い位置が再表示されることはない。
+    move(15, 1);
     flush();
-    expect(documentStore.cursor).toBeNull();
+
+    switchModel({ lineNumber: 1, column: 1 });
+
+    expect(shown.cursor).toEqual({ line: 1, column: 1 });
+  });
+
+  it('切り替える前に予約した報告は、切り替え後の位置を上書きしない', () => {
+    const { editor, move, switchModel } = fakeEditor({ lineNumber: 1, column: 1 });
+    installCursorReport(editor);
+    move(15, 1);
+
+    switchModel({ lineNumber: 2, column: 3 });
+    flush();
+
+    expect(shown.cursor).toEqual({ line: 2, column: 3 });
   });
 
   it('位置を持たないエディターでは何も出さない', () => {
     const { editor } = fakeEditor(null);
     installCursorReport(editor);
 
-    expect(documentStore.cursor).toBeNull();
+    expect(shown.cursor).toBeNull();
   });
 });

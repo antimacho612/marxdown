@@ -1,79 +1,47 @@
-//! 永続化ストア（`state.json`: 最近開いたファイル / 表示倍率 / ウィンドウ / ペイン / 分割比 / セッション）。
-//!
-//! `tauri-plugin-window-state` は使わない（`tauri-plugin-fs` を使わないのと同じ構図）。
-//! ウィンドウをコードで生成しているため（`window.rs`）、位置とサイズを `WebviewWindowBuilder` に直接渡せる。
-//! これにより、生成後に復元するプラグイン方式と違って「既定位置に表示されてから移動する」ちらつきが原理的に発生せず、`visible: false` から本文ごと表示する設計と整合する。
-//! また、最近開いたファイルと表示倍率でどのみち JSON ストアが必要になる。
-//! Welcome 画面（F-OPEN-09）は起動直後に最近使ったファイルを表示するため、bootstrap に同梱できないと IPC 往復が 1 回増える。
-//! 同じ用途のストアが 2 つある状態のほうが、依存が 1 つ増えるコストより大きい。
-//!
-//! このファイルはユーザーの成果物ではなく、いつでも破棄してよいキャッシュである。
-//! 読めない / 壊れている / 版が違うときは既定値に戻し、起動を失敗させない。
+//! 破棄してよいキャッシュであり、読めなければ既定値に戻す。
+//! ウィンドウの位置は生成前に要るため、プラグインを使わない。
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
 use crate::document::atomic;
+use crate::fsops::Moved;
 
-/// ストアの構造版。互換性のない変更をしたら上げる。
-/// 版が違うストアは内容を使わずに既定値に戻す。
 pub const STORE_VERSION: u32 = 1;
 
-/// 最近開いたファイルの保持数。
-/// Welcome 画面が表示するのは数件だが、存在しなくなったファイルを除外した後でも埋まるよう多めに保持する。
 pub const RECENT_LIMIT: usize = 20;
 
-/// セッションとして覚えるタブの上限。
-///
-/// 引数なしで起動したときに開き直す枚数である。
-/// 起動直後に読み込むファイル数がそのまま増えるため、際限なく覚えない。
 pub const SESSION_LIMIT: usize = 20;
 
-/// 表示倍率の範囲（F-VIEW-11）。ここを外れる値は読み込み時に丸める。
 pub const ZOOM_MIN: f64 = 0.5;
 pub const ZOOM_MAX: f64 = 3.0;
 pub const ZOOM_DEFAULT: f64 = 1.0;
 
-/// ペインの幅。既定 240px、最小 180px。
 pub const PANE_WIDTH_DEFAULT: f64 = 240.0;
 pub const PANE_WIDTH_MIN: f64 = 180.0;
-/// 上限は UX 仕様には無い。
-/// 本文の領域を優先するため（Principle 2）の制限であり、手で書いた `state.json` や解像度の異なる環境から極端な幅が渡っても本文の領域が失われないようにする。
 pub const PANE_WIDTH_MAX: f64 = 640.0;
 
-/// Split の分割比（エディター側の取り分）。
-///
-/// 比率で保持する。
-/// ピクセルで記録すると、解像度やペインの開閉によって左右の配分が変わってしまう。
-/// 既定は 50:50。
 pub const SPLIT_DEFAULT: f64 = 0.5;
-/// 端まで動かして片方の領域を失わないようにする。
-/// 片方が失われると Split である意味が無くなり、元に戻すための操作対象も同時に消える。
 pub const SPLIT_MIN: f64 = 0.2;
 pub const SPLIT_MAX: f64 = 0.8;
 
 const FILE_NAME: &str = "state.json";
 
-/// `#[serde(default)]` は `f64` に 0.0 を設定する。
-/// 0 は片側の領域が失われた状態を意味するため、既定値を明示する。
+/// NOTE: `#[serde(default)]` は 0.0 を設定し、片側の領域が失われる。
 fn default_split() -> f64 {
     SPLIT_DEFAULT
 }
 
-/// 最近開いたファイルの 1 件（F-OPEN-09）。新しいものほど先頭に並ぶ。
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RecentEntry {
-    /// 正規化済み絶対パス。表示用の分割はフロント側（`splitPath`）で行う。
     pub path: String,
     pub opened_at_ms: i64,
 }
 
-/// ウィンドウの位置とサイズ。論理ピクセルで保持する。
-///
-/// 物理ピクセルで保存すると、DPI の異なるディスプレイ間で移動したときに復元後のサイズが変わる。
-/// `to_logical` を通してから保存する。
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowState {
@@ -84,11 +52,8 @@ pub struct WindowState {
     pub maximized: bool,
 }
 
-/// ペイン 1 枚の状態。
-///
-/// 記録が無いときは閉じた状態にする。
-/// F-NAV-04 の「既定は非表示」は初回起動についての規定であり、一度開いた状態を維持できることと両立する。
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PaneState {
     pub open: bool,
@@ -114,22 +79,17 @@ impl PaneState {
     }
 }
 
-/// 左右のペイン。
-///
-/// 幅は左右で別々に記録する。
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Panes {
-    /// 左ペイン（Explorer）。
     #[serde(default)]
     pub left: PaneState,
-    /// 右ペイン（Outline）。
     #[serde(default)]
     pub right: PaneState,
 }
 
 impl Panes {
-    /// 左右それぞれの幅を許容範囲へ丸める。
     pub fn sanitized(self) -> Self {
         Self {
             left: self.left.sanitized(),
@@ -138,27 +98,14 @@ impl Panes {
     }
 }
 
-/// 前回開いていたタブ（F-NAV-01）。
-///
-/// 引数なしで起動したときだけ復元する。
-/// `marxdown foo.md` には「foo.md を見たい」という意図があり、そこへ前回の 8 枚を混ぜない。
-///
-/// 未保存の本文は持たない。パスだけである。
-/// 本文をここに置くと `state.json` がドキュメントの複製を抱えることになり、触っていないバイト列を保持しないという方針（N-CMP-03）とも整合しない。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
-    /// 開いていたファイル。タブの並び順である。
     pub paths: Vec<String>,
-    /// 表示していたタブの位置（`paths` の添字）。
     pub active: usize,
 }
 
 impl Session {
-    /// 覚えている枚数を上限で切り、消えたファイルを除く。
-    ///
-    /// 存在確認をここで行うのは、起動時に「開けなかった」通知が枚数ぶん出るのを避けるためである。
-    /// 前回開いていたファイルが消えていることは、利用者にとって想定内の出来事でしかない。
     pub fn sanitized(mut self) -> Self {
         self.paths.retain(|path| Path::new(path).is_file());
         self.paths.truncate(SESSION_LIMIT);
@@ -169,8 +116,6 @@ impl Session {
     }
 }
 
-/// `state.json` の全体。
-/// ユーザーの成果物ではなくキャッシュであり、読めなければ既定値へ戻す（[`load`]）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StoreData {
@@ -178,30 +123,14 @@ pub struct StoreData {
     pub recent: Vec<RecentEntry>,
     pub zoom: f64,
     pub window: Option<WindowState>,
-    /// ペインの開閉と幅。
-    ///
-    /// `#[serde(default)]` にしてあるため、`panes` を持たない古い `state.json` もそのまま読める。
-    /// 版を上げると最近開いたファイルと倍率まで一緒に破棄することになり、キー 1 つの追加に対して代償が大きい。
     #[serde(default)]
     pub panes: Panes,
-    /// Split の分割比。`panes` と同じく `#[serde(default)]` で、この値を持たない古い `state.json` も読める。
     #[serde(default = "default_split")]
     pub split: f64,
-    /// トレイ常駐の説明を一度でも出したか（ADR-0007 論点 4）。
-    ///
-    /// `✕` の意味が OS の慣習と変わる時点でだけモーダルを表示する。
-    /// UX 仕様の「モーダルはデータ消失の可能性がある場面だけ」に対する意図的な例外である。
-    /// 生涯 1 回であることが許容条件そのものであるため、フラグを永続化する。
-    /// `state.json` に置くのは、アプリが自動的に書く値だからである。
     #[serde(default)]
     pub tray_intro_shown: bool,
-    /// 前回開いていたタブ。
-    /// `panes` と同じく `#[serde(default)]` で、この値を持たない古い `state.json` も読める。
     #[serde(default)]
     pub session: Session,
-    /// 最後に更新を自動で確認した時刻（UNIX 秒 / ADR-0024 §3.4）。
-    ///
-    /// メモリにだけ持つと、起動し直すたびに確認することになる。
     #[serde(default)]
     pub last_update_check: Option<u64>,
 }
@@ -223,21 +152,13 @@ impl Default for StoreData {
 }
 
 impl StoreData {
-    /// 読み込んだ値を信用しない。
-    /// ストアはユーザーが手で編集できるファイルであり、別バージョンの Marxdown が書いた可能性もある。
     fn sanitized(mut self) -> Self {
         if self.version != STORE_VERSION {
             return Self::default();
         }
-        if !self.zoom.is_finite() {
-            self.zoom = ZOOM_DEFAULT;
-        }
-        self.zoom = self.zoom.clamp(ZOOM_MIN, ZOOM_MAX);
+        self.set_zoom(self.zoom);
         self.panes = self.panes.sanitized();
-        if !self.split.is_finite() {
-            self.split = SPLIT_DEFAULT;
-        }
-        self.split = self.split.clamp(SPLIT_MIN, SPLIT_MAX);
+        self.set_split(self.split);
         self.recent.truncate(RECENT_LIMIT);
         self.session = std::mem::take(&mut self.session).sanitized();
         if let Some(w) = self.window {
@@ -250,7 +171,6 @@ impl StoreData {
         self
     }
 
-    /// 最近開いたファイルの先頭に加える。同じパスは重複させず、先頭へ引き上げる。
     pub fn push_recent(&mut self, path: String, now_ms: i64) {
         self.recent.retain(|e| !same_path(&e.path, &path));
         self.recent.insert(
@@ -263,13 +183,80 @@ impl StoreData {
         self.recent.truncate(RECENT_LIMIT);
     }
 
-    /// 最近開いたファイルから 1 件外す。一致の判定は [`same_path`] に従う。
     pub fn remove_recent(&mut self, path: &str) {
         self.recent.retain(|e| !same_path(&e.path, path));
     }
+
+    /// 消えたパスと、その配下を履歴から除く。
+    pub fn forget_recent(&mut self, removed: &[String]) {
+        self.recent.retain(|entry| {
+            !removed
+                .iter()
+                .any(|path| crate::scope::is_within(Path::new(path), Path::new(&entry.path)))
+        });
+    }
+
+    pub fn relocate_recent(&mut self, moves: &[Moved]) {
+        for entry in &mut self.recent {
+            if let Some(to) = moves
+                .iter()
+                .find_map(|m| crate::fsops::relocate(&entry.path, &m.from, &m.to))
+            {
+                entry.path = to;
+            }
+        }
+    }
+
+    pub fn set_zoom(&mut self, zoom: f64) {
+        self.zoom = if zoom.is_finite() {
+            zoom.clamp(ZOOM_MIN, ZOOM_MAX)
+        } else {
+            ZOOM_DEFAULT
+        };
+    }
+
+    pub fn set_split(&mut self, split: f64) {
+        self.split = if split.is_finite() {
+            split.clamp(SPLIT_MIN, SPLIT_MAX)
+        } else {
+            SPLIT_DEFAULT
+        };
+    }
 }
 
-/// Windows のパスは大文字小文字を区別しない（`scope.rs` の `component_eq` と同じ方針）。
+pub struct Store {
+    data: Mutex<StoreData>,
+    path: Option<PathBuf>,
+}
+
+impl Store {
+    pub fn new(data: StoreData, path: Option<PathBuf>) -> Self {
+        Self {
+            data: Mutex::new(data),
+            path,
+        }
+    }
+
+    pub fn read<T>(&self, f: impl FnOnce(&StoreData) -> T) -> T {
+        f(&self.data.lock().unwrap())
+    }
+
+    pub fn snapshot(&self) -> StoreData {
+        self.read(StoreData::clone)
+    }
+
+    /// ロックを保持したままファイル I/O をしない。
+    pub fn update<T>(&self, f: impl FnOnce(&mut StoreData) -> T) -> T {
+        let (result, snapshot) = {
+            let mut data = self.data.lock().unwrap();
+            let result = f(&mut data);
+            (result, data.clone())
+        };
+        save(self.path.as_deref(), &snapshot);
+        result
+    }
+}
+
 fn same_path(a: &str, b: &str) -> bool {
     if cfg!(windows) {
         a.eq_ignore_ascii_case(b)
@@ -278,17 +265,11 @@ fn same_path(a: &str, b: &str) -> bool {
     }
 }
 
-/// ストアファイルの置き場所。
-///
-/// `tauri::Manager::path()` は `AppHandle` 構築後にしか使えないが、ウィンドウ状態はウィンドウ生成の前に必要になる。
-/// そのため Tauri の app_config_dir と同じ規則を自前で辿る。
-/// `identifier` は `tauri::generate_context!()` の config から渡すため、`tauri.conf.json` との二重管理にはならない。
+/// `tauri::Manager::path()` は AppHandle の構築後にしか使えないため、Tauri の `app_config_dir` と同じ規則で決める。
 pub fn store_path(identifier: &str) -> Option<PathBuf> {
     Some(config_dir(identifier)?.join(FILE_NAME))
 }
 
-/// アプリのデータ置き場。`settings/mod.rs` も同じディレクトリを使う。
-/// 2 か所で辿ると、片方だけ規則が変わったときに設定と状態の保存先が分かれてしまう。
 pub fn config_dir(identifier: &str) -> Option<PathBuf> {
     #[cfg(windows)]
     let base = std::env::var_os("APPDATA").map(PathBuf::from);
@@ -311,26 +292,15 @@ pub fn config_dir(identifier: &str) -> Option<PathBuf> {
     Some(base?.join(identifier))
 }
 
-/// 古いバージョンの identifier。アプリのデータ置き場のフォルダー名がこれだった。
 const LEGACY_IDENTIFIER: &str = "Marxdown";
 
-/// 古い identifier の名前のデータ置き場を、現在の identifier の名前へ移す。
-///
-/// 起動時に 1 回だけ、ストア・設定・配色のどれを読むよりも前に呼ぶ。
-/// 移し先が既にあれば何もしない。
-/// どちらの内容を残すべきかを判断する材料が無く、既に使われている側を上書きしないためである。
-/// 失敗しても起動は止めない。古いフォルダーが残って既定の設定で起動するだけで、書いた内容は失われない。
-///
-/// NOTE: `%LOCALAPPDATA%` 側は移さない。
-/// 置かれているのは WebView2 のキャッシュだけで、次の起動で作り直される。
-/// また、古い名前のフォルダーは NSIS の既定のインストール先（`%LOCALAPPDATA%\Marxdown`）と同じフォルダーであり、丸ごと移すと本体まで移ってしまう。
+/// NOTE: `%LOCALAPPDATA%` の古いフォルダーは NSIS の既定のインストール先と同じため、移さない。
 pub fn migrate_legacy_dir(identifier: &str) {
     if let (Some(from), Some(to)) = (config_dir(LEGACY_IDENTIFIER), config_dir(identifier)) {
         move_dir(&from, &to);
     }
 }
 
-/// [`migrate_legacy_dir`] の本体。移したときだけ `true` を返す。
 fn move_dir(from: &Path, to: &Path) -> bool {
     if !from.is_dir() || to.exists() {
         return false;
@@ -338,7 +308,6 @@ fn move_dir(from: &Path, to: &Path) -> bool {
     std::fs::rename(from, to).is_ok()
 }
 
-/// ストアを読む。失敗しても既定値を返す。
 pub fn load(path: Option<&Path>) -> StoreData {
     let Some(path) = path else {
         return StoreData::default();
@@ -351,9 +320,6 @@ pub fn load(path: Option<&Path>) -> StoreData {
         .unwrap_or_default()
 }
 
-/// ストアを書く。失敗は警告の出力に留める。
-///
-/// 本文の保存と同じ原子的書き込みを通すのは、書き込み中の電源断で壊れた JSON ではなく前回の JSON が残るようにするためである。
 pub fn save(path: Option<&Path>, data: &StoreData) {
     let Some(path) = path else { return };
     if let Some(dir) = path.parent() {
@@ -369,7 +335,6 @@ pub fn save(path: Option<&Path>, data: &StoreData) {
     }
 }
 
-/// UNIX epoch ミリ秒。`DocumentMeta::mtime_ms` と同じ軸に揃える。
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -473,7 +438,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 記録が無いときは左右とも閉じた状態で出る（F-NAV-04 は初回起動の話）。
     #[test]
     fn panes_start_closed_when_nothing_was_recorded() {
         let data = StoreData::default();
@@ -482,8 +446,6 @@ mod tests {
         assert_eq!(data.panes.right.width, PANE_WIDTH_DEFAULT);
     }
 
-    /// 古い `state.json` には `panes` が無い。
-    /// 版を上げずに読めることが、最近開いたファイルと倍率を守る条件になっている。
     #[test]
     fn a_store_written_before_panes_existed_is_still_readable() {
         let d = temp_dir("panes-missing");
@@ -516,7 +478,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// 幅は左右で別々に記憶する。
     #[test]
     fn pane_widths_are_remembered_per_side() {
         let d = temp_dir("panes-roundtrip");
@@ -540,7 +501,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// ADR-0007 論点 4。生涯 1 回であることがモーダルを許容する条件そのものなので、フラグが往復で保たれることを機械的に検証する。
     #[test]
     fn the_tray_intro_is_only_shown_once() {
         let d = temp_dir("tray-intro");
@@ -561,10 +521,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// `trayIntroShown` を持たない古い `state.json` を読んでも、最近開いたファイルと倍率を失わないこと。
-    ///
-    /// 版を上げるとここが壊れる。
-    /// キー 1 つの追加に対して代償が大き過ぎるので、`#[serde(default)]` で受ける判断が正しいままであることを固定する。
     #[test]
     fn a_store_written_before_the_tray_existed_still_loads() {
         let d = temp_dir("tray-compat");
@@ -636,7 +592,6 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// セッション。
     mod session {
         use super::*;
 
@@ -656,7 +611,6 @@ mod tests {
             .sanitized();
 
             assert_eq!(session.paths, vec![alive.display().to_string()]);
-            // 表示していたタブが繰り上がる。添字が範囲の外に残ると復元そのものが失敗する。
             assert_eq!(session.active, 0);
             std::fs::remove_dir_all(&d).ok();
         }
@@ -686,7 +640,6 @@ mod tests {
             std::fs::remove_dir_all(&d).ok();
         }
 
-        /// `session` を持たない `state.json` も読める（`#[serde(default)]`）。
         #[test]
         fn an_older_store_without_a_session_still_loads() {
             let d = temp_dir("session-old");

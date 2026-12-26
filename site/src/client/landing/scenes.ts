@@ -1,9 +1,5 @@
-/**
- * 紹介ページの小さな演出。どれも画面に入ったときに動き始める。
- */
 import { play, prefersReducedMotion, Timeline, whileVisible } from '../motion';
 
-/** 段落の語を、スクロールに合わせて前から順に明るくする。 */
 function initStatement(): void {
   const text = document.querySelector<HTMLElement>('[data-statement]');
   if (!text || prefersReducedMotion()) return;
@@ -24,7 +20,6 @@ function initStatement(): void {
   new ResizeObserver(update).observe(text);
 }
 
-/** 数値を 0 から数え上げる。 */
 function countUp(element: HTMLElement, duration = 1400): void {
   const target = Number(element.dataset['count']);
   if (!Number.isFinite(target)) return;
@@ -38,7 +33,6 @@ function countUp(element: HTMLElement, duration = 1400): void {
   requestAnimationFrame(step);
 }
 
-/** 3 つのターミナルから、同じウィンドウへタブが開いていく図。 */
 function initSpeed(): void {
   const diagram = document.querySelector<HTMLElement>('[data-speed-diagram]');
   const stats = document.querySelector<HTMLElement>('.speed__stats');
@@ -109,7 +103,6 @@ function initSpeed(): void {
   });
 }
 
-/** 1 文字だけ書き換えて保存し、変わるのがその 1 バイトだけであることを見せる。 */
 function initBytes(): void {
   const panel = document.querySelector<HTMLElement>('[data-bytes]');
   const char = panel?.querySelector<HTMLElement>('[data-bytes-char]');
@@ -164,7 +157,6 @@ function initBytes(): void {
   );
 }
 
-/** 信頼できない行を、防御の層ごとに 1 行ずつ止める。 */
 function initSecurity(): void {
   const demo = document.querySelector<HTMLElement>('[data-security]');
   if (!demo) return;
@@ -197,7 +189,6 @@ function initSecurity(): void {
   );
 }
 
-/** 機能の一覧で、ポインタの位置に光を置く。 */
 function initSpotlight(): void {
   const grid = document.querySelector<HTMLElement>('[data-spotlight]');
   grid?.addEventListener('pointermove', (event) => {
@@ -209,7 +200,6 @@ function initSpotlight(): void {
   });
 }
 
-/** 最後のロゴは、画面に入ったときに描き直す。 */
 function initReplayMarks(): void {
   for (const holder of document.querySelectorAll<HTMLElement>('[data-replay-on-view]')) {
     const svg = holder.querySelector('svg');

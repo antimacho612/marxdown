@@ -1,4 +1,3 @@
-/** 設定画面だけが使う英語の文言。キーの構成は `ja/settings.ts` に合わせる。 */
 import type { SettingsMessages } from '../types';
 
 export const enSettings = {
@@ -157,6 +156,7 @@ export const enSettings = {
       label: 'Sticky Headings',
       description: 'While scrolling, keeps the heading of the current section at the top of the editor.',
     },
+    findMatchesInScrollbar: 'Show Search Matches in Scrollbar',
     rulers: {
       label: 'Rulers',
       description:
@@ -182,6 +182,13 @@ export const enSettings = {
     wordWrapIndicator: {
       label: 'Wrap Indicator',
       description: 'Shows a symbol at the end of wrapped lines to tell them apart from real line breaks.',
+    },
+    wrappingIndent: 'Wrapped Line Indentation',
+    wrappingIndentOptions: {
+      none: 'None',
+      same: 'Same as Original Line',
+      indent: 'One Level Deeper',
+      deepIndent: 'Two Levels Deeper',
     },
     tabSize: { label: 'Tab Size', description: 'The width of a tab, in spaces.' },
     insertSpaces: {

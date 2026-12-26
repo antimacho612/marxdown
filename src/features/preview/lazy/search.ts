@@ -1,20 +1,10 @@
-/**
- * プレビュー内の全文検索（F-VIEW-10）。
- * 遅延チャンクで `Ctrl+F` を押すまでロードされない。
- *
- * 一致箇所を `<mark>` で包む実装にはしない（段階的描画で増える DOM と混ざる／`huge.md` で本文の DOM が作り直され続ける／`data-line` の行マッピングが壊れる）。
- * 代わりに CSS Custom Highlight API で `Range` を登録するだけにし、DOM には触れない（WebView2 Evergreen / WKWebView のみが対象のため前提にしてよい）。
- */
+/** NOTE: `<mark>` で包むと段階的描画や行の対応を壊すため、CSS Custom Highlight API を使う。 */
 import { t } from '@/i18n';
-import { registerSearchRefresher } from '@/lib/refresh';
 import { bindKeys } from '@/lib/shortcuts';
 
-/**
- * 一度に登録する一致の上限。
- *
- * `huge.md`（2MB）で `e` を検索すると数十万件になる。
- * Range をその数だけ生成すると応答が停止するため、上限で打ち切り、打ち切ったことを件数表示に明示する（表示しないと、すべての一致を検出したものと受け取られる）。
- */
+import { previewSurface } from '../surface';
+
+/** Range を大量に生成すると応答が停止するため、上限で打ち切る。 */
 const MAX_MATCHES = 2000;
 
 const HIGHLIGHT_ALL = 'mx-search';
@@ -28,22 +18,15 @@ interface SearchState {
   ranges: Range[];
   index: number;
   truncated: boolean;
-  /** 開いている間だけ有効なキーバインドの解除関数。 */
   unbind: () => void;
 }
 
 let state: SearchState | null = null;
 
-/** CSS Custom Highlight API が使えるか。 */
 function supported(): boolean {
   return typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight === 'function';
 }
 
-/**
- * 検索を開く。既に開いていれば入力欄を選択し直す。
- *
- * `Ctrl+F` を続けて押したときに現在の語を選択し直して入力できるのは、ブラウザや VS Code と同じ挙動である（Familiar）。
- */
 export function openSearch(container: HTMLElement): void {
   if (state) {
     state.input.select();
@@ -54,7 +37,6 @@ export function openSearch(container: HTMLElement): void {
   state.input.focus();
 }
 
-/** 検索を閉じる。ハイライトとキーバインドも解除する。 */
 export function closeSearch(): void {
   if (!state) return;
   state.unbind();
@@ -63,24 +45,15 @@ export function closeSearch(): void {
   state = null;
 }
 
-/** 検索パネルが開いているか。 */
 export function isOpen(): boolean {
   return state !== null;
 }
 
-/**
- * 本文が差し替わったときに呼ぶ。
- *
- * 開いたまま再検索する。
- * 別のファイルを開いても検索語は変わらないことが多く、閉じると操作が増える。
- */
 export function refresh(): void {
   if (state) run(state, 0);
 }
 
-// このチャンクが読み込まれた時点で、本文の差し替えに追従できるようにしておく。
-// 読み込まれていない場合は一度も検索していない状態であり、何も起きない。
-registerSearchRefresher(refresh);
+previewSurface.onRendered(refresh);
 
 function mount(container: HTMLElement): SearchState {
   const panel = document.createElement('div');
@@ -104,8 +77,6 @@ function mount(container: HTMLElement): SearchState {
   panel.append(input, counter, prev, next, close);
   document.body.append(panel);
 
-  // 開いている間だけ有効なキー。
-  // 閉じたら解除する。使用していない機能のキーをグローバルに残さない。
   const unbind = bindKeys([
     { key: 'F3', run: () => step(1) },
     { key: 'Shift+F3', run: () => step(-1) },
@@ -124,7 +95,6 @@ function mount(container: HTMLElement): SearchState {
   };
 
   input.addEventListener('input', () => run(created, 0));
-  // Enter は入力欄に限定する。グローバルに登録すると、他の場所の Enter まで処理してしまう。
   input.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
@@ -176,15 +146,10 @@ function step(delta: number): void {
   reveal(state);
 }
 
-/**
- * 本文のテキストノードを 1 本の文字列として見て、一致位置を `Range` に変換する。
- *
- * ノードをまたぐ一致（`<em>` で分割されている語など）も検出できるよう、連結した文字列の上で検索してから、オフセットを各ノードへ割り当て直す。
- */
+/** 要素をまたぐ語も検出できるよう、連結した文字列で検索する。 */
 function findRanges(container: HTMLElement, query: string): { ranges: Range[]; truncated: boolean } {
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      // 空のノードと、検索パネル自身の中は対象外にする
       if ((node.textContent ?? '') === '') return NodeFilter.FILTER_REJECT;
       const parent = node.parentElement;
       if (!parent) return NodeFilter.FILTER_REJECT;
@@ -215,14 +180,12 @@ function findRanges(container: HTMLElement, query: string): { ranges: Range[]; t
 
     const range = toRange(nodes, starts, at, at + needle.length);
     if (range) ranges.push(range);
-    // 空文字は手前でも除外しているが、無限ループを避けるためここでも確認する
     from = at + Math.max(1, needle.length);
   }
 
   return { ranges, truncated: false };
 }
 
-/** 連結文字列上の `[start, end)` を DOM の `Range` に変換する。 */
 function toRange(nodes: Text[], starts: number[], start: number, end: number): Range | null {
   const startAt = locate(nodes, starts, start);
   const endAt = locate(nodes, starts, end);
@@ -235,7 +198,6 @@ function toRange(nodes: Text[], starts: number[], start: number, end: number): R
 }
 
 function locate(nodes: Text[], starts: number[], position: number): { node: Text; offset: number } | null {
-  // `starts` は昇順であるため二分探索できる
   let lo = 0;
   let hi = nodes.length - 1;
   let found = -1;
@@ -288,7 +250,6 @@ function render(current: SearchState): void {
   current.panel.dataset['mxEmpty'] = current.input.value !== '' && count === 0 ? 'true' : 'false';
 }
 
-/** 現在の一致が表示範囲の外にあればスクロールする。 */
 function reveal(current: SearchState): void {
   const range = current.ranges[current.index];
   if (!range) return;

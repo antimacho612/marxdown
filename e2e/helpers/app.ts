@@ -1,16 +1,6 @@
 /**
- * アプリの場所と、開いているインスタンスにファイルを開かせる手段。
- *
- * argv では渡さない。
- * `tauri:options.args` は `ms:edgeOptions.args` へそのまま流れ、msedgedriver が Chromium のスイッチとして解釈する。
- * そのため `args: ['C:\work\doc.md']` は argv に `"--c:\work\doc.md"`（`--` 前置 + 小文字化）として渡り、`args: ['--']` はセッション生成が "argument is empty" で失敗する。
- * つまりこの経路でファイルパスは渡せない。
- * ドライバ側の制約であり、`cli.rs` を変えても解決しない。
- *
- * 代わりに argv 転送を使う。
- * Marxdown は単一インスタンス（ADR-0004）で、2 回目以降の `marxdown foo.md` は新規プロセスを立てずに既存プロセスへ argv を転送する。
- * ドライバが起動した 1 つ目に対して、テストから 2 つ目を起動すればよい。
- * テスト専用の裏口を製品コードに開けずに済むうえ、中心価値そのもの（Warm Start の経路）を毎回通ることになる。
+ * NOTE: msedgedriver は `tauri:options.args` を Chromium のスイッチとして解釈し、パスを `--c:\work\doc.md` に書き換える。
+ * ファイルは引数で渡せないため、単一インスタンスへの argv 転送で開く（ADR-0004）。
  */
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -20,28 +10,13 @@ import { Key } from 'webdriverio';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-/**
- * テスト対象の実行ファイル。
- *
- * `pnpm build` で作ったものを使う。
- * `cargo build --release` 単独だと `dist/` が古いまま埋め込まれ、起動が固まる。
- */
 export const APP = path.resolve(here, '..', '..', 'src-tauri', 'target', 'release', 'marxdown.exe');
 
-/**
- * 起動中のインスタンスに `target` を開かせる。低レベル。
- * 普段は `openViaForward` を使う。
- *
- * 待たない。
- * 転送側のプロセスがシェルを保持したまま終わらない既知の問題があり（OQ-32）、終了を待つと E2E ごと止まる。
- * 開けたかどうかは画面側で確かめる。
- */
 export function forwardOpen(target: string): void {
   const child = spawn(APP, [target], { detached: true, stdio: 'ignore' });
   child.unref();
 }
 
-/** シェル（ステータスバー）が描かれるまで待つ。転送を投げてよい最低条件。 */
 async function waitForShell(): Promise<void> {
   await browser.waitUntil(() => browser.execute(() => document.querySelector('.mx-statusbar') !== null), {
     timeout: 30_000,
@@ -50,7 +25,6 @@ async function waitForShell(): Promise<void> {
   });
 }
 
-/** 本文に `expected` が現れたか。現れなければ false を返す（投げない）。 */
 async function documentAppeared(expected: string, timeout: number): Promise<boolean> {
   try {
     await browser.waitUntil(
@@ -66,83 +40,46 @@ async function documentAppeared(expected: string, timeout: number): Promise<bool
   }
 }
 
-/**
- * argv 転送でファイルを開き、本文が描かれるまで待つ。
- *
- * 再送するのは、転送は取りこぼされうるためである。
- * `bootstrap.ts` が `onOpenRequest` を購読するのは `ready()` の後で、それより前に届いた転送は受け取る側が無いまま破棄される。
- * シェルの描画（`waitForShell`）は `ready()` の手前なので、待っても十分ではない。
- *
- * 製品としては問題にならない。
- * 人が 2 つ目を起動するのは 1 つ目が画面に出た後だからで、ここだけが起動から数十 ms のうちに転送を投げる特殊な使い方になる。
- * 製品側に順序の保証を追加するより、テスト側で再送するほうが妥当である。
- */
 export async function openViaForward(target: string, expected: string): Promise<void> {
   await waitForShell();
 
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    forwardOpen(target);
-    if (await documentAppeared(expected, 10_000)) return;
-  }
+  forwardOpen(target);
+  if (await documentAppeared(expected, 30_000)) return;
 
-  throw new Error(`argv 転送で "${target}" が開かなかった（3 回試行）`);
+  throw new Error(`argv 転送で "${target}" が開かなかった`);
 }
 
-/** いまの表示モード（`features/mode/mode.ts` が `<html>` に設定する）。 */
 export async function currentMode(): Promise<string> {
   return browser.execute(() => document.documentElement.dataset['mxMode'] ?? '');
 }
 
-/**
- * エディターが吐く DOM を指すセレクタ。エンジンの名前が書いてよいのはここだけ。
- *
- * spec 側に散らばると、エンジンを差し替えたときに複数のファイルを同時に修正することになる。
- * この表と、下の薄い関数群を書き換えれば済む状態にしてある（ADR-0009）。
- *
- * すべて `#mx-editor` の内側に閉じる。
- * `.monaco-editor` はもう 1 つあり、はみ出すウィジェットの受け皿として `document.body` 直下にも同じクラスの要素を置いているため（`features/editor/lazy/editor.ts`）、素のクラス名で数えるとマウントされていないのに 1 つあることになる。
- *
- * `browser.execute` に渡す関数は文字列化されてページ側で実行されるため、セレクタはクロージャで参照せず引数で渡す。
- */
+/** NOTE: Monaco は `document.body` 直下にも `.monaco-editor` を置くため、クラス名だけではマウントを判定できない。 */
 export const EDITOR_DOM = {
-  /** エディターの外枠。マウントされているかの判定に使う。 */
   root: '#mx-editor .monaco-editor',
-  /** 編集面。クリックしてフォーカスを取る先。 */
   content: '#mx-editor .view-lines',
-  /** 1 行。DOM の順は行の順ではない（`editorText`）。 */
   line: '#mx-editor .view-line',
-  /** カーソル。どの行にあるかを位置で対応付けるのに使う。 */
   cursor: '#mx-editor .cursors-layer .cursor',
-  /** スクロールする中身。位置は `style.top` に負で入る（`editorScrollTop`）。 */
   linesContent: '#mx-editor .lines-content',
-  /** 検索・置換ウィジェット。開いているときだけ `visible` が付く。 */
   findWidget: '#mx-editor .find-widget.visible',
-  /** 検索欄のまとまり。フォーカスがどちらの欄にあるかを見る。 */
   findPart: '.find-part',
-  /** 置換欄のまとまり。 */
   replacePart: '.replace-part',
 } as const;
 
-/** マウントされているエディターの数。Preview だけで読んでいるときは 0。 */
 export async function mountedEditorCount(): Promise<number> {
   return browser.execute((selector: string) => document.querySelectorAll(selector).length, EDITOR_DOM.root);
 }
 
-/** 遅延チャンクの取得と評価を待つ。ここが失敗するなら分割が壊れている。 */
 export async function waitForEditorMounted(): Promise<void> {
   await browser.waitUntil(async () => (await mountedEditorCount()) === 1, {
-    // Monaco は raw 3.0MB の評価を伴うため長めに待つ（ADR-0009 の根拠 2）。
     timeout: 30_000,
     timeoutMsg: 'エディターが載らなかった',
   });
 }
 
-/** 編集面をクリックしてフォーカスを取る。 */
 export async function focusEditorSurface(): Promise<void> {
   await $(EDITOR_DOM.content).click();
 }
 
-/** 編集面の素のテキスト。行区切りは入らない（マウントされたことの確認に使う）。 */
 export async function editorContentText(): Promise<string> {
   return browser.execute(
     (selector: string) => (document.querySelector(selector)?.textContent ?? '').replaceAll('\u{A0}', ' '),
@@ -151,19 +88,9 @@ export async function editorContentText(): Promise<string> {
 }
 
 /**
- * エディターが持っている本文。改行はエディターの行区切りから組み直す。
- *
- * DOM の順に読んではいけない。
- * Monaco は行の要素を使い回すため、スクロールすると中身だけが差し替わるので `querySelectorAll` の順は画面の上から下の順とは限らない。
- * 位置（`style.top`）で並べ直す。
- *
- * 空白は元に戻す。
- * Monaco は空白を `&nbsp;`（U+00A0）で描くため、素の `textContent` で突き合わせると見た目が同じなのに一致しないという形で失敗する。
- * タブは `tabSize` ぶんの空白に展開して描かれるので元には戻せない（spec はタブを打たない。`Tab` が入れるのは空白 / `features/editor/lazy/list.ts`）。
- *
- * 見えている行しか無い。
- * 仮想化されているので、長い本文では画面の外の行が入らない。
- * この関数を使う spec は短い本文だけを扱っている。
+ * NOTE: Monaco は行の要素を使い回すため、DOM の順は表示順と一致しない。
+ * 空白は U+00A0 で描画される。
+ * 仮想化により、画面外の行は含まれない。
  */
 export async function editorText(): Promise<string> {
   return browser.execute(
@@ -181,12 +108,7 @@ export async function editorText(): Promise<string> {
   );
 }
 
-/**
- * カーソルがある行の文字列。
- *
- * カーソルと行は位置で結ぶ。
- * Monaco の「現在行」は本文とは別の重ね描き（`.view-overlays`）にあって文字列を持たない。どちらも同じ `style.top` を持つので、そこで突き合わせる。
- */
+/** NOTE: Monaco の現在行の強調は本文と別の要素にあるため、同じ `style.top` を持つ行を探す。 */
 export async function activeLineText(): Promise<string> {
   return browser.execute(
     (lineSelector: string, cursorSelector: string) => {
@@ -202,17 +124,10 @@ export async function activeLineText(): Promise<string> {
   );
 }
 
-/** 検索・置換ウィジェットが出ているか。 */
 export async function isSearchPanelOpen(): Promise<boolean> {
   return browser.execute((selector: string) => document.querySelectorAll(selector).length === 1, EDITOR_DOM.findWidget);
 }
 
-/**
- * 検索ウィジェットの、いまフォーカスがある欄。どちらでもなければ空文字。
- *
- * `name` 属性では引けない。
- * Monaco の入力欄は素の `<input>` で、区別できるのは囲んでいるまとまり（`.find-part` / `.replace-part`）だけである。
- */
 export async function focusedFindField(): Promise<string> {
   return browser.execute(
     (findPart: string, replacePart: string) => {
@@ -227,15 +142,7 @@ export async function focusedFindField(): Promise<string> {
   );
 }
 
-/**
- * エディターのスクロール位置。エディターが無ければ `-1`。
- *
- * `scrollTop` では読めない。
- * Monaco のコンテナは `overflow: hidden` で、スクロールは中身を上へずらして表している（`viewLines.js` の `_linesContent.setTop(-adjustedScrollTop)`）。
- * 符号を反転して読む。
- *
- * `adjusted` は桁が大きいとき（数百万 px）の丸め対策で、spec が扱う長さでは 0。
- */
+/** NOTE: Monaco は `scrollTop` を使わず、中身の `top` をずらしてスクロールを表す。 */
 export async function editorScrollTop(): Promise<number> {
   return browser.execute((selector: string) => {
     const element = document.querySelector(selector);
@@ -245,27 +152,17 @@ export async function editorScrollTop(): Promise<number> {
   }, EDITOR_DOM.linesContent);
 }
 
-/**
- * エディターを端まで動かす。キーで動かす。
- *
- * コンテナの `scrollTop` へ代入しても、Monaco はその値を参照しない（`editorScrollTop` の但し書き）。
- * 代入しても画面は動かず `onDidScrollChange` も発火しないため、同期の検証にならない。
- *
- * 検証するのは「動かしたら反対側が追随するか」であって「何 px 動いたか」ではないため、端まで移動すれば足りる。
- * 実際の打鍵であるため、キーが届くことも同時に検証できる。
- */
+/** NOTE: Monaco のコンテナの `scrollTop` へ代入しても動かないため、実際の打鍵で移動する。 */
 export async function scrollEditorToEnd(): Promise<void> {
   await focusEditorSurface();
   await browser.keys([Key.Control, Key.End]);
 }
 
-/** エディターを先頭へ戻す。 */
 export async function scrollEditorToTop(): Promise<void> {
   await focusEditorSurface();
   await browser.keys([Key.Control, Key.Home]);
 }
 
-/** Edit モードに入り、エディターがマウントされるまで待つ。 */
 export async function enterEditMode(): Promise<void> {
   if ((await currentMode()) === 'edit') return;
 
@@ -277,19 +174,16 @@ export async function enterEditMode(): Promise<void> {
   await waitForEditorMounted();
 }
 
-/** エディターの末尾に文字を打つ。実際のキー入力で入れる（IME を除く本番の経路）。 */
 export async function typeAtEnd(text: string): Promise<void> {
   await focusEditorSurface();
   await browser.keys([Key.Control, 'End']);
   await browser.keys(text);
 }
 
-/** 未保存の印（`●`）が出ているか。タブは 1 枚でも表示される。 */
 export async function isDirtyShown(): Promise<boolean> {
   return browser.execute(() => document.querySelector('.mx-tab__dirty') !== null);
 }
 
-/** 保存する。印が消えるまで待つ（保存できた唯一の見える合図）。 */
 export async function saveAndWaitClean(): Promise<void> {
   await browser.keys([Key.Control, 's']);
   await browser.waitUntil(async () => !(await isDirtyShown()), {
@@ -298,16 +192,10 @@ export async function saveAndWaitClean(): Promise<void> {
   });
 }
 
-/** 通知バーの文言。出ていなければ空文字。 */
 export async function noticeText(): Promise<string> {
   return browser.execute(() => document.querySelector('.mx-notice')?.textContent ?? '');
 }
 
-/**
- * 通知バーのボタンを文言で押す。
- *
- * WebdriverIO の `button=文言` セレクタは、このドライバでは `invalid selector` で通らない。DOM 側で探して押す。
- */
 export async function clickNoticeAction(label: string): Promise<void> {
   await browser.waitUntil(
     () =>
@@ -323,7 +211,6 @@ export async function clickNoticeAction(label: string): Promise<void> {
   );
 }
 
-/** 通知バーに `needle` を含む文言が出るまで待つ。 */
 export async function waitForNotice(needle: string): Promise<void> {
   await browser.waitUntil(
     async () => {
@@ -334,7 +221,6 @@ export async function waitForNotice(needle: string): Promise<void> {
   );
 }
 
-/** エディターの本文に `needle` が現れるまで待つ。 */
 export async function waitForEditorText(needle: string): Promise<void> {
   await browser.waitUntil(
     async () => {
@@ -343,4 +229,23 @@ export async function waitForEditorText(needle: string): Promise<void> {
     },
     { timeout: 20_000, timeoutMsg: `エディターに「${needle}」が現れなかった` },
   );
+}
+
+/** 失敗したときに、アプリの画面が表示されているかと、起動時に受け取った値を調べる。 */
+export async function describePage(): Promise<string> {
+  const page = await browser.execute(() => {
+    const bootstrap = (globalThis as { __MARXDOWN_BOOTSTRAP__?: { session?: string[]; sessionActive?: number } })
+      .__MARXDOWN_BOOTSTRAP__;
+    return {
+      href: location.href,
+      readyState: document.readyState,
+      visibility: document.visibilityState,
+      hasShell: document.querySelector('.mx-statusbar') !== null,
+      tabs: [...document.querySelectorAll('.mx-tab__name')].map((element) => element.textContent),
+      notice: document.querySelector('.mx-notice')?.textContent ?? null,
+      session: bootstrap?.session ?? null,
+      sessionActive: bootstrap?.sessionActive ?? null,
+    };
+  });
+  return JSON.stringify(page, null, 2);
 }

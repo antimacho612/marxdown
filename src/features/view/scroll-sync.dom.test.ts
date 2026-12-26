@@ -1,29 +1,8 @@
 // @vitest-environment jsdom
-/**
- * スクロール同期の配線と双方向ジャンプ（F-MODE-05）。
- *
- * 補間の計算は `scroll-sync.test.ts` が検証している。
- * ここでは配線を検証し、「どちらが主導するか」「ダブルクリックがどの行になるか」「抜けたときに外れるか」を確認する。
- *
- * 受け取るのが `EditorScrollPort`（行番号だけを扱うインタフェース）であるため、Monaco をマウントせずに配線をすべて検証できる。
- * ポートの Monaco 側の実装は `features/editor/lazy/scroll-port.dom.test.ts` が実際のエディターで検証している。
- *
- * `getBoundingClientRect()` が jsdom では全部 0 を返すため、`data-line` のアンカーは位置を持てない。
- * そこは差し替える（`stubRects`）。
- * 位置を持たせないと `topForLine` が常に 0 を返し、どの行を渡しても同じ結果になってしまう。
- */
+/** NOTE: jsdom の `getBoundingClientRect()` は全部 0 を返すため、`data-line` の位置を差し替える。 */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  attachEditorScrollPort,
-  isScrollSyncActive,
-  jumpToEditorLine,
-  jumpToPreviewLine,
-  startScrollSync,
-  stopScrollSync,
-  takeEditorLead,
-  type EditorScrollPort,
-} from './scroll-sync';
+import { scrollSync, type EditorScrollPort } from './scroll-sync';
 import { viewStore } from './store.svelte';
 
 const scrollToLine = vi.fn();
@@ -42,19 +21,12 @@ const port: EditorScrollPort = {
   },
 };
 
-/**
- * `data-line` を持つ段落を 3 つ置き、jsdom が返さない位置を与える。
- * `data-line` 0/9/19（行 1/10/20）にそれぞれ top 0/200/400 を割り当てる。
- */
 function stubRects(): HTMLElement {
   const preview = document.querySelector<HTMLElement>('#mx-preview');
   if (!preview) throw new Error('プレビューが無い');
 
   preview.innerHTML = ['0', '9', '19'].map((line) => `<p data-line="${line}">段落 ${line}</p>`).join('');
 
-  // スクロールで動くことまで真似る。
-  // 実際の矩形はビューポート基準で、`anchorsOf` はそこから `scrollTop` を引いて中身基準へ戻している。
-  // 固定値を返すと、スクロールしたとたん対応がずれる。
   preview.getBoundingClientRect = () => ({ top: 0, bottom: 0, height: 0 }) as DOMRect;
   for (const [index, element] of [...preview.children].entries()) {
     element.getBoundingClientRect = () => {
@@ -73,35 +45,33 @@ beforeEach(() => {
   notifyEditorScroll = null;
   topLine = 1;
 
-  stopScrollSync();
-  // エディターがマウントされている状態から始める。
-  // インタフェースはスクロール同期とは別で、Split でなくても存在する（`attachEditorScrollPort`）。
-  attachEditorScrollPort(port);
+  scrollSync.stop();
+  scrollSync.attachEditor(port);
   document.body.innerHTML = '<div id="mx-preview"></div>';
   viewStore.scrollSync = true;
 });
 
 describe('開始と終了', () => {
   it('Split に入ると同期が始まり、抜けると外れる', () => {
-    startScrollSync();
-    expect(isScrollSyncActive()).toBe(true);
+    scrollSync.start();
+    expect(scrollSync.isActive).toBe(true);
 
-    stopScrollSync();
-    expect(isScrollSyncActive()).toBe(false);
+    scrollSync.stop();
+    expect(scrollSync.isActive).toBe(false);
     expect(offScroll).toHaveBeenCalled();
   });
 
   it('2 回呼んでも二重に始まらない', () => {
-    startScrollSync();
+    scrollSync.start();
     const first = notifyEditorScroll;
-    startScrollSync();
+    scrollSync.start();
     expect(notifyEditorScroll).toBe(first);
   });
 
   it('抜けたあとはダブルクリックが効かない', () => {
     const preview = stubRects();
-    startScrollSync();
-    stopScrollSync();
+    scrollSync.start();
+    scrollSync.stop();
 
     preview.querySelector('[data-line="9"]')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(revealLine).not.toHaveBeenCalled();
@@ -111,7 +81,7 @@ describe('開始と終了', () => {
 describe('主導権', () => {
   it('エディターが動くとプレビューが追随する', () => {
     const preview = stubRects();
-    startScrollSync();
+    scrollSync.start();
 
     topLine = 10;
     notifyEditorScroll?.();
@@ -120,7 +90,7 @@ describe('主導権', () => {
 
   it('プレビューが動くとエディターが追随する', () => {
     const preview = stubRects();
-    startScrollSync();
+    scrollSync.start();
 
     preview.scrollTop = 400;
     preview.dispatchEvent(new Event('scroll'));
@@ -129,9 +99,8 @@ describe('主導権', () => {
 
   it('動かされた側からは戻さない（循環的な同期を止める）', () => {
     const preview = stubRects();
-    startScrollSync();
+    scrollSync.start();
 
-    // エディターが主導 → その結果として発火するプレビューの scroll は無視される。
     topLine = 10;
     notifyEditorScroll?.();
     preview.dispatchEvent(new Event('scroll'));
@@ -141,10 +110,9 @@ describe('主導権', () => {
 
   it('主導権をエディターへ移すと、その直後のプレビューの scroll では追随しない', () => {
     const preview = stubRects();
-    startScrollSync();
+    scrollSync.start();
 
-    // 再描画でプレビューを機械的に動かす側（`document/live.ts`）が呼ぶ。
-    takeEditorLead();
+    scrollSync.takeEditorLead();
     preview.scrollTop = 400;
     preview.dispatchEvent(new Event('scroll'));
 
@@ -153,7 +121,7 @@ describe('主導権', () => {
 
   it('同期が OFF なら、どちらも追随しない', () => {
     const preview = stubRects();
-    startScrollSync();
+    scrollSync.start();
     viewStore.scrollSync = false;
 
     topLine = 10;
@@ -168,9 +136,9 @@ describe('主導権', () => {
 describe('双方向ジャンプ', () => {
   it('プレビューのダブルクリックで、その行へ飛ぶ', () => {
     const preview = stubRects();
-    startScrollSync();
+    scrollSync.start();
 
-    // `data-line` は 0 始まり、エディターは 1 始まり。
+    // `data-line` は 0 始まり、エディターは 1 始まりである。
     preview.querySelector('[data-line="9"]')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(revealLine).toHaveBeenCalledWith(10, { focus: true });
   });
@@ -179,7 +147,7 @@ describe('双方向ジャンプ', () => {
     const preview = stubRects();
     const paragraph = preview.querySelector('[data-line="19"]');
     paragraph?.append(Object.assign(document.createElement('code'), { textContent: 'x' }));
-    startScrollSync();
+    scrollSync.start();
 
     paragraph?.querySelector('code')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(revealLine).toHaveBeenCalledWith(20, { focus: true });
@@ -187,7 +155,7 @@ describe('双方向ジャンプ', () => {
 
   it('`data-line` を持たない場所では何も起きない', () => {
     const preview = stubRects();
-    startScrollSync();
+    scrollSync.start();
 
     preview.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     expect(revealLine).not.toHaveBeenCalled();
@@ -195,7 +163,7 @@ describe('双方向ジャンプ', () => {
 
   it('同期が OFF でもジャンプは効く', () => {
     const preview = stubRects();
-    startScrollSync();
+    scrollSync.start();
     viewStore.scrollSync = false;
 
     preview.querySelector('[data-line="9"]')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -204,33 +172,33 @@ describe('双方向ジャンプ', () => {
 
   it('アウトラインからはフォーカスを移さない', () => {
     stubRects();
-    startScrollSync();
+    scrollSync.start();
 
-    jumpToEditorLine(10, { focus: false });
+    scrollSync.jumpToEditorLine(10, { focus: false });
     expect(revealLine).toHaveBeenCalledWith(10, { focus: false });
   });
 
   it('エディター側からプレビューへも飛べる', () => {
     const preview = stubRects();
-    startScrollSync();
+    scrollSync.start();
 
-    jumpToPreviewLine(20);
+    scrollSync.jumpToPreviewLine(20);
     expect(preview.scrollTop).toBe(400);
   });
 
   it('Split でなくてもエディターへは飛べる（Edit のアウトライン）', () => {
     stubRects();
 
-    jumpToEditorLine(10, { focus: false });
+    scrollSync.jumpToEditorLine(10, { focus: false });
     expect(revealLine).toHaveBeenCalledWith(10, { focus: false });
   });
 
   it('エディターが載っていなければ、どちらのジャンプも何もしない', () => {
     const preview = stubRects();
-    attachEditorScrollPort(null);
+    scrollSync.attachEditor(null);
 
-    jumpToEditorLine(10);
-    jumpToPreviewLine(20);
+    scrollSync.jumpToEditorLine(10);
+    scrollSync.jumpToPreviewLine(20);
 
     expect(revealLine).not.toHaveBeenCalled();
     expect(preview.scrollTop).toBe(0);
@@ -239,7 +207,7 @@ describe('双方向ジャンプ', () => {
   it('プレビューへのジャンプは Split のあいだだけ効く', () => {
     const preview = stubRects();
 
-    jumpToPreviewLine(20);
+    scrollSync.jumpToPreviewLine(20);
     expect(preview.scrollTop).toBe(0);
   });
 });

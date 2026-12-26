@@ -1,12 +1,5 @@
 name: Release
 
-# `v*` のタグから配布物を作り、下書きの Release に載せる。
-# 公開は人が行う。
-# updater は `releases/latest` を見ており、下書きのあいだは利用者に届かない。
-#
-# macOS / Linux はプレビューの間、pre-release（版に `-` を含むタグ）にだけ載せる（ADR-0028 §3.8）。
-# 安定版のタグでは Windows だけを作り、`latest.json` にも Windows の分しか載らない。
-
 on:
   push:
     tags: ['v*']
@@ -29,7 +22,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      # タグは main のコミットにだけ打つ。develop で確かめてから main へ取り込む運用のため。
       - name: タグが main にあるか
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
 
@@ -37,7 +29,6 @@ jobs:
         with:
           node-version: 24
 
-      # タグと package.json / Cargo.toml / Cargo.lock / CHANGELOG / 公開鍵のずれは、ビルドする前に止める。
       - name: 版の番号
         run: node scripts/release.mjs check "$GITHUB_REF_NAME"
 
@@ -63,7 +54,8 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust
+        run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2.9.3
         with:
@@ -78,15 +70,12 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
-      # updater 用の署名は `tauri.release.conf.json` を重ねたときだけ作る。
-      # `tauri.conf.json` に置くと、秘密鍵を持たない手元の `pnpm build` が失敗する。
       - name: ビルド
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm tauri build --config src-tauri/tauri.release.conf.json
 
-      # 予算を超えた版は配らない。
       - name: バンドル予算
         run: pnpm exec size-limit
 
@@ -105,8 +94,6 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  # macOS はプレビューの間、updater を使わない（M10 §4.10 の案 1）。
-  # 署名鍵を渡さず、updater の成果物も作らない。
   macos:
     name: macOS (${{ matrix.arch }})
     needs: check
@@ -129,9 +116,10 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
+      - name: Rust
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2.9.3
         with:
@@ -149,7 +137,7 @@ jobs:
           path: src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
           if-no-files-found: error
 
-  # 古い glibc の環境でも AppImage が動くよう、配布する中で最も古い LTS で作る（M10 §4.11）。
+  # 古い glibc の環境でも AppImage が動くよう、配布する中で最も古い LTS で作る。
   linux:
     name: Linux
     needs: check
@@ -158,8 +146,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      # Tauri が Linux で要求するシステムライブラリ（WebKitGTK、トレイ、ダイアログ）。
-      # CONTRIBUTING の一覧と揃える。
       - name: 依存ライブラリ
         run: |
           sudo apt-get update
@@ -171,7 +157,8 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust
+        run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2.9.3
         with:
@@ -193,7 +180,6 @@ jobs:
           gh release download continuous -R linuxdeploy/linuxdeploy-plugin-appimage -p linuxdeploy-plugin-appimage-x86_64.AppImage -O "$dir/linuxdeploy-plugin-appimage.AppImage" --clobber
           chmod +x "$dir"/*
 
-      # linuxdeploy は AppImage であり、ランナーに FUSE が無くても展開して動かす。
       - name: ビルド
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
@@ -215,8 +201,6 @@ jobs:
   release:
     name: Release の下書き
     needs: [check, windows, macos, linux]
-    # pre-release でないタグでは macOS / Linux のジョブが飛ばされる。
-    # 飛ばされたことは失敗ではない。
     if: >-
       always() &&
       needs.windows.result == 'success' &&
@@ -242,7 +226,6 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
 
-          # 安定版には Windows の配布物しか載らないため、直近に公開した pre-release（macOS / Linux のプレビュー）へ誘導する。
           prerelease=()
           preview=()
           if [[ "$PRERELEASE" == "true" ]]; then

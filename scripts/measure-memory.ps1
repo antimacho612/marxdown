@@ -8,19 +8,14 @@
   単一インスタンス常駐を前提とするため、重視するのは瞬間値ではなく「開いて閉じた後」に戻るかどうかである（N-PERF-06）。
 
 .EXAMPLE
-  # 起動中のアプリを 1 回測る
   pwsh scripts/measure-memory.ps1
 
 .EXAMPLE
-  # リーク検出の手順に沿って前後を比較する
   pwsh scripts/measure-memory.ps1 -Label before
-  # ... タブを開閉する操作 ...
   pwsh scripts/measure-memory.ps1 -Label after
 
 .EXAMPLE
-  # E2E から呼ぶ（e2e/helpers/memory.ts）。1 行の JSON だけを返す
   pwsh scripts/measure-memory.ps1 -Label after-gc -Json
-#>
 param(
   [string]$Label = '',
   [switch]$Watch,
@@ -34,22 +29,17 @@ function Get-MarxdownMemory {
     return $null
   }
 
-  # WebView2 のプロセスは親を辿らないと Marxdown のものか判別できない。
-  # ユーザーデータフォルダ名に identifier が入るため、コマンドラインで絞り込む。
   $webviewIds = @(
     Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" -ErrorAction SilentlyContinue |
       Where-Object { $_.CommandLine -match 'marxdown' } |
       ForEach-Object { $_.ProcessId }
   )
 
-  # 目標値が指定するのは Private Working Set である。
-  # WorkingSet64 は WebView2 の共有 DLL を各プロセスで重複計上するため、実際の 3 倍近い値になり判定に使えない。
+  # NOTE: WorkingSet64 は WebView2 の共有 DLL をプロセスごとに重複計上するため使わない。
   $ids = @($main.Id) + $webviewIds
   $mainMB = 0.0
   $webviewMB = 0.0
 
-  # 種別ごとの内訳。合計だけでは、増えているのがレンダラなのか GPU なのかが分からない。
-  # WebView2 のプロセスは `--type=` で役割を名乗る。ブラウザプロセスだけが名乗らない。
   $byType = @{}
   foreach ($id in $ids) {
     $counter = Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "IDProcess = $id" -ErrorAction SilentlyContinue
@@ -105,7 +95,6 @@ if ($Json) {
 
 $measurement | Format-List
 
-# 目標値
 Write-Host ''
 Write-Host '目標:'
 Write-Host '  起動直後 / readme.md 1 タブ            <= 120MB（許容上限 180MB）'

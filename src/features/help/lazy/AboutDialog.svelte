@@ -1,19 +1,11 @@
-<!--
-@component
-「Marxdown について」（F-OS-09 / ADR-0027）。
-
-遅延チャンクにあり、ヘルプの「Marxdown について」が選ばれるまでロードされない。
-設定と同じくモーダルの `<dialog>` で、フォーカストラップ・inert 化・`::backdrop` はブラウザに任せる。
-設定以外のモーダルを置く理由は ADR-0027 にある。
--->
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  import { notifyStatus } from '@/features/document';
   import { t } from '@/i18n';
   import { tHelp } from '@/i18n/help';
   import CloseIcon from '@/lib/CloseIcon.svelte';
   import Mark from '@/lib/Mark.svelte';
+  import { statusMessage } from '@/lib/status-message.svelte';
   import type { AppInfo } from '@/platform';
 
   import { COPYRIGHT, describeInfo } from './links';
@@ -23,7 +15,7 @@
 
   let dialog: HTMLDialogElement;
 
-  /** 取得するまでは `undefined`、取得できなかったら `null`。 */
+  /** `undefined` は取得中、`null` は取得の失敗を表す。 */
   let info = $state<AppInfo | null | undefined>(undefined);
 
   onMount(() => {
@@ -31,7 +23,6 @@
     void appInfoOrNull().then((loaded) => (info = loaded));
 
     return () => {
-      // 開いたまま要素を削除すると `open` の状態と DOM の有無が食い違う（`SettingsDialog` と同じ）。
       if (dialog.open) dialog.close();
     };
   });
@@ -40,13 +31,12 @@
     if (!info) return;
     try {
       await navigator.clipboard.writeText(describeInfo(info, tHelp.unknown));
-      notifyStatus(tHelp.infoCopied);
+      statusMessage.show(tHelp.infoCopied);
     } catch {
-      notifyStatus(tHelp.infoCopyFailed);
+      statusMessage.show(tHelp.infoCopyFailed);
     }
   }
 
-  /** 背後の検索などへ `Escape` を渡さない（`SettingsDialog` の `onKeydown` と同じ理由）。 */
   function onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
@@ -125,7 +115,6 @@
       background: rgb(0 0 0 / 35%);
     }
 
-    /* 設定と同じく、パレットの出現（100ms ease-out）に揃える。 */
     &[open],
     &[open]::backdrop {
       animation: mx-about-in 100ms ease-out;
