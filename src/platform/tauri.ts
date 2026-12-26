@@ -379,7 +379,7 @@ export const tauriPlatform: Platform = {
   },
 
   ready() {
-    return invoke<string[]>('ready');
+    return invoke<void>('ready');
   },
 
   reportTrace(marks: TraceMark[]) {
@@ -427,6 +427,11 @@ export const tauriPlatform: Platform = {
   },
 
   onOpenRequest(handler) {
-    return subscribe(() => listenHere<OpenRequest>(EVENT_OPEN_REQUEST, (event) => handler(event.payload)));
+    return subscribe(async () => {
+      const unlisten = await listenHere<OpenRequest>(EVENT_OPEN_REQUEST, (event) => handler(event.payload));
+      const deferred = await invoke<OpenRequest | null>('take_deferred_opens');
+      if (deferred !== null) handler(deferred);
+      return unlisten;
+    });
   },
 };

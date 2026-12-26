@@ -140,10 +140,36 @@ describe('2 枚目以降のタブ', () => {
 
     await startup(() => {});
 
-    // NOTE: 並びは c.md を挿入した時点で揃うが、b.md へ戻るのは c.md を開き終えた後である。
     await vi.waitFor(() => {
       expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual(['C:/notes/a.md', 'C:/notes/b.md', 'C:/notes/c.md']);
       expect(tabsStore.active?.meta.path).toBe('C:/notes/b.md');
+    });
+  });
+
+  it.each([
+    ['前回のタブ', { session: ['C:/notes/a.md', 'C:/notes/b.md', 'C:/notes/c.md'], sessionActive: 0 }],
+    ['引数の 2 枚目以降', { pendingPaths: ['C:/notes/b.md', 'C:/notes/c.md'] }],
+  ])('起動の途中に届いたファイルは、%sを並べた後に表示される', async (_, patch) => {
+    const bootstrap = bootstrapWith({ document: documentAt('C:/notes/a.md'), ...patch });
+    setPlatform({
+      ...getPlatform(),
+      getBootstrap: () => bootstrap,
+      onOpenRequest: (handler) => {
+        handler({ requestId: 1, paths: ['C:/notes/late.md'], mode: null, trace: false });
+        return () => {};
+      },
+    } as Platform);
+
+    await startup(() => {});
+
+    await vi.waitFor(() => {
+      expect(tabsStore.tabs.map((tab) => tab.meta.path)).toEqual([
+        'C:/notes/a.md',
+        'C:/notes/b.md',
+        'C:/notes/c.md',
+        'C:/notes/late.md',
+      ]);
+      expect(documentStore.meta?.path).toBe('C:/notes/late.md');
     });
   });
 });

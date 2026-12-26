@@ -53,13 +53,17 @@ pub fn forward_open<R: tauri::Runtime>(app: &tauri::AppHandle<R>, paths: Vec<Str
     let Some(state) = app.try_state::<state::AppState>() else {
         return;
     };
-    let request = OpenRequest {
+    let request = open_request(&state, paths);
+    let _ = app.emit_to(target_window(app).as_str(), EVENT_OPEN_REQUEST, &request);
+}
+
+pub(crate) fn open_request(state: &state::AppState, paths: Vec<String>) -> OpenRequest {
+    OpenRequest {
         request_id: state.begin_warm(),
         paths,
         mode: None,
         trace: false,
-    };
-    let _ = app.emit_to(target_window(app).as_str(), EVENT_OPEN_REQUEST, &request);
+    }
 }
 
 /// NOTE: 存在しないラベルを返すと、トレイに格納したウィンドウを戻せなくなる。
@@ -293,22 +297,23 @@ pub fn run() {
                 return;
             }
 
-            let request_id = app.state::<state::AppState>().begin_warm();
+            let state = app.state::<state::AppState>();
             let paths = forwarded
                 .paths
                 .iter()
                 .map(|p| p.display().to_string())
                 .collect::<Vec<_>>();
 
-            let request = OpenRequest {
-                request_id,
-                paths,
+            let request = state.defer_open(paths).map(|paths| OpenRequest {
                 mode: forwarded.mode,
                 trace: forwarded.trace_startup.is_some(),
-            };
+                ..open_request(&state, paths)
+            });
             close::restore(app);
             let target = target_window(app);
-            let _ = app.emit_to(target.as_str(), EVENT_OPEN_REQUEST, &request);
+            if let Some(request) = request {
+                let _ = app.emit_to(target.as_str(), EVENT_OPEN_REQUEST, &request);
+            }
 
             // 失敗を表示する画面がまだ無いため、標準エラーへ書く。
             if let Some(file) = forwarded.stdin_file.as_deref() {
@@ -386,6 +391,7 @@ pub fn run() {
             commands::tab_drag_end,
             commands::report_trace,
             commands::ready,
+            commands::take_deferred_opens,
             commands::open_external,
             commands::open_local_file,
             commands::reveal_in_file_manager,

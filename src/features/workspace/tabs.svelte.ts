@@ -187,6 +187,11 @@ export async function openPathInNewTab(
   return false;
 }
 
+/** 表示を変えずにタブを加える。本文は、そのタブを表示するときに読み込む。 */
+export function insertUnloadedTab(path: string, index: number): void {
+  tabsStore.tabs = insertAt(tabsStore.tabs, createTab(nextId++, placeholder(path)), index);
+}
+
 /** NOTE: パスは Rust 側で正規化されるため、同じファイルかどうかは読み込むまで判定できない。 */
 async function dropDuplicate(opened: Tab, landing: { anchor?: string }): Promise<boolean> {
   // 描画を待つ間に編集されていれば、どちらの内容も捨てずに並べる。

@@ -148,12 +148,11 @@ export async function startup(renderShell: () => void): Promise<void> {
   enableThemeNotices();
 
   if (isTracing()) await platform.reportTrace(drain());
-  const openedBeforeReady = await platform.ready();
+  await platform.ready();
 
-  void openRemainingTabs(bootstrap);
-  if (openedBeforeReady.length > 0) void openPathsInTabs(openedBeforeReady);
-
-  installOpenRequestHandler();
+  // 起動時のタブと並行に開くと、後から届いたファイルが表示されないことがあるため、開き終えてから購読する。
+  // それまでに届いた要求は Rust 側に溜まり、購読したときに渡される。
+  void openRemainingTabs(bootstrap).finally(installOpenRequestHandler);
   getPlatform().onTabArrive((arrival) => void receiveTabLazily(arrival));
   installTrayOpen();
   installSaveAndQuit();
@@ -187,7 +186,7 @@ async function openRemainingTabs(bootstrap: Bootstrap | null): Promise<void> {
   if (!bootstrap) return;
 
   if (bootstrap.session.length > 1) {
-    await restoreSession(bootstrap.session, bootstrap.sessionActive);
+    restoreSession(bootstrap.session, bootstrap.sessionActive);
     return;
   }
   if (bootstrap.pendingPaths.length > 0) await openPathsInTabs(bootstrap.pendingPaths);

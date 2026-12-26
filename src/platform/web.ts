@@ -671,9 +671,7 @@ export const webPlatform: Platform = {
     return () => {};
   },
 
-  async ready() {
-    return [];
-  },
+  async ready() {},
 
   async reportTrace(marks) {
     console.info('[marxdown] trace', marks);
