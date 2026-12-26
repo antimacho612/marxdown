@@ -323,7 +323,12 @@ export const tauriPlatform: Platform = {
   },
 
   onTabArrive(handler) {
-    return subscribe(() => listenHere<TabArrival>(EVENT_TAB_ARRIVE, (event) => handler(event.payload)));
+    return subscribe(async () => {
+      const unlisten = await listenHere<TabArrival>(EVENT_TAB_ARRIVE, (event) => handler(event.payload));
+      const deferred = await invoke<TabArrival[]>('take_deferred_tabs');
+      for (const arrival of deferred) handler(arrival);
+      return unlisten;
+    });
   },
 
   beginTabDrag(ghost) {
