@@ -10,7 +10,7 @@
  * `#mx-editor` は `index.html` にあり Svelte 管理下に無い（`#mx-preview` と同じ理由 / ADR-0005）。
  * Monaco はモデルの EOL を自分で推定するため、明示的に LF を指定して読み書きしないと CRLF が混ざる（N-CMP-03）。
  */
-import { attachEditor, getDocumentText, scheduleLiveRender, setDirty } from '@/features/document';
+import { attachEditor, getDocumentText, isTextDirty, scheduleLiveRender, setDirty } from '@/features/document';
 import { settingsStore } from '@/features/settings';
 import { attachEditorScrollPort, startScrollSync, stopScrollSync } from '@/features/view';
 
@@ -47,8 +47,9 @@ interface TabModel {
    *
    * 内容が変わったことだけを見ると、Undo で編集前の内容まで戻ってもダーティのままになる。
    * `getAlternativeVersionId()` は Undo でその版へ戻ると同じ値に戻るため、本文を文字列で比較しなくても基準と同じ内容かどうかを判定できる。
+   * ディスクと一致する版がモデルに無ければ `null`（`markUnsaved`）。
    */
-  cleanVersionId: number;
+  cleanVersionId: number | null;
   /** カーソルとスクロール位置。切り替えて離れるときに保存する。 */
   viewState: monaco.editor.ICodeEditorViewState | null;
   /** 内容の購読。モデルを破棄するときに一緒に解除する。 */
@@ -250,6 +251,12 @@ export function mountEditor(host: HTMLElement): monaco.editor.IStandaloneCodeEdi
       const entry = currentEntry();
       if (entry) entry.cleanVersionId = entry.model.getAlternativeVersionId();
     },
+    revision: () => currentModel()?.getAlternativeVersionId() ?? -1,
+    rebase: ({ key, documentId }, revision) => {
+      const entry = tabModels.get(key);
+      if (entry?.documentId === documentId) entry.cleanVersionId = revision;
+    },
+    markUnsaved: markCurrentUnsaved,
     switchTo: switchToDocument,
     dispose: disposeTabModel,
     relabel: (key, documentId) => {
@@ -257,8 +264,16 @@ export function mountEditor(host: HTMLElement): monaco.editor.IStandaloneCodeEdi
       if (entry) entry.documentId = documentId;
     },
   });
+  // プレビューでチェックボックスを切り替えた後など、マウントした時点で既に未保存のことがある。
+  if (isTextDirty()) markCurrentUnsaved();
 
   return editor;
+}
+
+/** いまの版がダーティ判定の基準になっていれば、基準を無くす。 */
+function markCurrentUnsaved(): void {
+  const entry = currentEntry();
+  if (entry && entry.cleanVersionId === entry.model.getAlternativeVersionId()) entry.cleanVersionId = null;
 }
 
 /**

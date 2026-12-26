@@ -15,21 +15,25 @@
  * Undo 履歴はタブごとの `ITextModel` が持つ（`features/editor/lazy/editor.ts`）。
  */
 import {
+  cancelPendingOpen,
   closeDocument,
   confirmDiscard,
   disposeDocumentText,
   documentStore,
   getDocumentText,
+  isOpened,
   isTextDirty,
   openDocument,
   openPath,
   previewScrollTop,
+  registerBackgroundSave,
   relabelDocumentText,
-  setDirty,
   toMeta,
   untitledPayload,
+  type BackgroundSave,
   type StoredMeta,
   type StoredPayload,
+  type UnsavedState,
 } from '@/features/document';
 import { dropHistory } from '@/features/history';
 import { isSatellite } from '@/features/view';
@@ -87,7 +91,7 @@ let nextId = 1;
 /**
  * そのタブのメタ情報。
  *
- * アクティブかつ読み込みが終わっているタブだけはストアを見る。
+ * 表示中のタブだけはストアを見る。切り替え先を読み込んでいる間は、切り替え元がまだ表示中である（`loadedId`）。
  * `Save As`（`document/save.ts`）は保存先とサイズをストアへ直接書き戻すため、タブ側の値は古くなる。
  * 本文・ダーティと同じく、いま表示しているものの真実はタブの外にある（ADR-0005）。
  *
@@ -95,19 +99,19 @@ let nextId = 1;
  * `loadedId` が無いと、切り替え直後の読み込み中に前のタブのメタ情報が新しいタブのものとして一瞬表示される。
  */
 export function tabMeta(tab: Tab): StoredMeta {
-  if (tab.id !== tabsStore.activeId || tab.id !== tabsStore.loadedId) return tab.meta;
+  if (tab.id !== tabsStore.loadedId) return tab.meta;
   return documentStore.meta ?? tab.meta;
 }
 
 /**
  * 未保存の変更があるか。タブに付ける印（`●`）と、閉じるときに尋ねるかはこれで決まる。
  *
- * アクティブかつ読み込みが終わっているタブだけはストアを見る。
- * タブ側の値は切り替えのときにしか更新されないため（`stashActive`）、打鍵しても古いままである。
+ * 表示中のタブだけはストアを見る（`tabMeta`）。
+ * タブ側の値は切り替えのときにしか更新されないため（`stashShown`）、打鍵しても古いままである。
  * 本文と同じく、いま表示しているものの真実はタブの外にある（ADR-0005）。
  */
 export function isTabDirty(tab: Tab): boolean {
-  if (tab.id === tabsStore.activeId && tab.id === tabsStore.loadedId) return documentStore.isDirty;
+  if (tab.id === tabsStore.loadedId) return documentStore.isDirty;
   return tab.textDirty || tab.eolOverride !== null;
 }
 
@@ -136,13 +140,12 @@ export function targetTabKey(): number {
 }
 
 /**
- * 開けた文書をアクティブなタブへ反映する。`configureOpener` の `onOpened` から呼ばれる。
+ * 表示が切り替わった文書をアクティブなタブへ反映する。`configureOpener` の `onSwitched` から呼ばれる。
  *
  * 1 枚も無ければここで作る。
  * 起動経路（`app/bootstrap.ts`）に「最初のタブを作る」処理を置かずに済むようにしてあり、開いた結果が必ず 1 枚のタブとして現れる。
  *
- * 開いた直後はディスクと一致しているため、ダーティの状態も退避してある本文も破棄する。
- * 切り替えによる再表示でもここを通るが、その場合は直後に `activateTab` が退避した値を戻す。
+ * 退避してあった本文とダーティの状態は破棄する。表示中はストアとエディターの側にある。
  */
 export function adoptOpened(meta: StoredMeta): void {
   const active = tabsStore.active;
@@ -172,10 +175,8 @@ export function adoptOpened(meta: StoredMeta): void {
  */
 export async function openInNewTab(
   payload: StoredPayload,
-  options: { restoreScroll?: number; remember?: boolean } = {},
+  options: { restoreScroll?: number; remember?: boolean; unsaved?: UnsavedState } = {},
 ): Promise<boolean> {
-  stashActive();
-
   const tab: Tab = {
     id: nextId++,
     meta: toMeta(payload),
@@ -191,6 +192,7 @@ export async function openInNewTab(
     // 位置を戻すときは先頭へ戻さない。両方を指定することはできない（`OpenOptions.restoreScroll`）。
     ...(options.restoreScroll === undefined ? { resetScroll: true } : { restoreScroll: options.restoreScroll }),
     ...(options.remember === false && { remember: false }),
+    ...(options.unsaved && { unsaved: options.unsaved }),
   });
   return opened !== null;
 }
@@ -223,21 +225,22 @@ export async function activateTab(id: number, options: { anchor?: string } = {})
   const target = tabsStore.tabs.find((tab) => tab.id === id);
   if (target === undefined) return false;
 
-  const previousId = tabsStore.activeId;
-  stashActive();
-
   // 開く前に移す。
-  // `openDocument` は `onOpened` を通じて「アクティブなタブ」へ結果を書き戻すため、ここが古いままだと切り替え元のタブが上書きされる。
+  // `openDocument` は「アクティブなタブ」へ結果を書き戻すため、ここが古いままだと切り替え元のタブが上書きされる。
   tabsStore.activeId = id;
 
+  // 切り替え先を読み込んでいる間に、まだ表示中の元のタブへ戻ってきた。
+  if (tabsStore.loadedId === id) {
+    cancelPendingOpen();
+    return true;
+  }
+
   // 退避してあった値は開く前に読む。
-  // 開く途中で `adoptOpened` がこのタブを「開いた直後の状態」に戻すため、後から読むと消えている。
+  // 開く途中で `adoptOpened` が破棄するため、後から読むと消えている。
   const { text: held, textDirty, eolOverride, scrollTop } = target;
+  const unsaved = { textDirty, eolOverride };
   // 位置の復元と見出しへの移動は同時に指定できない（`OpenOptions.anchor`）。
   const landing = options.anchor === undefined ? { restoreScroll: scrollTop } : { anchor: options.anchor };
-
-  // 開く前の表示。開けなかったときに、表示が切り替わったかどうかを見分けるために持つ。
-  const shown = documentStore.meta;
 
   const opened =
     held === null && target.meta.path !== null
@@ -245,28 +248,21 @@ export async function activateTab(id: number, options: { anchor?: string } = {})
           resetScroll: false,
           ...landing,
           remember: false,
+          unsaved,
           // 破棄するものは無い。切り替え元はタブとして残る（`OpenOptions.confirm`）。
           confirm: false,
         })
       : await openDocument(
           { ...target.meta, content: held ?? '' },
-          { resetScroll: false, ...landing, remember: false },
+          { resetScroll: false, ...landing, remember: false, unsaved },
         );
 
   if (opened === null) {
     // 表示が切り替わっていれば、失敗したのは描画であり文書は読み込まれている。タブはそのままにする。
-    if (documentStore.meta !== shown) return false;
-    await dropUnopenable(id, previousId);
+    if (tabsStore.loadedId !== id) await dropUnopenable(id);
     return false;
   }
-
-  // `openDocument` はディスクと一致した状態から始める（`markClean`）ので、ダーティは開いた後に戻す。
-  // EOL の希望を先に戻すのは、`setDirty` が合成後の値を出し直すためである。順序が逆だと、本文だけがダーティなタブとして 1 度描画される。
-  documentStore.eolOverride = eolOverride;
-  setDirty(textDirty);
-  target.textDirty = textDirty;
-  target.eolOverride = eolOverride;
-  return true;
+  return isOpened(opened);
 }
 
 /** `closeTab` の振る舞いの差を表す。 */
@@ -368,9 +364,6 @@ export async function openPathInNewTab(
   const existing = tabsStore.tabs.find((tab) => tabMeta(tab).path === path);
   if (existing !== undefined) return activateTab(existing.id, landing);
 
-  const previousId = tabsStore.activeId;
-  stashActive();
-
   const scrollTop = options.scrollTop ?? 0;
   const tab: Tab = {
     id: nextId++,
@@ -393,11 +386,12 @@ export async function openPathInNewTab(
     ...(options.remember === false && { remember: false }),
     ...landing,
   });
+  // 別の文書へ移っていれば、このタブは背後に残り、次に表示するときに読み込まれる。
+  if (opened === 'superseded') return true;
   if (opened !== null) return dropDuplicate(tab, landing);
 
-  // 開けなかった。表示は変わっていない（`openPath` は読み込みに失敗した時点で戻る）ので、枠を破棄して元へ戻す。
-  tabsStore.tabs = tabsStore.tabs.filter((entry) => entry.id !== tab.id);
-  restoreActive(previousId);
+  // 表示が切り替わっていなければ、枠を破棄して元へ戻す。
+  if (tabsStore.loadedId !== tab.id) await dropUnopenable(tab.id);
   return false;
 }
 
@@ -409,7 +403,8 @@ export async function openPathInNewTab(
  */
 async function dropDuplicate(opened: Tab, landing: { anchor?: string }): Promise<boolean> {
   // 別の開く処理と重なると、`documentStore.meta` がまだこのタブの内容になっていないことがある（`tabMeta`）。
-  if (tabsStore.loadedId !== opened.id) return true;
+  // 描画を待つ間に編集されていれば、どちらの内容も捨てずに並べる。
+  if (tabsStore.loadedId !== opened.id || documentStore.isDirty) return true;
   const path = documentStore.meta?.path ?? null;
   const duplicate = tabsStore.tabs.find((tab) => tab.id !== opened.id && tabMeta(tab).path === path);
   if (path === null || duplicate === undefined) return true;
@@ -493,7 +488,7 @@ export function relocateTabs(relocate: (path: string) => string | null): void {
 
     tab.meta = { ...meta, path: next };
     relabelDocumentText(tab.id, next);
-    if (tab.id !== tabsStore.activeId || tab.id !== tabsStore.loadedId || documentStore.meta === null) continue;
+    if (tab.id !== tabsStore.loadedId || documentStore.meta === null) continue;
     documentStore.meta = { ...documentStore.meta, path: next };
     void getPlatform()
       .watchPath(next)
@@ -516,11 +511,9 @@ export function resetTabs(): void {
  *
  * 外部で削除・リネームされたファイルのタブがこれにあたる。
  * クリーンなタブは本文を保持しないため（`Tab.text`）、読み直せないタブに表示できる中身はどこにも無い。
- * 残したままアクティブにすると、表示は切り替え元のまま、タブの見出し・エディター・保存先だけが移った状態になる。
- *
- * `previousId` は切り替え元のタブ。閉じた直後の隣を開こうとした場合だけ `null` になり、そのときは戻る先が無い。
+ * 残したままアクティブにすると、表示は切り替え元のまま、タブの見出しだけが移った状態になる。
  */
-async function dropUnopenable(id: number, previousId: number | null): Promise<void> {
+async function dropUnopenable(id: number): Promise<void> {
   const index = tabsStore.tabs.findIndex((tab) => tab.id === id);
   tabsStore.tabs = tabsStore.tabs.filter((tab) => tab.id !== id);
 
@@ -528,9 +521,9 @@ async function dropUnopenable(id: number, previousId: number | null): Promise<vo
   disposeDocumentText(id);
   dropHistory(id);
 
-  // 切り替え元が残っていれば、そこへ戻すだけで表示と一致する。
-  if (previousId !== null && tabsStore.tabs.some((tab) => tab.id === previousId)) {
-    restoreActive(previousId);
+  // 表示中の文書のタブが残っていれば、そこへ戻すだけで表示と一致する。
+  if (tabsStore.tabs.some((tab) => tab.id === tabsStore.loadedId)) {
+    tabsStore.activeId = tabsStore.loadedId;
     return;
   }
 
@@ -542,19 +535,8 @@ async function dropUnopenable(id: number, previousId: number | null): Promise<vo
   }
 
   // 開けるタブが 1 枚も残らなかった。何も開いていない状態（Welcome）へ戻す。
-  restoreActive(null);
+  tabsStore.activeId = null;
   closeDocument();
-}
-
-/**
- * 表示中の文書のタブをアクティブに戻す。開く操作が表示を変えずに失敗したときに使う。
- *
- * 退避してあった本文は破棄する。アクティブなタブは本文を持たない（`Tab.text`）。
- */
-function restoreActive(id: number | null): void {
-  tabsStore.activeId = id;
-  const active = tabsStore.active;
-  if (active !== null) active.text = null;
 }
 
 /**
@@ -592,19 +574,38 @@ function placeholder(path: string): StoredMeta {
 }
 
 /**
- * 表示中の状態をアクティブなタブへ退避する。
+ * 別のタブへ移る直前に、表示中の状態をそのタブへ退避する。`nextId` は移る先のタブ。
+ *
+ * 切り替えを始めた時点ではなく、移る先の読み込みが終わった時点で呼ばれる（`OpenerConfig.beforeSwitch`）。
+ * 読み込みを待つ間の編集も退避に含めるためである。
  *
  * 本文を保持するのは、失うと戻せないものだけである（`Tab.text`）。
- * ディスクと一致していて読み直せるものは破棄する。
  */
-function stashActive(): void {
-  const active = tabsStore.active;
-  if (active === null) return;
+export function stashShown(nextId: number): void {
+  const shown = tabsStore.tabs.find((tab) => tab.id === tabsStore.loadedId);
+  if (shown === undefined || shown.id === nextId) return;
 
   // `Save As` でストア側だけが新しくなっていることがある（`tabMeta`）。
-  active.meta = tabMeta(active);
-  active.textDirty = isTextDirty();
-  active.eolOverride = documentStore.eolOverride;
-  active.scrollTop = previewScrollTop();
-  active.text = isTabDirty(active) || active.meta.path === null ? getDocumentText() : null;
+  shown.meta = tabMeta(shown);
+  shown.textDirty = isTextDirty();
+  shown.eolOverride = documentStore.eolOverride;
+  shown.scrollTop = previewScrollTop();
+  shown.text = documentStore.isDirty || shown.meta.path === null ? getDocumentText() : null;
+}
+
+registerBackgroundSave(adoptBackgroundSave);
+
+/** 保存を待つ間に背後へ移ったタブへ、保存の結果を反映する。 */
+function adoptBackgroundSave({ key, from, content, saved }: BackgroundSave): void {
+  const tab = tabsStore.tabs.find((entry) => entry.id === key);
+  // 同じタブで別の文書を開いた後なら、反映する先は無い。
+  if (tab === undefined || tab.id === tabsStore.loadedId || tab.meta.path !== from) return;
+
+  const eol = tab.eolOverride ?? tab.meta.eol;
+  tab.meta = { ...tab.meta, ...saved };
+  tab.eolOverride = eol === saved.eol ? null : eol;
+  if (saved.path !== null && saved.path !== from) relabelDocumentText(key, saved.path);
+  if (tab.text !== content) return;
+  tab.textDirty = false;
+  if (tab.eolOverride === null) tab.text = null;
 }

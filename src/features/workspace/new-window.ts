@@ -8,7 +8,7 @@
  * WebView ごと作られるため、タブを増やすのとはコストの桁が違う（ADR-0004 の Option C の欠点そのもの）。
  * 既定の導線はタブのままであり、ここは明示的に選んだときだけ通る経路である。
  */
-import { documentStore, getDocumentText, setDirty, type StoredMeta } from '@/features/document';
+import { documentStore, getDocumentText, type StoredMeta } from '@/features/document';
 import { viewStore } from '@/features/view';
 import { t } from '@/i18n';
 import { getPlatform, type Eol, type ViewMode } from '@/platform';
@@ -137,24 +137,13 @@ export async function takeTabTransfer(id: number): Promise<TabTransfer | null> {
 }
 
 /**
- * 移してきた文書を開いた後に、未保存の状態を戻す。
- *
- * `openDocument` はディスクと一致した状態から始める（`markClean`）ため、開いた後に呼ぶ。
- * EOL の希望を先に戻すのは、`setDirty` が合成後の値を出し直すためである（`tabs.svelte.ts` の `activateTab` と同じ順序）。
- */
-export function restoreTransferredState(transfer: Pick<TabTransfer, 'dirty' | 'eolOverride'>): void {
-  documentStore.eolOverride = transfer.eolOverride;
-  setDirty(transfer.dirty);
-}
-
-/**
  * そのタブの本文。取り出せなければ `null`。
  *
  * 表示中のタブの本文はエディター（またはその受け皿）にあり、非アクティブのタブは退避してある値を持つ（`Tab.text`）。
  * 退避してあるのは未保存の変更と無題の文書だけなので、ここへ来る時点で片方は必ず埋まっている。
  */
 function textOf(id: number, held: string | null): string | null {
-  if (tabsStore.activeId === id && tabsStore.loadedId === id) return getDocumentText();
+  if (tabsStore.loadedId === id) return getDocumentText();
   return held;
 }
 

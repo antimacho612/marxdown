@@ -8,7 +8,6 @@
 import { t } from '@/i18n';
 import { getPlatform } from '@/platform';
 
-import { markClean } from './dirty';
 import { reloadCurrent } from './open';
 import { documentStore } from './store.svelte';
 
@@ -80,8 +79,7 @@ function offerReloadChoice(): void {
 
 /** 編集内容を破棄して読み直す。通知バーで明示的に選ばれたときだけ呼ばれる。 */
 async function discardAndReload(): Promise<void> {
-  markClean();
-  await reloadCurrent({ status: t.open.reloadedExternal });
+  await reloadCurrent({ status: t.open.reloadedExternal, confirm: false });
 }
 
 function reloadFromDisk(): void {
@@ -92,7 +90,7 @@ function reloadFromDisk(): void {
   reloading = true;
   missedChange = false;
 
-  void reloadCurrent({ status: t.open.reloadedExternal }).finally(() => {
+  void reloadCurrent({ status: t.open.reloadedExternal, onEdited: offerReloadChoice }).finally(() => {
     reloading = false;
     // 読み込み中に届いた変更を処理し直す。
     // 新しいイベントが来ない限りここは 1 回で終わる（`missedChange` を立てるのはイベントだけである）。

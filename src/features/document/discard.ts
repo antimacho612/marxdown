@@ -9,6 +9,7 @@
 import { getPlatform } from '@/platform';
 
 import { documentStore } from './store.svelte';
+import { shownDocument } from './text';
 
 /** 「保存する」が選ばれたときに呼ぶ関数。成否を返す。 */
 let saver: (() => Promise<boolean>) | null = null;
@@ -23,16 +24,19 @@ export function registerSaver(save: (() => Promise<boolean>) | null): void {
  *
  * 「保存する」を選んだのに保存が失敗した場合は `false` を返す。
  * 失敗を無視して進むと確認した意味が無くなる（`save.ts` の `saveThenQuit` が終了しないのと同じ判断 / N-REL-01）。
+ * 尋ねている間に表示が別の文書へ移った場合と、保存中の編集が残っている場合も `false` を返す。
  */
 export async function confirmDiscard(): Promise<boolean> {
   if (!documentStore.isDirty) return true;
 
+  const asked = shownDocument()?.key;
   const choice = await getPlatform().confirmDiscard();
-  if (choice === 'cancel') return false;
+  if (choice === 'cancel' || shownDocument()?.key !== asked) return false;
   if (choice === 'discard') return true;
 
   // 保存してから進む。保存できるのはフロントだけである（本文は Monaco の `ITextModel` にある）。
-  return (await saver?.()) ?? false;
+  const saved = (await saver?.()) ?? false;
+  return saved && !documentStore.isDirty && shownDocument()?.key === asked;
 }
 
 /** テスト用。登録済みの保存処理を解除する。 */

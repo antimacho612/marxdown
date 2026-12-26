@@ -10,6 +10,7 @@ import {
   documentStore,
   externalOpenActions,
   installFileWatch,
+  isOpened,
   openDocument,
   openPath,
   previewScrollTop,
@@ -41,7 +42,6 @@ import {
   receiveTabLazily,
   recentStore,
   restoreSession,
-  restoreTransferredState,
   setTreeRoot,
   takeTabTransfer,
   treeDropHandler,
@@ -133,7 +133,7 @@ export async function startup(renderShell: () => void): Promise<void> {
   configureHistory({
     scrollTop: previewScrollTop,
     reopen: async (path, scrollTop) =>
-      Boolean(await openPath(path, { resetScroll: false, restoreScroll: scrollTop, history: false, remember: false })),
+      isOpened(await openPath(path, { resetScroll: false, restoreScroll: scrollTop, history: false, remember: false })),
   });
 
   // リンクハンドラとキーバインドは本文を描くより前に登録する。
@@ -190,14 +190,15 @@ export async function startup(renderShell: () => void): Promise<void> {
       trace: true,
       betweenParseAndPaint: renderShellOnce,
       // 移してきた文書は同じ位置から読み始められるようにする。最近開いたファイルにも記録し直さない（移動であって「開いた」ではない）。
-      ...(transferred && { restoreScroll: transferred.scrollTop, remember: false }),
+      ...(transferred && {
+        restoreScroll: transferred.scrollTop,
+        remember: false,
+        unsaved: { textDirty: transferred.dirty, eolOverride: transferred.eolOverride },
+      }),
     });
   } else {
     renderShellOnce();
   }
-
-  // 移してきた状態を戻す（F-OPEN-06 / ADR-0016 §3.4）。開いた後でなければならない（`restoreTransferredState`）。
-  if (transferred) restoreTransferredState(transferred);
 
   // 通知は本文を描いた後に出す。
   // `openDocument` は描画に成功した時点で通知バーを閉じる（開けなかったことを知らせる通知を、開けた後も残さないため）。

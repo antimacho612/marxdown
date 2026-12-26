@@ -14,9 +14,10 @@ import type { MarkdownParser, ParseOptions } from '@/markdown/parser';
 import type { FrontMatterStyle } from '@/markdown/protocol';
 import { getPlatform, type DocumentPayload, type Encoding } from '@/platform';
 
-import { markClean } from './dirty';
+import { restoreUnsaved, type UnsavedState } from './dirty';
 import { confirmDiscard } from './discard';
 import { loadMarpThemes } from './marp-themes';
+import { beginOpen, commitOpen } from './navigation';
 import {
   documentStore,
   notifyStatus,
@@ -25,7 +26,7 @@ import {
   type StoredMeta,
   type StoredPayload,
 } from './store.svelte';
-import { setDocumentText } from './text';
+import { captureText, isTextUnchanged, setDocumentText, shownDocument } from './text';
 
 const PREVIEW_SELECTOR = '#mx-preview';
 
@@ -40,6 +41,10 @@ export interface OpenerConfig {
    * 逆向きにすると、タブが文書のメタ情報を参照した時点で feature が循環する。
    */
   onOpened: (meta: StoredMeta, options: { remember: boolean }) => void;
+  /** 表示中の文書を差し替える直前に呼ぶ。別のタブへ移る場合に、表示中のタブの状態を退避する。 */
+  beforeSwitch: (key: number) => void;
+  /** 表示中の文書を差し替えた直後に、同期的に呼ぶ。描画の完了は待たない。 */
+  onSwitched: (meta: StoredMeta) => void;
   /** 開けなかったことを知らせる先。消えたファイルを最近開いた一覧から外す。 */
   onMissing: (path: string) => void;
   /**
@@ -145,6 +150,15 @@ export interface OpenOptions {
    * 再読み込み（`F5` / 外部変更）と、履歴そのものを辿る移動（`Alt+←` / `Alt+→`）がこれにあたる。
    */
   history?: boolean;
+  /** 開いた直後に戻す未保存の状態。省略すると、ディスクと一致した状態から始める。 */
+  unsaved?: UnsavedState;
+  /**
+   * 表示中の文書の読み直しか。
+   * 別のタブへの切り替えを待っている間は、切り替え先のタブを上書きしないよう何もしない。
+   */
+  inPlace?: boolean;
+  /** 読み込みを待つ間に、置き換える文書が編集されたときに呼ぶ。省略すると、破棄してよいかを尋ねる。 */
+  onEdited?: () => void;
   /** 起動計測の T6 / T7 / T8 を打つか。コールド起動だけが true。 */
   trace?: boolean;
   /**
@@ -180,6 +194,10 @@ export interface ReloadOptions {
    * 操作によるものか外部変更によるものかで変わるのは何が起きたかの説明であり、読み直しの手順ではない。
    */
   status?: string;
+  /** `OpenOptions.confirm` と同じ。 */
+  confirm?: boolean;
+  /** `OpenOptions.onEdited` と同じ。 */
+  onEdited?: () => void;
 }
 
 /** 開き終えたときの計測値。開発ビルドのステータスバーと起動計測が使う。 */
@@ -191,12 +209,24 @@ export interface OpenOutcome {
 }
 
 /**
+ * 開く操作の結果。
+ *
+ * `null` は失敗か取り消しである。
+ * `'superseded'` は、完了を待つ間に別の文書を開く操作が始まり、結果を破棄したことを表す。
+ */
+export type OpenResult = OpenOutcome | 'superseded' | null;
+
+export function isOpened(result: OpenResult): result is OpenOutcome {
+  return result !== null && result !== 'superseded';
+}
+
+/**
  * 本文を手に持っている状態から開く。
  *
  * 起動時の bootstrap 経路がこれを使う。
  * ファイルを読み直さないことが要点で、Rust が WebView 初期化と並行して読んだ内容をそのまま使う。
  */
-export async function openDocument(payload: StoredPayload, options: OpenOptions = {}): Promise<OpenOutcome | null> {
+export async function openDocument(payload: StoredPayload, options: OpenOptions = {}): Promise<OpenResult> {
   const opener = config;
   if (!opener) throw new Error('configureOpener が呼ばれていない');
 
@@ -213,6 +243,8 @@ export async function openDocument(payload: StoredPayload, options: OpenOptions 
 
   // 開く先のタブ。本文の載せ先（Monaco のモデル）と履歴の分かれ目がこれで決まる。
   const key = opener.targetKey();
+  const isShown = commitOpen();
+  opener.beforeSwitch(key);
 
   // 本文を差し替える前に、現在のスクロール位置を履歴へ記録する（F-NAV-07）。
   // 無題の文書は戻り先として指定できないため加えない。
@@ -230,13 +262,15 @@ export async function openDocument(payload: StoredPayload, options: OpenOptions 
   // これが無いと 1 つのモデルを使い回すことになり、切り替えた先で Undo したときに前の文書の本文が編集面へ入る（N-CMP-03）。
   setDocumentText(payload.content, { key, documentId: payload.path ?? UNTITLED_ID });
 
-  // ディスクと一致した状態から始める。開き直しでもここを通るので再読み込み後にダーティが残らない（F-EDIT-03）。
-  markClean();
+  // 開き直しでもここを通るので、再読み込み後にダーティが残らない（F-EDIT-03）。
+  restoreUnsaved(options.unsaved ?? { textDirty: false, eolOverride: null });
+  opener.onSwitched(meta);
 
   options.betweenParseAndPaint?.();
 
   try {
     const parsed = await parsing;
+    if (!isShown()) return 'superseded';
     traceMark(options, 'T7', `${parsed.chunks.length} chunks, parse=${parsed.parseMs.toFixed(1)}ms`);
 
     const container = document.querySelector<HTMLElement>(PREVIEW_SELECTOR);
@@ -253,6 +287,7 @@ export async function openDocument(payload: StoredPayload, options: OpenOptions 
 
     // 「読める」瞬間は DOM 挿入ではなく次のフレーム。
     await nextFrame();
+    if (!isShown()) return 'superseded';
     traceMark(options, 'T8');
 
     // アウトラインの差し替えは T8 の後（F-VIEW-02）。
@@ -301,6 +336,7 @@ export async function openDocument(payload: StoredPayload, options: OpenOptions 
 
     return outcome;
   } catch {
+    if (!isShown()) return 'superseded';
     documentStore.notice = { level: 'error', message: t.error.renderFailed };
     return null;
   }
@@ -312,16 +348,25 @@ export async function openDocument(payload: StoredPayload, options: OpenOptions 
  * 開けなかったファイルは履歴から外す。
  * 消えたファイルを一覧に残し続けると、次の起動でも同じ失敗が起きる（Welcome 画面の一覧は道具であって記録ではない）。
  */
-export async function openPath(path: string, options: OpenOptions = {}): Promise<OpenOutcome | null> {
+export async function openPath(path: string, options: OpenOptions = {}): Promise<OpenResult> {
   // 編集中の内容を捨てる前に尋ねる（F-EDIT-03）。開くと決まっていないので I/O より前に置く。
   if (options.confirm !== false && !(await confirmDiscard())) return null;
+  return readAndOpen(path, options);
+}
+
+async function readAndOpen(path: string, options: OpenOptions): Promise<OpenResult> {
+  if (options.inPlace === true && !replacesShown()) return 'superseded';
 
   const startedAt = options.startedAt ?? performance.now();
+  const isLatest = beginOpen();
+  const before = captureText();
+  const eolBefore = documentStore.eolOverride;
 
   let payload: DocumentPayload;
   try {
     payload = await getPlatform().readDocument(path, options.encoding);
   } catch (e) {
+    if (!isLatest()) return 'superseded';
     const kind = kindOf(e);
     // 履歴から外したときだけ、そのことを文面に足す。外していないのに書くと、起きていないことを伝える。
     const missing = kind === 'not-found' && config !== null;
@@ -336,7 +381,23 @@ export async function openPath(path: string, options: OpenOptions = {}): Promise
     return null;
   }
 
+  if (!isLatest()) return 'superseded';
+
+  // 読み込みを待つ間の編集は、尋ねずに破棄しない（F-EDIT-03）。
+  // 別のタブへ開く場合は、表示中の文書がタブとして残るため対象外である。
+  const edited = documentStore.eolOverride !== eolBefore || !isTextUnchanged(before);
+  if (edited && replacesShown()) {
+    if (options.onEdited === undefined) return openPath(path, { ...options, confirm: true });
+    options.onEdited();
+    return null;
+  }
+
   return openDocument(payload, { resetScroll: true, ...options, startedAt });
+}
+
+/** これから開く文書が、表示中の文書を置き換えるか。 */
+function replacesShown(): boolean {
+  return documentStore.meta !== null && config?.targetKey() === shownDocument()?.key;
 }
 
 /**
@@ -369,7 +430,7 @@ export function externalOpenActions(path: string): NoticeAction[] {
 }
 
 /** ダイアログから開く（F-OPEN-07）。取り消されたら何もしない。 */
-export async function openViaDialog(): Promise<OpenOutcome | null> {
+export async function openViaDialog(): Promise<OpenResult> {
   const picked = await getPlatform().pickFile();
   if (picked === null) return null;
   return openPath(picked);
@@ -383,7 +444,7 @@ export async function openViaDialog(): Promise<OpenOutcome | null> {
  * スクロール位置は保つ（先頭に戻ると「更新」ではなく「開き直し」になる）。
  * 外部変更の自動再読み込み（`watch.ts`）もここを通る。
  */
-export async function reloadCurrent(options: ReloadOptions = {}): Promise<OpenOutcome | null> {
+export async function reloadCurrent(options: ReloadOptions = {}): Promise<OpenResult> {
   const meta = documentStore.meta;
   if (meta === null) return null;
   // 無題の文書（`Ctrl+N`）には読み直す対象が無いため、F5 では何もしない。
@@ -399,10 +460,13 @@ export async function reloadCurrent(options: ReloadOptions = {}): Promise<OpenOu
     remember: false,
     // 同じ位置を維持する操作であるため履歴に加えない（加えると `Alt+←` が期待どおりに戻らなくなる）。
     history: false,
+    inPlace: true,
+    ...(options.confirm === false && { confirm: false }),
+    ...(options.onEdited && { onEdited: options.onEdited }),
   });
 
   // 内容が同じで画面が変化しない場合も、操作を受け付けたことは伝える（3 秒で消えるステータスバーのメッセージ）。
-  if (outcome) notifyStatus(options.status ?? t.open.reloaded);
+  if (isOpened(outcome)) notifyStatus(options.status ?? t.open.reloaded);
   return outcome;
 }
 

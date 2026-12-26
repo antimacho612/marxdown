@@ -6,10 +6,10 @@
  *
  * トレイメニューからの終了はフロントを経由しないため（`src-tauri/src/close.rs`）、変わり目だけ Rust へも知らせる。
  */
-import { getPlatform } from '@/platform';
+import { getPlatform, type Eol } from '@/platform';
 
 import { documentStore } from './store.svelte';
-import { syncDocumentText } from './text';
+import { markDocumentTextUnsaved, syncDocumentText } from './text';
 
 /**
  * 本文がディスクと違うか。
@@ -71,4 +71,18 @@ export function markClean(): void {
   documentStore.eolOverride = null;
   refreshDirty();
   syncDocumentText();
+}
+
+/** 未保存の状態。タブの退避と復元の単位である。 */
+export interface UnsavedState {
+  textDirty: boolean;
+  eolOverride: Eol | null;
+}
+
+/** 退避してあった未保存の状態を、本文を差し替えた直後に戻す。 */
+export function restoreUnsaved({ textDirty: dirty, eolOverride }: UnsavedState): void {
+  documentStore.eolOverride = eolOverride;
+  setDirty(dirty);
+  if (dirty) markDocumentTextUnsaved();
+  else syncDocumentText();
 }

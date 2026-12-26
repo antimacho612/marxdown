@@ -10,7 +10,7 @@
  */
 export { closeDocument } from './close';
 export { confirmDiscard } from './discard';
-export { isTextDirty, markClean, setDirty } from './dirty';
+export { isTextDirty, markClean, setDirty, type UnsavedState } from './dirty';
 export { ENCODINGS, reinterpret } from './encoding';
 export { effectiveEol, nextEol, toggleEol } from './eol';
 export {
@@ -23,6 +23,7 @@ export {
   scheduleLiveRender,
   type LiveRenderTiming,
 } from './live';
+export { cancelPendingOpen } from './navigation';
 export { untitledPayload } from './new';
 export {
   configureOpener,
@@ -30,6 +31,7 @@ export {
   externalOpenActions,
   getParseOptions,
   getParser,
+  isOpened,
   openDocument,
   openPath,
   openViaDialog,
@@ -37,7 +39,14 @@ export {
   reloadCurrent,
   type OpenerConfig,
 } from './open';
-export { saveAsSafely, saveSafely, saveThenCloseWindow, saveThenQuit } from './save';
+export {
+  registerBackgroundSave,
+  saveAsSafely,
+  saveSafely,
+  saveThenCloseWindow,
+  saveThenQuit,
+  type BackgroundSave,
+} from './save';
 export {
   documentStore,
   notifyStatus,

@@ -28,6 +28,9 @@ function fakePort(initial: string): EditorTextPort & {
       port.text = next;
     }),
     sync: vi.fn(),
+    revision: () => 0,
+    rebase: vi.fn(),
+    markUnsaved: vi.fn(),
     /** 1 行だけの差し替え（F-VIEW-01）。 */
     replaceLine: vi.fn((line: number, next: string) => {
       const lines = port.text.split('\n');

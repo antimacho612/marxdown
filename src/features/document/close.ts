@@ -13,6 +13,7 @@ import { getPlatform } from '@/platform';
 
 import { markClean } from './dirty';
 import { cancelLiveRender } from './live';
+import { commitOpen } from './navigation';
 import { documentStore } from './store.svelte';
 import { setDocumentText } from './text';
 
@@ -24,6 +25,8 @@ const PREVIEW_SELECTOR = '#mx-preview';
  * 未保存の確認は行わない。呼ぶ側（タブを閉じる経路）が済ませている。
  */
 export function closeDocument(): void {
+  commitOpen();
+
   // 打鍵ごとの再描画が予約されたままだと、消した後に本文が再描画される。
   cancelLiveRender();
 
