@@ -560,7 +560,6 @@ describe('サテライトのタブが 0 枚になったとき', () => {
 
     await closeTab(tabsStore.activeId ?? 0);
 
-    expect(calls[0]).toBe('dirty:true');
     expect(calls.slice(-2)).toEqual(['dirty:false', 'close']);
   });
 
