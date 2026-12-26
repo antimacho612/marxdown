@@ -3,10 +3,10 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { APP } from './helpers/app';
+import { APP, describePage } from './helpers/app';
 import { resetWorkspace } from './helpers/fixtures';
 import { seedRestoredSession } from './helpers/session';
-import { clearSession } from './helpers/store';
+import { clearSession, readSession } from './helpers/store';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -33,9 +33,10 @@ function assertNoRunningInstance(): void {
   );
 }
 
+/** NOTE: WebView2 のプロセスはアプリの終了より遅れて終わり、残ると次のセッションがそちらに接続する可能性があるため、子も終了させる。 */
 function killLeftoverInstances(): void {
   try {
-    execFileSync('taskkill', ['/IM', 'marxdown.exe', '/F'], { stdio: 'ignore' });
+    execFileSync('taskkill', ['/IM', 'marxdown.exe', '/T', '/F'], { stdio: 'ignore' });
   } catch {
     // 対象のプロセスが無いときも失敗する。
   }
@@ -97,6 +98,11 @@ export const config: WebdriverIO.Config = {
     } else {
       clearSession();
     }
+  },
+
+  async afterTest(_test: unknown, _context: unknown, { passed }: { passed: boolean }) {
+    if (passed) return;
+    console.log(`画面: ${await describePage()}\nstate.json の session: ${JSON.stringify(readSession(), null, 2)}`);
   },
 
   /** NOTE: `✕` ではプロセスが終わらず、残ると次のセッションが始まらない（ADR-0007）。 */
