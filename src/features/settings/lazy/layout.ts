@@ -299,6 +299,12 @@ export function buildLayout() {
         },
         {
           kind: 'field',
+          key: 'editor.find.showMatchesInScrollbar',
+          widget: 'toggle',
+          label: tSettings.editor.findMatchesInScrollbar,
+        },
+        {
+          kind: 'field',
           key: 'editor.rulers',
           widget: 'list',
           placeholder: tSettings.editor.rulers.placeholder,
@@ -337,6 +343,14 @@ export function buildLayout() {
           widget: 'toggle',
           label: tSettings.editor.wordWrapIndicator.label,
           description: tSettings.editor.wordWrapIndicator.description,
+          visibleWhen: wraps,
+        },
+        {
+          kind: 'field',
+          key: 'editor.wrappingIndent',
+          widget: 'select',
+          label: tSettings.editor.wrappingIndent,
+          labels: tSettings.editor.wrappingIndentOptions,
           visibleWhen: wraps,
         },
         {

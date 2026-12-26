@@ -20,6 +20,7 @@ describe('editorOptions', () => {
         'editor.wordWrap': 'bounded',
         'editor.wordWrapColumn': 120,
         'editor.wordWrapIndicator': true,
+        'editor.wrappingIndent': 'deepIndent',
         'editor.lineNumbers': 'relative',
         'editor.renderWhitespace': 'boundary',
         'editor.cursorStyle': 'line-thin',
@@ -35,6 +36,7 @@ describe('editorOptions', () => {
     expect(options.wordWrap).toBe('bounded');
     expect(options.wordWrapColumn).toBe(120);
     expect(options.wordWrapIndicator).toBe(true);
+    expect(options.wrappingIndent).toBe('deepIndent');
     expect(options.lineNumbers).toBe('relative');
     expect(options.renderWhitespace).toBe('boundary');
     expect(options.cursorStyle).toBe('line-thin');
@@ -70,6 +72,11 @@ describe('editorOptions', () => {
     expect(options.bracketPairColorization).toEqual({ enabled: true });
     expect(options.padding).toEqual({ top: 24 });
     expect(options.stickyScroll).toEqual({ enabled: false, defaultModel: 'foldingProviderModel' });
+  });
+
+  it('検索の一致位置の表示は、スクロールバーの印の列数で切り替える', () => {
+    expect(editorOptions(withSettings({ 'editor.find.showMatchesInScrollbar': true })).overviewRulerLanes).toBe(1);
+    expect(editorOptions(withSettings({ 'editor.find.showMatchesInScrollbar': false })).overviewRulerLanes).toBe(0);
   });
 
   it('折り返しを切ると横スクロールバーが出る', () => {

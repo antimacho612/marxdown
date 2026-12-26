@@ -145,6 +145,7 @@ export const jaSettings = {
       label: '見出しの固定表示',
       description: 'スクロールしている間、いま読んでいる箇所の見出しをエディターの上端に表示し続けます。',
     },
+    findMatchesInScrollbar: '検索の一致位置をスクロールバーに表示',
     rulers: {
       label: '縦罫線',
       description:
@@ -167,6 +168,13 @@ export const jaSettings = {
     wordWrapIndicator: {
       label: '折り返しの記号',
       description: '折り返した行の端に記号を表示して、本当の改行と区別できるようにします。',
+    },
+    wrappingIndent: '折り返した行の字下げ',
+    wrappingIndentOptions: {
+      none: 'しない',
+      same: '元の行に揃える',
+      indent: '1 段深くする',
+      deepIndent: '2 段深くする',
     },
     tabSize: { label: 'タブ幅', description: 'タブ 1 つの幅を、スペースの数で指定します。' },
     insertSpaces: {
