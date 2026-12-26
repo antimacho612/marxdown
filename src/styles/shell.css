@@ -27,6 +27,14 @@ body {
   background-color: var(--mx-color-bg);
 }
 
+.mx-content > .mx-editor {
+  display: block;
+}
+
+.mx-content > [data-mx-covered] {
+  display: none;
+}
+
 :root[data-mx-mode='edit'] {
   .mx-preview {
     display: none;

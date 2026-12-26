@@ -6,20 +6,23 @@ import { attachEditor, getDocumentText, isTextDirty, scheduleLiveRender, setDirt
 import { settingsStore } from '@/features/settings';
 import { attachEditorScrollPort, startScrollSync, stopScrollSync } from '@/features/view';
 
+import type { EditScope } from '../scope';
 import { installCursorReport } from './cursor';
 import { runEdit } from './edits';
 import { installHeadingFolding } from './folding';
 import { installEditorKeymap } from './keymap';
 import { MARKDOWN_LANGUAGE_ID, monaco } from './monaco';
-import { applyEditorOptions, editorOptions } from './options';
+import { editorOptions } from './options';
 import { applyEditorPalette, installEditorPalette } from './palette';
 import { installPaste } from './paste';
 import { createScrollPort } from './scroll-port';
+import { EditSurface } from './surface';
 import { formatTable } from './table';
 import { applyEditorTheme, watchEditorTokens } from './theme';
 import { watchEditorSettings } from './watch-settings.svelte';
 
 let editor: monaco.editor.IStandaloneCodeEditor | null = null;
+let surface: EditSurface | null = null;
 
 /** NOTE: タブごとにモデルを分けないと、切り替えた先の Undo で前の文書の本文が編集面へ入る。 */
 interface TabModel {
@@ -110,12 +113,13 @@ export function mountEditor(host: HTMLElement): monaco.editor.IStandaloneCodeEdi
     unicodeHighlight: { ambiguousCharacters: false, invisibleCharacters: false },
   });
 
-  const instance = editor;
+  const mounted = new EditSurface(editor, host);
+  surface = mounted;
   const refreshAppearance = (): void => {
     // NOTE: `applyEditorTheme` は適用済みのトークンを読み出すため、配色を先に適用する。
     applyEditorPalette();
     applyEditorTheme();
-    applyEditorOptions(instance);
+    mounted.applyOptions();
   };
 
   refreshAppearance();
@@ -137,6 +141,7 @@ export function mountEditor(host: HTMLElement): monaco.editor.IStandaloneCodeEdi
     replace: (text) => {
       const current = currentModel();
       if (!current) return;
+      surface?.release();
       current.pushEditOperations(null, [{ range: current.getFullModelRange(), text }], () => null);
     },
     replaceLine: (line, text) => {
@@ -192,6 +197,7 @@ function switchToDocument(key: number, documentId: string, text: string): void {
   const target = editor;
   if (!target) return;
 
+  surface?.release();
   const leaving = currentEntry();
   if (leaving) leaving.viewState = target.saveViewState();
 
@@ -224,6 +230,7 @@ function disposeTabModel(key: number): void {
   if (!entry) return;
 
   if (currentKey === key) {
+    surface?.release();
     editor?.setModel(null);
     currentKey = null;
   }
@@ -239,16 +246,17 @@ export function focusEditor(): void {
   editor?.focus();
 }
 
-/**
- * NOTE: `automaticLayout` は非表示の間は動作しない。
- * 属性の設定直後はレイアウトが確定していないため、次のフレームで測る。
- */
-export function relayoutEditor(): void {
-  const target = editor;
-  if (!target) return;
-  requestAnimationFrame(() => {
-    target.layout();
-  });
+/** 適用した範囲を返す。マウントしていなければ何もしない。 */
+export function setEditScope(scope: EditScope): EditScope {
+  return surface?.show(scope) ?? { kind: 'none' };
+}
+
+export function currentEditScope(): EditScope {
+  return surface?.scope ?? { kind: 'none' };
+}
+
+export function onHistoryOutsideScope(listener: (lines: { start: number; end: number }) => void): () => void {
+  return surface?.onHistoryOutside(listener) ?? (() => {});
 }
 
 export function openEditorSearch(replace: boolean): void {

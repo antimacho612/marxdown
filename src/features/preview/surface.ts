@@ -3,7 +3,7 @@ import { previewElement } from '@/lib/preview-element';
 import type { ParseResult } from '@/markdown/protocol';
 
 import { scrollToAnchor } from './anchor';
-import { BlockView } from './blocks';
+import { BlockView, type Held } from './blocks';
 import { enhance, releasePreviewResources } from './enhance';
 import { loadMarp } from './marp';
 
@@ -95,6 +95,15 @@ class PreviewSurface {
   onRendered(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
+  }
+
+  /** 描画したブロックの代わりに `held.element` を表示する。描画したブロックが無ければ `false` を返す。 */
+  hold(held: Held): boolean {
+    return previewElement() !== null && this.#mount().hold(held);
+  }
+
+  release(): void {
+    this.#view?.release();
   }
 
   clear(): void {

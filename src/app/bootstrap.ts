@@ -11,8 +11,8 @@ import {
   toggleTaskAtLine,
   type StoredPayload,
 } from '@/features/document';
-import { mountEditorLazily, preloadEditor, setSplitSyncLazily } from '@/features/editor';
-import { decideInitialMode, initMode } from '@/features/mode';
+import { preloadEditor } from '@/features/editor';
+import { decideInitialMode, initMode, mountInitialEditor } from '@/features/mode';
 import { initPanes, openLeftPane } from '@/features/panes';
 import { applyZoom, installLinkHandler, installTaskHandler, installWheelZoom } from '@/features/preview';
 import {
@@ -182,9 +182,7 @@ async function openRemainingTabs(bootstrap: Bootstrap | null): Promise<void> {
 
 function installInitialEditor(): void {
   if (viewStore.mode !== 'preview') {
-    // NOTE: `setMode` を通らない経路のため、ここで同期を開始する。
-    const split = viewStore.mode === 'split';
-    void mountEditorLazily().then(() => (split ? setSplitSyncLazily(true) : undefined));
+    void mountInitialEditor();
     return;
   }
   requestIdle(() => void preloadEditor());

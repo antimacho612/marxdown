@@ -1,3 +1,5 @@
+import type { EditScope } from './scope';
+
 const EDITOR_SELECTOR = '#mx-editor';
 
 export async function mountEditorLazily(): Promise<void> {
@@ -8,10 +10,9 @@ export async function mountEditorLazily(): Promise<void> {
   focusEditor();
 }
 
-/** NOTE: `display: none` の間、Monaco は寸法を保持しない（ADR-0009）。 */
-export async function relayoutEditorLazily(): Promise<void> {
-  const { relayoutEditor } = await import('./lazy/editor');
-  relayoutEditor();
+export async function setEditScopeLazily(scope: EditScope): Promise<void> {
+  const { setEditScope } = await import('./lazy/editor');
+  setEditScope(scope);
 }
 
 export async function preloadEditor(): Promise<void> {

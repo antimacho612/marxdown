@@ -3,14 +3,24 @@
  * `display: none` の要素は `scrollTop` を保てないため、保存して戻す。
  */
 import { cancelLiveRender, documentStore, renderNow, scrollTopOf, type StoredMeta } from '@/features/document';
-import { mountEditorLazily, relayoutEditorLazily, setSplitSyncLazily } from '@/features/editor';
+import { mountEditorLazily, setEditScopeLazily, setSplitSyncLazily, type EditScope } from '@/features/editor';
 import { viewStore } from '@/features/view';
+import { t } from '@/i18n';
 import { previewElement } from '@/lib/preview-element';
 import type { Bootstrap, ViewMode } from '@/platform';
 
 import { closePreviewFind } from './find';
 
 let lastEditingMode: Exclude<ViewMode, 'preview'> = 'edit';
+
+const EDIT_SCOPES: Record<ViewMode, EditScope> = {
+  preview: { kind: 'none' },
+  edit: { kind: 'document' },
+  split: { kind: 'document' },
+};
+
+/** 選ばれてからエディターの読み込みが終わるまでの間、切り替え先を持つ。 */
+let pending: ViewMode | null = null;
 
 /** TODO: WYSIWYG（F-MODE-04）を実装したら要素を追加する。 */
 const CYCLE: ViewMode[] = ['preview', 'edit', 'split'];
@@ -28,12 +38,26 @@ export function initMode(mode: ViewMode): void {
   applyModeAttribute(mode);
 }
 
-/** 空の面を表示しないよう、マウントしてから切り替える。 */
+/** 起動時のモードで使うエディターを読み込む。読み込めなければ Preview に切り替える。 */
+export async function mountInitialEditor(): Promise<void> {
+  if (await mountEditor()) applyEditing();
+  else await setMode('preview');
+}
+
+/**
+ * 空の面を表示しないよう、マウントしてから切り替える。
+ * 待つ間に別のモードが選ばれたら、後から選ばれたほうだけを適用する。
+ */
 export async function setMode(mode: ViewMode): Promise<void> {
+  pending = null;
   if (viewStore.mode === mode) return;
 
   if (mode !== 'preview') {
-    await mountEditorLazily();
+    pending = mode;
+    const mounted = await mountEditor();
+    if (pending !== mode) return;
+    pending = null;
+    if (!mounted) return;
     lastEditingMode = mode;
   }
 
@@ -53,9 +77,7 @@ export async function setMode(mode: ViewMode): Promise<void> {
 
   if (!wasVisible && willBeVisible) restorePreviewScroll();
 
-  if (isEditorVisible(mode)) void relayoutEditorLazily();
-
-  void setSplitSyncLazily(mode === 'split');
+  applyEditing();
 
   // NOTE: Edit の間はプレビューを描画していないため、ここで描画する。
   if (!wasVisible && willBeVisible) {
@@ -64,18 +86,38 @@ export async function setMode(mode: ViewMode): Promise<void> {
   }
 }
 
+async function mountEditor(): Promise<boolean> {
+  try {
+    await mountEditorLazily();
+    return true;
+  } catch {
+    documentStore.notice = { level: 'error', message: t.error.editorFailed };
+    return false;
+  }
+}
+
+function applyEditing(): void {
+  const { mode } = viewStore;
+  void setEditScopeLazily(EDIT_SCOPES[mode]);
+  void setSplitSyncLazily(mode === 'split');
+}
+
+function chosenMode(): ViewMode {
+  return pending ?? viewStore.mode;
+}
+
 export async function toggleSplit(): Promise<void> {
-  await setMode(viewStore.mode === 'split' ? 'edit' : 'split');
+  await setMode(chosenMode() === 'split' ? 'edit' : 'split');
 }
 
 export async function cycleMode(): Promise<void> {
-  const at = CYCLE.indexOf(viewStore.mode);
+  const at = CYCLE.indexOf(chosenMode());
   const next = CYCLE[(at + 1) % CYCLE.length] ?? 'preview';
   await setMode(next);
 }
 
 export async function togglePreview(): Promise<void> {
-  await setMode(viewStore.mode === 'preview' ? lastEditingMode : 'preview');
+  await setMode(chosenMode() === 'preview' ? lastEditingMode : 'preview');
 }
 
 function applyModeAttribute(mode: ViewMode): void {
@@ -84,10 +126,6 @@ function applyModeAttribute(mode: ViewMode): void {
 
 export function isPreviewVisible(mode: ViewMode): boolean {
   return mode !== 'edit';
-}
-
-export function isEditorVisible(mode: ViewMode): boolean {
-  return mode !== 'preview';
 }
 
 /** NOTE: 属性の変更直後はレイアウトが確定していないため、次のフレームで設定し直す。 */
@@ -105,5 +143,6 @@ function restorePreviewScroll(): void {
 }
 
 export function resetMode(): void {
+  pending = null;
   lastEditingMode = 'edit';
 }

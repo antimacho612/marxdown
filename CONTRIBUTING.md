@@ -105,8 +105,11 @@ main へのマージで `.github/workflows/pages.yml` が公開する。
 pnpm check            # eslint + prettier --check + tsc --noEmit + svelte-check
 pnpm fix              # eslint --fix + prettier --write
 pnpm test             # Vitest
+pnpm test:browser     # レイアウトや IME に依存するテスト。インストール済みの Chrome で動く
 pnpm size             # バンドル予算のチェック
 ```
+
+Chrome が既定の場所に無いときは、環境変数 `CHROME_PATH` に実行ファイルのパスを指定する。
 
 `tsc` は `.svelte` を読まないので、型チェックは `svelte-check` と 2 本立てになっている。
 

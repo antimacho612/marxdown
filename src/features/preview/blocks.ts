@@ -13,6 +13,15 @@ interface Placed {
   head: ChildNode;
 }
 
+/** 描画したブロックの代わりに表示する要素。描画し直しても同じ場所に残す（ADR-0030）。 */
+export interface Held {
+  element: HTMLElement;
+  /** 代わりに表示する行の範囲。0 始まりで、`end` の行を含む。 */
+  lines: () => { start: number; end: number };
+  /** 置き場所が無くなる直前に呼ぶ。呼ばれた側は `element` を別の場所へ移す。 */
+  onEvicted: () => void;
+}
+
 /** 描画したブロックと DOM の対応を持ち、変わったブロックだけを差し替える。 */
 export class BlockView {
   readonly container: HTMLElement;
@@ -20,12 +29,32 @@ export class BlockView {
   #placed: Placed[] = [];
   #frontMatter: { html: string; element: Element | null } | null = null;
   #running: object | null = null;
+  #held: Held | null = null;
+  #covered: Element[] = [];
 
   constructor(container: HTMLElement) {
     this.container = container;
   }
 
+  /** 描画したブロックが無ければ `false` を返す。 */
+  hold(held: Held): boolean {
+    this.release();
+    if (this.#content === null) return false;
+    this.#held = held;
+    this.#settle();
+    return true;
+  }
+
+  /** `element` は移動しない。 */
+  release(): void {
+    this.#held = null;
+    for (const element of this.#covered) element.removeAttribute(COVERED);
+    this.#covered = [];
+  }
+
   clear(): void {
+    this.#held?.onEvicted();
+    this.release();
     this.#running = null;
     this.#content = null;
     this.#placed = [];
@@ -54,12 +83,61 @@ export class BlockView {
     const patched = this.#tryPatch(blocks);
     if (!patched) {
       const { scrollTop } = this.container;
-      this.clear();
+      this.#empty();
       this.#append(blocks);
       if (this.container.scrollTop !== scrollTop) this.container.scrollTop = scrollTop;
     }
+    this.#settle();
     this.#syncFrontMatter(frontMatterHtml);
     return patched ? 'patched' : 'repainted';
+  }
+
+  /** NOTE: 代わりに表示する要素は、DOM から外すとフォーカスと変換中の文字を失うため残す。 */
+  #empty(): void {
+    const held = this.#held?.element;
+    if (!held) {
+      this.clear();
+      return;
+    }
+    while (held.previousSibling) held.previousSibling.remove();
+    while (held.nextSibling) held.nextSibling.remove();
+    this.#placed = [];
+  }
+
+  /** 範囲の中のブロックを隠し、`element` をその位置に合わせる。`element` は動かさず、間にあるノードを動かす。 */
+  #settle(): void {
+    const held = this.#held;
+    const content = this.#content;
+    if (held === null || content === null) return;
+
+    const { start, end } = held.lines();
+    for (const element of this.#covered) element.removeAttribute(COVERED);
+    this.#covered = [];
+    let target: ChildNode | null = null;
+    for (const [index, { blocks, head }] of this.#placed.entries()) {
+      const line = lineOf(blocks);
+      if (line === null || line < start) continue;
+      target ??= head;
+      if (line > end) break;
+      for (const node of this.#nodesOf(index)) if (node instanceof Element) this.#covered.push(node);
+    }
+    for (const element of this.#covered) element.setAttribute(COVERED, '');
+
+    const { element } = held;
+    if (element.parentNode !== content) {
+      if (target === null) content.append(element);
+      else target.before(element);
+      return;
+    }
+    const follows =
+      target === null || (element.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    if (follows) {
+      while (element.nextSibling !== target && element.nextSibling !== null) element.before(element.nextSibling);
+      return;
+    }
+    const between: ChildNode[] = [];
+    for (let node = target; node !== null && node !== element; node = node.nextSibling) between.push(node);
+    element.after(...between);
   }
 
   #append(blocks: readonly string[]): void {
@@ -91,6 +169,7 @@ export class BlockView {
           this.#append(blocks.slice(at, at + CHUNK_BLOCKS));
           at += CHUNK_BLOCKS;
         } while (at < blocks.length && (deadline.timeRemaining() > 4 || deadline.didTimeout));
+        this.#settle();
 
         if (at < blocks.length) {
           requestIdle(step);
@@ -142,7 +221,7 @@ export class BlockView {
     const end = this.#placed[index + 1]?.head ?? null;
     const nodes: ChildNode[] = [];
     for (let node = this.#placed[index]?.head ?? null; node !== null && node !== end; node = node.nextSibling) {
-      nodes.push(node);
+      if (node !== this.#held?.element) nodes.push(node);
     }
     return nodes;
   }
@@ -184,8 +263,18 @@ export class BlockView {
   }
 }
 
+const COVERED = 'data-mx-covered';
+
 const LINE_ATTR = /(\sdata-line=")(\d+)"/g;
 const HEAD_LINE = /\sdata-line="(\d+)"/;
+
+function lineOf(blocks: readonly string[]): number | null {
+  for (const block of blocks) {
+    const line = HEAD_LINE.exec(block)?.[1];
+    if (line !== undefined) return Number(line);
+  }
+  return null;
+}
 
 function withoutLines(html: string): string {
   return html.replaceAll(LINE_ATTR, '$1"');
