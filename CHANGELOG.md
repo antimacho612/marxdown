@@ -7,6 +7,8 @@ Marxdown の利用者に見える変更を記録する。
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
 ### 追加
 
 - ファイルがほかのアプリで書き換えられて読み直したとき、プレビューの変わったブロックに背景色を付け、削除された場所を破線で示すようにした。印は自分で消すまで残る。ステータスバーの「変更 3か所」か `Alt+F5` / `Shift+Alt+F5` で順に移動できる。設定 `preview.highlightChanges` で OFF にできる
@@ -115,7 +117,8 @@ Marxdown の利用者に見える変更を記録する。
 - 自動更新。起動時とウィンドウを前面に出したときに（1 日 1 回まで）新しい版を確認し、通知バーから更新できる。設定 `update.autoCheck` で止められる
 - メニューの「ヘルプ」。不具合の報告（バージョンと OS を入力済みの Issue フォームを開く）・機能の提案・更新の確認・ライセンスの表示・「Marxdown について」
 
-[Unreleased]: https://github.com/antimacho612/marxdown/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/antimacho612/marxdown/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/antimacho612/marxdown/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/antimacho612/marxdown/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/antimacho612/marxdown/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/antimacho612/marxdown/compare/v0.2.0...v0.3.0
