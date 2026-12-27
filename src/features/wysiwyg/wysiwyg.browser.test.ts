@@ -245,11 +245,13 @@ describe('文書を描画し終える前の操作', () => {
     const last = head.trim().split('\n\n').length - 1;
     expect(last).toBeLessThan(11_999);
     const opening = open(text);
-    await expect.poll(() => blockOf(`段落 ${last} の`)).toBeTruthy();
+    // 数千ブロックを空き時間に描画するため、CPU の負荷が高いと既定の 1 秒では終わらない。
+    const slow = { timeout: 20_000, interval: 50 };
+    await expect.poll(() => preview.textContent, slow).toContain(`段落 ${last} の`);
     clickText(`段落 ${last} の`);
     await opening;
-    await expect.poll(editing).toBe(`${last * 2 + 1}-${last * 2 + 1}@${last * 2 + 1}:1`);
-  });
+    await expect.poll(editing, slow).toBe(`${last * 2 + 1}-${last * 2 + 1}@${last * 2 + 1}:1`);
+  }, 60_000);
 });
 
 describe('キーでブロックの間を移る', () => {
