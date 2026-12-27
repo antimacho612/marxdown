@@ -199,7 +199,7 @@ export type UpdateInfo = { version: string, notesUrl: string, };
 
 export type UserTheme = { id: string, declarations: string, };
 
-export type ViewMode = "preview" | "edit" | "split";
+export type ViewMode = "preview" | "edit" | "split" | "wysiwyg";
 
 export type WindowRole = "main" | "satellite";
 

@@ -10,7 +10,15 @@ import {
 } from '@/features/explorer';
 import { exportLazily } from '@/features/export';
 import { runHelpLazily } from '@/features/help';
-import { cycleMode, find, setMode, togglePreview, toggleSplit } from '@/features/mode';
+import {
+  cycleMode,
+  find,
+  leaveWysiwyg,
+  startWriting,
+  togglePreview,
+  toggleSplit,
+  toggleWysiwyg,
+} from '@/features/mode';
 import { openJumpLazily, showOutline } from '@/features/outline';
 import { openPaletteLazily, openQuickOpenLazily } from '@/features/palette';
 import { toggleLeftPane, toggleRightPane } from '@/features/panes';
@@ -121,6 +129,7 @@ const COMMANDS = {
 
   'view.togglePreview': { keys: ['Ctrl+Shift+V'], run: () => void togglePreview(), isListed: hasDocument },
   'view.toggleSplit': { keys: ['Ctrl+\\'], run: () => void toggleSplit(), isListed: hasDocument },
+  'view.toggleWysiwyg': { run: () => void toggleWysiwyg(), isListed: hasDocument },
   'view.cycleMode': { keys: ['Ctrl+Shift+M'], run: () => void cycleMode() },
 
   'view.toggleScrollSync': {
@@ -132,7 +141,7 @@ const COMMANDS = {
   // NOTE: `Ctrl+H` は Preview では何もしないが、WebView の既定動作を止めるために登録する。
   'find.replace': {
     keys: ['Ctrl+H'],
-    run: () => void find.openReplace(),
+    run: () => void replaceInEditor(),
     isListed: () => hasDocument() && viewStore.mode !== 'preview',
   },
 
@@ -147,7 +156,7 @@ const COMMANDS = {
 
   'editor.gotoLine': {
     keys: ['Ctrl+G'],
-    run: () => void gotoLineLazily(),
+    run: () => void gotoLineInEditor(),
     isListed: () => hasDocument() && viewStore.mode !== 'preview',
   },
 
@@ -208,7 +217,17 @@ export function installCommands(): () => void {
 }
 
 async function newUntitled(): Promise<void> {
-  if (await workspace.openUntitled()) await setMode('edit');
+  if (await workspace.openUntitled()) await startWriting();
+}
+
+async function replaceInEditor(): Promise<void> {
+  await leaveWysiwyg();
+  await find.openReplace();
+}
+
+async function gotoLineInEditor(): Promise<void> {
+  await leaveWysiwyg();
+  await gotoLineLazily();
 }
 
 async function closeCurrentTab(): Promise<void> {

@@ -7,7 +7,7 @@ const BLOCK_OPEN_RULES = [
   'bullet_list_open',
   'ordered_list_open',
   'list_item_open',
-  'table_open',
+  'dl_open',
   'hr',
   'html_block',
 ] as const;
@@ -22,6 +22,8 @@ const RAW_OPEN_RULES = [
   ['alert_open', '<div'],
   ['math_block', '<div'],
   ['mermaid_block', '<div'],
+  // `table.ts` が包む `<div>` に付け、表を 1 つのブロックとして扱えるようにする。
+  ['table_open', '<div'],
 ] as const;
 
 export function lineMapPlugin(md: MarkdownIt): void {

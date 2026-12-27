@@ -1,0 +1,1 @@
+export { wysiwyg } from './wysiwyg';

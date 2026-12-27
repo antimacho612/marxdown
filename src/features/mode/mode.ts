@@ -5,6 +5,7 @@
 import { mountEditorLazily, setEditScopeLazily, setSplitSyncLazily, type EditScope } from '@/features/editor';
 import { viewStore } from '@/features/view';
 import { liveRender, scrollTopOf, shown, type StoredMeta } from '@/features/workspace';
+import { wysiwyg } from '@/features/wysiwyg';
 import { t } from '@/i18n';
 import { noticeStore } from '@/lib/notices.svelte';
 import { previewElement } from '@/lib/preview-element';
@@ -18,13 +19,14 @@ const EDIT_SCOPES: Record<ViewMode, EditScope> = {
   preview: { kind: 'none' },
   edit: { kind: 'document' },
   split: { kind: 'document' },
+  // ブロックを選ぶまでは、どこも編集しない。
+  wysiwyg: { kind: 'none' },
 };
 
 /** 選ばれてからエディターの読み込みが終わるまでの間、切り替え先を持つ。 */
 let pending: ViewMode | null = null;
 
-/** TODO: WYSIWYG（F-MODE-04）を実装したら要素を追加する。 */
-const CYCLE: ViewMode[] = ['preview', 'edit', 'split'];
+const CYCLE: ViewMode[] = ['preview', 'edit', 'split', 'wysiwyg'];
 
 /** TODO: ファイル単位の記憶（F-MODE-08）と設定キー `defaultMode` は未実装である。 */
 export function decideInitialMode(bootstrap: Bootstrap | null, meta: StoredMeta | null): ViewMode {
@@ -42,7 +44,7 @@ export function initMode(mode: ViewMode): void {
 
 /** 起動時のモードで使うエディターを読み込む。読み込めなければ Preview に切り替える。 */
 export async function mountInitialEditor(): Promise<void> {
-  if (await mountEditor()) applyEditing();
+  if (await mountEditor()) applyEditing(false);
   else await setMode('preview');
 }
 
@@ -64,6 +66,7 @@ export async function setMode(mode: ViewMode): Promise<void> {
   }
 
   // NOTE: モードで判定すると、Preview と Split の間の移動でも検索が閉じ、スクロール位置が保存される。
+  const wasEditingDocument = EDIT_SCOPES[viewStore.mode].kind === 'document';
   const wasVisible = isPreviewVisible(viewStore.mode);
   const willBeVisible = isPreviewVisible(mode);
 
@@ -79,13 +82,13 @@ export async function setMode(mode: ViewMode): Promise<void> {
 
   if (!wasVisible && willBeVisible) restorePreviewScroll();
 
-  applyEditing();
-
   // NOTE: Edit の間はプレビューを描画していないため、ここで描画する。
   if (!wasVisible && willBeVisible) {
     liveRender.cancel();
     void liveRender.renderNow();
   }
+
+  applyEditing(wasEditingDocument);
 }
 
 async function mountEditor(): Promise<boolean> {
@@ -98,10 +101,29 @@ async function mountEditor(): Promise<boolean> {
   }
 }
 
-function applyEditing(): void {
+function applyEditing(resume: boolean): void {
   const { mode } = viewStore;
-  void setEditScopeLazily(EDIT_SCOPES[mode]);
+  wysiwyg.stop();
+  void setEditScopeLazily(EDIT_SCOPES[mode]).then(() => {
+    if (mode === 'wysiwyg' && viewStore.mode === mode) return wysiwyg.start(resume);
+    return undefined;
+  });
   void setSplitSyncLazily(mode === 'split');
+}
+
+/** 新しい文書を書き始められる状態にする。 */
+export async function startWriting(): Promise<void> {
+  if (viewStore.mode === 'wysiwyg') await wysiwyg.resume();
+  else await setMode('edit');
+}
+
+/** 文書全体を表示しないと使えない操作のために、WYSIWYG から Edit に切り替える。 */
+export async function leaveWysiwyg(): Promise<void> {
+  if (viewStore.mode === 'wysiwyg') await setMode('edit');
+}
+
+export async function toggleWysiwyg(): Promise<void> {
+  await setMode(chosenMode() === 'wysiwyg' ? 'preview' : 'wysiwyg');
 }
 
 function chosenMode(): ViewMode {

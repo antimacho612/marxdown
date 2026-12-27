@@ -36,7 +36,7 @@ Windows 11 には標準で入っています。
 marxdown README.md                 # ファイルを開く
 marxdown README.md CHANGELOG.md    # 複数のファイルをまとめて開く
 marxdown docs/                     # フォルダーを開く
-marxdown -m split notes.md         # 表示モードを指定して開く: preview | edit | split
+marxdown -m split notes.md         # 表示モードを指定して開く: preview | edit | split | wysiwyg
 llm "設計案を出して" | marxdown -   # 標準入力の内容を無題の文書として開く
 ```
 
@@ -45,7 +45,7 @@ cmd.exe / PowerShell / Git Bash のどこから実行しても、プロンプト
 
 | オプション | 説明 |
 | --- | --- |
-| `-m`, `--mode <モード>` | 表示モードを指定して開く: `preview` / `edit` / `split` |
+| `-m`, `--mode <モード>` | 表示モードを指定して開く: `preview` / `edit` / `split` / `wysiwyg` |
 | `--background` | ウィンドウを表示せず、タスクトレイで起動する |
 | `-` | 標準入力の内容を無題の文書として開く |
 | `-h`, `--help` | ヘルプを表示する |
@@ -65,8 +65,9 @@ cmd.exe / PowerShell / Git Bash のどこから実行しても、プロンプト
 | Preview | 読むための表示。起動したときはこのモードです | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> で Edit と切り替え |
 | Edit | エディターだけを表示します | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> で Preview と切り替え |
 | Split | エディターとプレビューを左右に並べます。スクロールは左右で連動します | <kbd>Ctrl</kbd>+<kbd>\\</kbd> |
+| WYSIWYG | プレビューの中の段落や表をクリックすると、その部分だけがエディターに変わります | メニューかコマンドパレットの「WYSIWYG で編集する」、またはステータスバーのモード名から選びます |
 
-<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> を押すと、3 つのモードを順に切り替えます。
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> を押すと、4 つのモードを順に切り替えます。
 
 ## タスクトレイでの待機
 

@@ -64,11 +64,15 @@ export class LiveRenderer {
   }
 
   async latestOutline(): Promise<readonly OutlineItem[]> {
-    if (viewStore.mode === 'preview') return shown.outline;
+    if (viewStore.mode !== 'preview') await this.settle();
+    return shown.outline;
+  }
+
+  /** 呼ぶまでの編集を描画し終えるまで待つ。 */
+  async settle(): Promise<void> {
     this.cancel();
     if (this.#inflight) await this.#inflight;
     if (this.#outlineStale) await this.renderNow();
-    return shown.outline;
   }
 
   /** NOTE: 並行して実行すると、古い結果が後から届いて本文が前の状態に戻る。 */
@@ -83,7 +87,7 @@ export class LiveRenderer {
 
   #wantsRender(): boolean {
     const { mode } = viewStore;
-    if (mode === 'split') return true;
+    if (mode === 'split' || mode === 'wysiwyg') return true;
     return mode === 'edit' && this.outlineOnScreen;
   }
 

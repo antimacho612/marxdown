@@ -10,6 +10,13 @@ interface LineHider {
   setHiddenAreas: (ranges: monaco.IRange[], source: unknown) => void;
 }
 
+const FOLDING_ID = 'editor.contrib.folding';
+
+/** NOTE: `monaco.d.ts` は中身の型を公開していない。 */
+interface ContributionsState {
+  [FOLDING_ID]?: { collapsedRegions?: { startLineNumber: number; endLineNumber: number }[] };
+}
+
 type HistoryListener = (lines: { start: number; end: number }) => void;
 
 /** エディターが編集する範囲と、それに応じた置き場所と高さを受け持つ。 */
@@ -20,6 +27,13 @@ export class EditSurface {
   readonly #tracked: monaco.editor.IEditorDecorationsCollection;
   readonly #historyListeners = new Set<HistoryListener>();
   #kind: EditScope['kind'] = 'none';
+  /**
+   * NOTE: 行を隠してオプションを変え終える前に高さを合わせると、文書のすべての行が描画される。
+   * 末尾の先までスクロールする設定では、高さと内容の高さが互いに増え続ける。
+   */
+  #isReady = false;
+  /** 1 ブロックの範囲に入る前の折りたたみ。文書全体に戻すときに使う。 */
+  #folded: ContributionsState | null = null;
 
   constructor(editor: monaco.editor.IStandaloneCodeEditor, host: HTMLElement) {
     this.#editor = editor;
@@ -46,10 +60,15 @@ export class EditSurface {
 
   /** `block` は、プレビューに置き場所があるときだけ適用する。無ければ範囲を外し、`none` を返す。 */
   show(scope: EditScope): EditScope {
-    this.release();
-    this.#kind = scope.kind;
-    if (scope.kind === 'block') this.#enter(scope);
-    else if (scope.kind === 'document') this.#layoutNextFrame();
+    if (scope.kind === 'block') {
+      this.#folded ??= this.#editor.saveViewState()?.contributionsState ?? null;
+      this.#kind = scope.kind;
+      this.#enter(scope);
+    } else {
+      this.#leaveBlock();
+      this.#kind = scope.kind;
+      if (scope.kind === 'document') this.#layoutNextFrame(this.#restoreFolding());
+    }
     return this.scope;
   }
 
@@ -62,16 +81,44 @@ export class EditSurface {
       : { kind: 'block', start: range.startLineNumber, end: range.endLineNumber };
   }
 
-  /** 1 ブロックの範囲を外し、元の場所へ戻す。ほかの範囲では何もしない。 */
+  /** 1 ブロックの範囲を外し、元の場所と折りたたみに戻す。 */
   release(): void {
+    this.#leaveBlock();
+    this.#restoreFolding();
+  }
+
+  #leaveBlock(): void {
     if (this.#kind !== 'block') return;
     this.#kind = 'none';
+    this.#isReady = false;
     this.#tracked.clear();
     previewSurface.release();
     this.#home.after(this.#host);
     this.#host.style.height = '';
     this.#setHidden([]);
     this.applyOptions();
+  }
+
+  /**
+   * 1 ブロックの範囲に入ったことがあれば `true` を返す。
+   * NOTE: カーソルのある範囲を折りたたむと Monaco がカーソルを移動させるため、その範囲は開いたままにする。
+   */
+  #restoreFolding(): boolean {
+    const folded = this.#folded;
+    this.#folded = null;
+    const current = this.#editor.saveViewState();
+    const line = this.#editor.getPosition()?.lineNumber;
+    if (folded === null || current === null || line === undefined) return false;
+
+    const folding = folded[FOLDING_ID];
+    const collapsedRegions = folding?.collapsedRegions?.filter(
+      ({ startLineNumber, endLineNumber }) => line <= startLineNumber || line > endLineNumber,
+    );
+    this.#editor.restoreViewState({
+      ...current,
+      contributionsState: { ...current.contributionsState, [FOLDING_ID]: { ...folding, collapsedRegions } },
+    });
+    return true;
   }
 
   /** 範囲の外の行が、元に戻す操作かやり直しで変わったときに呼ぶ。 */
@@ -88,7 +135,7 @@ export class EditSurface {
   #enter({ start, end }: BlockScope): void {
     const model = this.#editor.getModel();
     if (model === null) {
-      this.#kind = 'none';
+      this.#leaveBlock();
       return;
     }
 
@@ -106,16 +153,18 @@ export class EditSurface {
         return { start: startLineNumber - 1, end: endLineNumber - 1 };
       },
       onEvicted: () => {
-        this.release();
+        this.#leaveBlock();
       },
     });
     if (!held) {
-      this.release();
+      this.#leaveBlock();
       return;
     }
 
-    this.applyOptions();
     this.#hideOutside(range);
+    // 別のブロックから移ってきたときは、既に適用してある。
+    if (!this.#isReady) this.applyOptions();
+    this.#isReady = true;
     if (!range.containsPosition(this.#editor.getPosition() ?? { lineNumber: 0, column: 0 })) {
       this.#editor.setPosition(range.getStartPosition());
     }
@@ -140,7 +189,7 @@ export class EditSurface {
   }
 
   #fit(): void {
-    if (this.#kind !== 'block') return;
+    if (this.#kind !== 'block' || !this.#isReady) return;
     const height = this.#editor.getContentHeight();
     this.#host.style.height = `${height}px`;
     this.#editor.layout({ width: this.#host.clientWidth, height });
@@ -150,9 +199,12 @@ export class EditSurface {
    * NOTE: `automaticLayout` は非表示の間は動作しない（ADR-0009）。
    * 属性の設定直後はレイアウトが確定していないため、次のフレームで測る。
    */
-  #layoutNextFrame(): void {
+  #layoutNextFrame(revealsCursor: boolean): void {
     requestAnimationFrame(() => {
-      if (this.#kind === 'document') this.#editor.layout();
+      if (this.#kind !== 'document') return;
+      this.#editor.layout();
+      const position = this.#editor.getPosition();
+      if (revealsCursor && position) this.#editor.revealPositionInCenterIfOutsideViewport(position);
     });
   }
 

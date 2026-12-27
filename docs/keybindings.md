@@ -33,7 +33,7 @@ Marxdown のショートカットの一覧です。
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> | 次 / 前のタブ |
 | <kbd>Ctrl</kbd>+<kbd>1</kbd>〜<kbd>9</kbd> | n 番目のタブ |
 | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> | リンクをたどる前 / 後の文書に戻る / 進む |
-| <kbd>Ctrl</kbd>+<kbd>G</kbd> | 指定した行へ移動する（Edit / Split のとき） |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | 指定した行へ移動する（Edit / Split のとき。WYSIWYG では Edit に切り替わります） |
 | <kbd>Shift</kbd>+クリック | ファイル一覧の項目や相対リンクを、別のウィンドウで開く |
 
 ## 表示
@@ -54,8 +54,25 @@ Marxdown のショートカットの一覧です。
 | キー | 動作 |
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> | 検索。Split では、フォーカスのある側（エディターかプレビュー）を検索します |
-| <kbd>Ctrl</kbd>+<kbd>H</kbd> | 置換（Edit / Split のとき） |
+| <kbd>Ctrl</kbd>+<kbd>H</kbd> | 置換（Edit / Split のとき。WYSIWYG では Edit に切り替わります） |
 | <kbd>F3</kbd> / <kbd>Shift</kbd>+<kbd>F3</kbd> | 次 / 前の一致へ |
+
+## WYSIWYG
+
+プレビューの中の段落・見出し・リスト・表・コードブロックなどを、1 つずつエディターに変えて編集します。
+
+| キー | 動作 |
+| --- | --- |
+| クリック | クリックした部分を編集する |
+| <kbd>Ctrl</kbd>+クリック | リンクを開く |
+| <kbd>Shift</kbd>+クリック | クリックした部分まで選択を広げる |
+| <kbd>Escape</kbd> | 編集を終えて、プレビューの表示に戻す |
+| <kbd>Enter</kbd> | 編集を終えた部分をもう一度編集する（編集していないとき） |
+| <kbd>↑</kbd> / <kbd>↓</kbd> / <kbd>←</kbd> / <kbd>→</kbd> | 端まで来ると、前 / 次の部分に移る |
+| <kbd>Shift</kbd>+矢印キー | 端まで来ると、前 / 次の部分まで選択を広げる |
+| <kbd>Backspace</kbd> / <kbd>Delete</kbd> | 先頭 / 末尾で押すと、前 / 次の部分も一緒に表示する。もう一度押すと、つながる |
+| <kbd>Ctrl</kbd>+<kbd>A</kbd> | 文書全体を選ぶ |
+| <kbd>Ctrl</kbd>+<kbd>Home</kbd> / <kbd>Ctrl</kbd>+<kbd>End</kbd> | 文書の先頭 / 末尾を編集する |
 
 ## Markdown の書式（エディター）
 

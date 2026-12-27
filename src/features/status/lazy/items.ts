@@ -14,8 +14,7 @@ export interface StatusMenuItem {
   run: () => void;
 }
 
-/** TODO: WYSIWYG（F-MODE-04）を実装したら追加する。 */
-const MODES: readonly ViewMode[] = ['preview', 'edit', 'split'];
+const MODES: readonly ViewMode[] = ['preview', 'edit', 'split', 'wysiwyg'];
 
 /** 浮動小数の丸めで `0.67` が一致しないことがある。 */
 const ZOOM_EPSILON = 1e-6;

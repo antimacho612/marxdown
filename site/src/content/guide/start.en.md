@@ -36,7 +36,7 @@ Updates keep your previous choice.
 marxdown README.md                 # Open a file
 marxdown README.md CHANGELOG.md    # Open several files at once
 marxdown docs/                     # Open a folder
-marxdown -m split notes.md         # Open in a view mode: preview | edit | split
+marxdown -m split notes.md         # Open in a view mode: preview | edit | split | wysiwyg
 llm "Draft a design" | marxdown -  # Open standard input as an untitled document
 ```
 
@@ -45,7 +45,7 @@ From the second time on, files open as tabs in the running window.
 
 | Option | Description |
 | --- | --- |
-| `-m`, `--mode <mode>` | Open in the given view mode: `preview` / `edit` / `split` |
+| `-m`, `--mode <mode>` | Open in the given view mode: `preview` / `edit` / `split` / `wysiwyg` |
 | `--background` | Start in the system tray without showing a window |
 | `-` | Open standard input as an untitled document |
 | `-h`, `--help` | Show the help |
@@ -65,8 +65,9 @@ To keep it, save it with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> (Save As)
 | Preview | The view for reading. Marxdown starts in this mode | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> switches to Edit |
 | Edit | Only the editor | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> switches to Preview |
 | Split | The editor and preview side by side, scrolling together | <kbd>Ctrl</kbd>+<kbd>\\</kbd> |
+| WYSIWYG | The preview, where clicking a paragraph or a table turns only that part into an editor | Choose “Edit in WYSIWYG” from the menu or the Command Palette, or click the mode name in the status bar |
 
-<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> cycles through the three modes.
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> cycles through the four modes.
 
 ## Waiting in the system tray
 

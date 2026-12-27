@@ -19,6 +19,8 @@ vi.mock('@/features/editor', () => ({
   setSplitSyncLazily: (on: boolean) => setSplitSyncLazily(on),
 }));
 
+vi.mock('@/features/wysiwyg', () => ({ wysiwyg: { start: () => Promise.resolve(), stop: () => {} } }));
+
 const { cycleMode, decideInitialMode, initMode, mountInitialEditor, setMode, togglePreview, toggleSplit } =
   await import('./mode');
 
@@ -105,6 +107,9 @@ describe('モードの適用', () => {
     await setMode('split');
     expect(setEditScopeLazily).toHaveBeenLastCalledWith({ kind: 'document' });
 
+    await setMode('wysiwyg');
+    expect(setEditScopeLazily).toHaveBeenLastCalledWith({ kind: 'none' });
+
     await setMode('preview');
     expect(setEditScopeLazily).toHaveBeenLastCalledWith({ kind: 'none' });
   });
@@ -177,6 +182,8 @@ describe('Split (F-MODE-03)', () => {
     expect(viewStore.mode).toBe('edit');
     await cycleMode();
     expect(viewStore.mode).toBe('split');
+    await cycleMode();
+    expect(viewStore.mode).toBe('wysiwyg');
     await cycleMode();
     expect(viewStore.mode).toBe('preview');
   });

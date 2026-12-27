@@ -3,7 +3,7 @@ import { previewElement } from '@/lib/preview-element';
 import type { ParseResult } from '@/markdown/protocol';
 
 import { scrollToAnchor } from './anchor';
-import { BlockView, type Held } from './blocks';
+import { BlockView, type Held, type RenderedBlock } from './blocks';
 import { enhance, releasePreviewResources } from './enhance';
 import { loadMarp } from './marp';
 
@@ -27,6 +27,8 @@ export interface RenderOptions {
   baseDir: string;
   /** `replace` でだけ使う。 */
   landing?: Landing;
+  /** 文書の先頭だけを描画するときに指定する。残りは `extend` で描画する。 */
+  isPartial?: boolean;
 }
 
 export interface Rendered {
@@ -43,6 +45,9 @@ class PreviewSurface {
   #view: BlockView | null = null;
   #owner: object | null = null;
   #landing: Landing = {};
+  #isSlides = false;
+  /** 文書の全体を描画し終えるまでの間だけ持つ。 */
+  #unfinished: { promise: Promise<void>; resolve: () => void } | null = null;
   #current: object = {};
   readonly #listeners = new Set<() => void>();
 
@@ -57,7 +62,9 @@ class PreviewSurface {
     const { container } = view;
     const { mode, baseDir } = options;
     this.#owner = options.owner;
+    this.#isSlides = mountMarp !== null;
     if (mode === 'replace') this.#landing = options.landing ?? {};
+    if (mode !== 'patch') this.#beginWait();
 
     let notice: string | null = null;
     let rest: Promise<boolean> | null = null;
@@ -74,13 +81,13 @@ class PreviewSurface {
     const paintedAt = performance.now();
 
     if (mode === 'patch') {
-      this.#finish(container, baseDir);
+      this.#finish(container, options);
       return { paintedAt, notice, framed: Promise.resolve(), done: Promise.resolve(true) };
     }
 
     if (mode === 'replace' && this.#landing.scrollTop !== undefined) container.scrollTop = this.#landing.scrollTop;
     const framed = nextFrame();
-    return { paintedAt, notice, framed, done: this.#follow(own, container, baseDir, framed, rest) };
+    return { paintedAt, notice, framed, done: this.#follow(own, container, options, framed, rest) };
   }
 
   /** 描画しているのが `owner` でなければ `null` を返す。 */
@@ -97,9 +104,26 @@ class PreviewSurface {
     return () => this.#listeners.delete(listener);
   }
 
-  /** 描画したブロックの代わりに `held.element` を表示する。描画したブロックが無ければ `false` を返す。 */
+  /** スライドはブロックに分けて描画しないため、ブロックごとの操作ができない。 */
+  get isSlides(): boolean {
+    return this.#isSlides;
+  }
+
+  /** 文書の全体を描画し終えるまで待つ。 */
+  async whenComplete(): Promise<void> {
+    await this.#unfinished?.promise;
+  }
+
+  /** 描画したブロックを文書の順に返す。行番号は、最後に描画した時点のものである。 */
+  get blocks(): RenderedBlock[] {
+    return this.#view?.blocks ?? [];
+  }
+
+  /** ブロックの代わりに `held.element` を表示する。置き場所が無ければ `false` を返す。 */
   hold(held: Held): boolean {
-    return previewElement() !== null && this.#mount().hold(held);
+    if (this.#isSlides || previewElement() === null) return false;
+    this.#mount().hold(held);
+    return true;
   }
 
   release(): void {
@@ -110,8 +134,24 @@ class PreviewSurface {
     this.#current = {};
     this.#owner = null;
     this.#landing = {};
+    this.#isSlides = false;
+    this.#endWait();
     if (previewElement() !== null) this.#mount().clear();
     releasePreviewResources();
+  }
+
+  #beginWait(): void {
+    if (this.#unfinished !== null) return;
+    let resolve = (): void => {};
+    const promise = new Promise<void>((onResolve) => {
+      resolve = onResolve;
+    });
+    this.#unfinished = { promise, resolve };
+  }
+
+  #endWait(): void {
+    this.#unfinished?.resolve();
+    this.#unfinished = null;
   }
 
   #mount(): BlockView {
@@ -125,24 +165,25 @@ class PreviewSurface {
   async #follow(
     own: object,
     container: HTMLElement,
-    baseDir: string,
+    options: RenderOptions,
     framed: Promise<void>,
     rest: Promise<boolean> | null,
   ): Promise<boolean> {
     await framed;
     if (this.#current !== own) return false;
-    enhance(container, { baseDir });
+    enhance(container, { baseDir: options.baseDir });
     this.#land(container);
 
     if ((await rest) === false || this.#current !== own) return false;
-    this.#finish(container, baseDir);
+    this.#finish(container, options);
     return true;
   }
 
-  #finish(container: HTMLElement, baseDir: string): void {
+  #finish(container: HTMLElement, { baseDir, isPartial = false }: RenderOptions): void {
     enhance(container, { baseDir });
     this.#land(container);
     this.#landing = {};
+    if (!isPartial) this.#endWait();
     for (const listener of this.#listeners) listener();
   }
 

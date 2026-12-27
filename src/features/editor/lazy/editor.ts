@@ -238,6 +238,10 @@ function disposeTabModel(key: number): void {
   tabModels.delete(key);
 }
 
+export function mountedEditor(): monaco.editor.IStandaloneCodeEditor | null {
+  return editor;
+}
+
 export function isEditorMounted(): boolean {
   return editor !== null;
 }
@@ -272,7 +276,8 @@ export function gotoLine(): void {
 }
 
 export function formatTableAtCursor(): void {
-  if (!editor) return;
+  // WYSIWYG でどのブロックも編集していなければ、対象になるカーソルが画面に無い。
+  if (!editor || currentEditScope().kind === 'none') return;
   editor.focus();
   runEdit(editor, formatTable, 'markdown.table');
 }

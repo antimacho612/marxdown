@@ -33,7 +33,7 @@ To quit completely, press <kbd>Ctrl</kbd>+<kbd>Q</kbd>.
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> | Next / previous tab |
 | <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> | Nth tab |
 | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> | Go back / forward to the document before / after following a link |
-| <kbd>Ctrl</kbd>+<kbd>G</kbd> | Go to a line (in Edit / Split) |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | Go to a line (in Edit / Split; in WYSIWYG, switches to Edit) |
 | <kbd>Shift</kbd>+click | Open a file list item or a relative link in another window |
 
 ## View
@@ -54,8 +54,25 @@ To quit completely, press <kbd>Ctrl</kbd>+<kbd>Q</kbd>.
 | Keys | Action |
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> | Find. In Split, finds in the focused side (editor or preview) |
-| <kbd>Ctrl</kbd>+<kbd>H</kbd> | Replace (in Edit / Split) |
+| <kbd>Ctrl</kbd>+<kbd>H</kbd> | Replace (in Edit / Split; in WYSIWYG, switches to Edit) |
 | <kbd>F3</kbd> / <kbd>Shift</kbd>+<kbd>F3</kbd> | Next / previous match |
+
+## WYSIWYG
+
+Turns one part of the preview at a time (a paragraph, heading, list, table, or code block) into an editor.
+
+| Keys | Action |
+| --- | --- |
+| Click | Edit the part you clicked |
+| <kbd>Ctrl</kbd>+click | Open a link |
+| <kbd>Shift</kbd>+click | Extend the selection to the part you clicked |
+| <kbd>Escape</kbd> | Finish editing and show the preview again |
+| <kbd>Enter</kbd> | Edit the last part again (when you are not editing) |
+| <kbd>↑</kbd> / <kbd>↓</kbd> / <kbd>←</kbd> / <kbd>→</kbd> | At the edge, move to the previous / next part |
+| <kbd>Shift</kbd>+arrow keys | At the edge, extend the selection into the previous / next part |
+| <kbd>Backspace</kbd> / <kbd>Delete</kbd> | At the start / end, show the previous / next part as well. Press again to join them |
+| <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole document |
+| <kbd>Ctrl</kbd>+<kbd>Home</kbd> / <kbd>Ctrl</kbd>+<kbd>End</kbd> | Edit the start / end of the document |
 
 ## Markdown formatting (editor)
 

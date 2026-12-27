@@ -153,7 +153,7 @@ function findRanges(container: HTMLElement, query: string): { ranges: Range[]; t
       if ((node.textContent ?? '') === '') return NodeFilter.FILTER_REJECT;
       const parent = node.parentElement;
       if (!parent) return NodeFilter.FILTER_REJECT;
-      if (parent.closest('.mx-search')) return NodeFilter.FILTER_REJECT;
+      if (parent.closest('.mx-search, .mx-editor, [data-mx-covered]')) return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
     },
   });

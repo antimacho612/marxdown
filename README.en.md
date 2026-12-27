@@ -103,6 +103,7 @@ And because AI output is Markdown you didn't write yourself, Marxdown never runs
 ### Edit when you need to
 
 - **One key from reading to writing.** Switch between Preview, Edit, and Split
+- **Fix it where you read it.** In WYSIWYG, click a paragraph or a table and only that part turns into an editor
 - **Saving changes only what you changed.** Line endings, the BOM, and the final newline stay as they were when opened
 - **Stays in sync.** When another app (or your AI agent) rewrites the file, Marxdown reloads it
 
@@ -148,7 +149,7 @@ Every tool below is good at what it was built for. This table is about what each
 | --- | --- | --- | --- | --- |
 | Built around | Reading Markdown files, with light editing | Writing and debugging code | Writing Markdown (WYSIWYG) | A personal knowledge base of linked notes |
 | Opens a single file as is | ✓ | ✓ | ✓ | Files live in a vault |
-| Editing style | Source editor (Monaco) with Preview / Split | Source editor with a preview pane | WYSIWYG | Live Preview, source, and Reading view |
+| Editing style | Source editor (Monaco) with Preview / Split, plus WYSIWYG by paragraph or table | Source editor with a preview pane | WYSIWYG | Live Preview, source, and Reading view |
 | Platforms | Windows (macOS and Linux in preview) | Windows, macOS, Linux | Windows, macOS, Linux | Windows, macOS, Linux, mobile |
 | Price | Free, open source (MIT) | Free | Paid (one-time license, free trial) | Free (commercial license optional) |
 
@@ -271,7 +272,7 @@ Known limitations:
 marxdown README.md                 # Open a file
 marxdown README.md CHANGELOG.md    # Open several files as tabs
 marxdown docs/                     # Open a folder with a file list
-marxdown -m split notes.md         # Open in a view mode: preview | edit | split
+marxdown -m split notes.md         # Open in a view mode: preview | edit | split | wysiwyg
 llm "Draft a design" | marxdown -  # Open standard input as an untitled document
 marxdown --help
 ```

@@ -85,6 +85,7 @@ export const ja = {
     toPreview: 'プレビューに戻る',
     toSplit: '左右に並べる',
     fromSplit: '左右に並べるのをやめる',
+    toWysiwyg: 'WYSIWYG で編集する',
     settings: '設定',
     recent: '最近開いたファイル',
     noRecent: 'まだ何も開いていません',
@@ -234,7 +235,8 @@ export const ja = {
   },
 
   status: {
-    mode: { preview: 'Preview', edit: 'Edit', split: 'Split' } as const,
+    mode: { preview: 'Preview', edit: 'Edit', split: 'Split', wysiwyg: 'WYSIWYG' } as const,
+    slidesNotEditable: 'スライドは WYSIWYG では編集できません。Edit か Split を使ってください',
     chars: (n: number) => `${n.toLocaleString('ja-JP')} 文字`,
     readingTime: (minutes: number) => `読了 約 ${minutes} 分`,
     cursor: (line: number, column: number) => `Ln ${line}, Col ${column}`,
