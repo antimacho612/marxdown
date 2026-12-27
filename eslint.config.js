@@ -29,6 +29,7 @@ const UNICORN_NOT_ENFORCED_BEFORE = [
   'no-computed-property-existence-check',
   'no-declarations-before-early-exit',
   'no-immediate-mutation',
+  'no-magic-escape-sequences',
   'no-return-array-push',
   'no-top-level-assignment-in-function',
   'no-top-level-side-effects',

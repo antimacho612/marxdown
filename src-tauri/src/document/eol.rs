@@ -97,8 +97,9 @@ pub fn restore_from(text: &str, original: &str, eol: Eol) -> String {
     let old_lines: Vec<&str> = old.iter().map(|(line, _)| *line).collect();
     let new_lines: Vec<&str> = text.split('\n').collect();
     let mut ends = vec![eol.as_str(); new_lines.len()];
+    // NOTE: `Algorithm::Myers` は速さを優先し、変わっていない行を変更と見なすことがある。
     for op in capture_diff_slices_deadline(
-        Algorithm::Myers,
+        Algorithm::RawMyers,
         &old_lines,
         &new_lines,
         Some(Instant::now() + DIFF_TIMEOUT),

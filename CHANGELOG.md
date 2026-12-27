@@ -9,9 +9,14 @@ Marxdown の利用者に見える変更を記録する。
 
 ### 追加
 
+- 表示モード WYSIWYG。プレビューの中の段落や表をクリックすると、その部分だけがエディターに変わり、その場で編集できる。メニュー、コマンドパレット、`marxdown --mode wysiwyg` から選べる
+
+## [0.5.0] - 2026-12-27
+
+### 追加
+
 - エディターで検索したとき、一致した位置をスクロールバーに表示するようにした。設定 `editor.find.showMatchesInScrollbar` で OFF にできる
 - エディターで折り返した行の字下げを選ぶ設定 `editor.wrappingIndent`
-- 表示モード WYSIWYG。プレビューの中の段落や表をクリックすると、その部分だけがエディターに変わり、その場で編集できる。メニュー、コマンドパレット、`marxdown --mode wysiwyg` から選べる
 
 ### 変更
 
@@ -45,6 +50,10 @@ Marxdown の利用者に見える変更を記録する。
 - macOS で、最初の画面に出るショートカットキーが `Ctrl` と表示されていたのを、実際に押す `⌘` の表示に直した
 - パレットの読み込み中に別のパレットのキーを押すと、前に選んだほうが開くことがあった不具合を修正した
 - タブを切り替えたとき、ステータスバーのカーソル位置が前のタブの値のまま残ることがあった不具合を修正した
+
+### セキュリティ
+
+- Marp のスライドの変換と Mermaid の図の描画に使う部品を、既知の脆弱性を修正した版に更新した
 
 ## [0.4.1] - 2026-11-08
 
@@ -111,7 +120,8 @@ Marxdown の利用者に見える変更を記録する。
 - 自動更新。起動時とウィンドウを前面に出したときに（1 日 1 回まで）新しい版を確認し、通知バーから更新できる。設定 `update.autoCheck` で止められる
 - メニューの「ヘルプ」。不具合の報告（バージョンと OS を入力済みの Issue フォームを開く）・機能の提案・更新の確認・ライセンスの表示・「Marxdown について」
 
-[Unreleased]: https://github.com/antimacho612/marxdown/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/antimacho612/marxdown/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/antimacho612/marxdown/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/antimacho612/marxdown/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/antimacho612/marxdown/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/antimacho612/marxdown/compare/v0.2.0...v0.3.0
