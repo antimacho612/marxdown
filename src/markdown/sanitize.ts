@@ -138,10 +138,7 @@ export function sanitize(html: string): string {
   return scopeStyles(DOMPurify.sanitize(html, CONFIG));
 }
 
-/**
- * NOTE: `foreignObject` は mXSS の経路になるため許可しない。
- * ラベルは Mermaid の `htmlLabels: false` で `<text>` に出力させる。
- */
+/** NOTE: `foreignObject` は mXSS の経路になるため許可しない。 */
 export function sanitizeSvg(svg: string): string {
   configure();
   return DOMPurify.sanitize(svg, {
