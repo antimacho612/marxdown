@@ -68,6 +68,10 @@ export const enSettings = {
     description:
       'Shows line breaks inside a paragraph as they are. When off, lines are joined until a blank line separates them.',
   },
+  highlightChanges: {
+    label: 'Change Marks',
+    description: 'Highlights the blocks that changed when a file edited by another app is reloaded.',
+  },
   frontMatter: {
     label: 'Front Matter',
     description: 'How the YAML fenced with --- at the top of a document is shown.',

@@ -70,6 +70,12 @@
     "gzip": true
   },
   {
+    "name": "changes (読み直しで変わった場所の印。外部の変更で読み直すまでロードしない)",
+    "path": ["dist/assets/changes-*.js"],
+    "limit": "3 KB",
+    "gzip": true
+  },
+  {
     "name": "export (PDF / HTML の書き出し。コマンドを実行するまでロードしない — F-VIEW-18)",
     "path": ["dist/assets/export-*.js"],
     "limit": "4 KB",

@@ -74,6 +74,10 @@ export const COMMAND_CATALOG: Record<ListedId, CommandEntry> = {
   'find.open': { label: () => (viewStore.mode === 'preview' ? t.menu.search : t.menu.find), keywords: 'find search' },
   'find.replace': { label: t.menu.replace, keywords: 'replace find search' },
 
+  'changes.next': { label: t.changes.next, keywords: 'next change highlight diff' },
+  'changes.previous': { label: t.changes.previous, keywords: 'previous prev change highlight diff' },
+  'changes.clear': { label: t.changes.clear, keywords: 'clear dismiss change highlight marks diff' },
+
   'preview.zoomIn': { label: t.menu.zoomIn, keywords: 'zoom in preview' },
   'preview.zoomOut': { label: t.menu.zoomOut, keywords: 'zoom out preview' },
   'preview.zoomReset': { label: t.menu.zoomReset, keywords: 'zoom reset preview' },

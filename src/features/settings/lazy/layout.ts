@@ -183,6 +183,13 @@ export function buildLayout() {
           description: tSettings.tableStyle.description,
           labels: tSettings.tableStyle.options,
         },
+        {
+          kind: 'field',
+          key: 'preview.highlightChanges',
+          widget: 'toggle',
+          label: tSettings.highlightChanges.label,
+          description: tSettings.highlightChanges.description,
+        },
         { kind: 'sample', sample: 'content' },
       ],
     },

@@ -1,3 +1,4 @@
+export { changeTracker } from './changes';
 export { closeDocument } from './close';
 export { DocumentSession, emptySession, type StoredMeta, type UnsavedState } from './document-session.svelte';
 export { ENCODINGS, reinterpret } from './encoding';

@@ -33,6 +33,7 @@ To quit completely, press <kbd>Ctrl</kbd>+<kbd>Q</kbd>.
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> | Next / previous tab |
 | <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> | Nth tab |
 | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> | Go back / forward to the document before / after following a link |
+| <kbd>Alt</kbd>+<kbd>F5</kbd> / <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F5</kbd> | Go to the next / previous place changed by a reload (except in Edit) |
 | <kbd>Ctrl</kbd>+<kbd>G</kbd> | Go to a line (in Edit / Split) |
 | <kbd>Shift</kbd>+click | Open a file list item or a relative link in another window |
 

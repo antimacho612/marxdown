@@ -19,6 +19,7 @@ import { openSettingsLazily } from '@/features/settings';
 import { checkForUpdatesLazily } from '@/features/update';
 import { isSatellite, viewStore } from '@/features/view';
 import {
+  changeTracker,
   moveCurrentTabToMainLazily,
   moveCurrentTabToSatellite,
   reloadCurrent,
@@ -35,6 +36,10 @@ import { getPlatform } from '@/platform';
 
 function hasDocument(): boolean {
   return shown.session.meta !== null;
+}
+
+function hasVisibleChanges(): boolean {
+  return shown.session.changes !== null && viewStore.mode !== 'edit';
 }
 
 function hasPanes(): boolean {
@@ -135,6 +140,10 @@ const COMMANDS = {
     run: () => void find.openReplace(),
     isListed: () => hasDocument() && viewStore.mode !== 'preview',
   },
+
+  'changes.next': { keys: ['Alt+F5'], run: () => changeTracker.jump(1), isListed: hasVisibleChanges },
+  'changes.previous': { keys: ['Shift+Alt+F5'], run: () => changeTracker.jump(-1), isListed: hasVisibleChanges },
+  'changes.clear': { run: () => changeTracker.clear(), isListed: () => shown.session.changes !== null },
 
   // NOTE: 既定動作を止めないと、WebView のズームと二重に適用される。
   'preview.zoomIn': { keys: ['Ctrl+='], run: () => void zoomIn(), isListed: hasDocument },

@@ -3,7 +3,10 @@
   import { viewStore } from '@/features/view';
   import { shown } from '@/features/workspace';
   import { t } from '@/i18n';
+  import CloseIcon from '@/lib/CloseIcon.svelte';
+  import { runCommand, shortcutOf, type CommandId } from '@/lib/commands';
   import { splitPath } from '@/lib/path';
+  import { formatShortcut } from '@/lib/shortcuts';
   import { statusMessage } from '@/lib/status-message.svelte';
 
   import StatusBarButton from './StatusBarButton.svelte';
@@ -13,6 +16,8 @@
   const message = $derived(statusMessage.current);
   const textStats = $derived(shown.textStats);
   const stats = $derived(shown.stats);
+
+  const changes = $derived(viewStore.mode === 'edit' ? null : shown.session.changes);
 
   const cursor = $derived(viewStore.mode === 'preview' ? null : shown.cursor);
 
@@ -25,6 +30,11 @@
     const { dir, name } = splitPath(full);
     return { dir, name: full.slice(dir.length, dir.length + 1) + name };
   });
+
+  function withShortcut(label: string, id: CommandId): string {
+    const shortcut = shortcutOf(id);
+    return shortcut === undefined ? label : `${label} (${formatShortcut(shortcut)})`;
+  }
 
   async function copyPath(): Promise<void> {
     const full = shown.session.meta?.path;
@@ -66,6 +76,17 @@
     >
       ⇄ {viewStore.scrollSync ? t.split.syncOn : t.split.syncOff}
     </StatusBarButton>
+  {/if}
+
+  {#if changes}
+    <span class="mx-statusbar__changes">
+      <StatusBarButton onclick={() => runCommand('changes.next')} title={withShortcut(t.changes.next, 'changes.next')}>
+        {t.changes.count(changes.count)}
+      </StatusBarButton>
+      <StatusBarButton onclick={() => runCommand('changes.clear')} title={t.changes.clear} aria-label={t.changes.clear}>
+        <CloseIcon />
+      </StatusBarButton>
+    </span>
   {/if}
 
   {#if path}
@@ -115,6 +136,12 @@
     .mx-statusbar__optional {
       display: none;
     }
+  }
+
+  .mx-statusbar__changes {
+    align-self: stretch;
+    display: flex;
+    flex: none;
   }
 
   .mx-statusbar :global(.mx-statusbar__path) {

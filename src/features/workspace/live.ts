@@ -111,8 +111,10 @@ export class LiveRenderer {
     // NOTE: パース中の打鍵を検出できるよう、本文を読む前に false にする。
     this.#outlineStale = false;
     try {
-      const parsed = await getParser().parse(getDocumentText(), getParseOptions());
+      const text = getDocumentText();
+      const parsed = await getParser().parse(text, getParseOptions());
       if (!isShown()) return;
+      session.seen.record({ text, blocks: parsed.blocks, byOthers: false });
       const parsedAt = this.observer ? performance.now() : 0;
 
       if (viewStore.mode !== 'edit') {

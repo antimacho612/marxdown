@@ -33,6 +33,7 @@ Marxdown のショートカットの一覧です。
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> | 次 / 前のタブ |
 | <kbd>Ctrl</kbd>+<kbd>1</kbd>〜<kbd>9</kbd> | n 番目のタブ |
 | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> | リンクをたどる前 / 後の文書に戻る / 進む |
+| <kbd>Alt</kbd>+<kbd>F5</kbd> / <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F5</kbd> | 読み直しで変わった次 / 前の場所へ移動する（Edit 以外のとき） |
 | <kbd>Ctrl</kbd>+<kbd>G</kbd> | 指定した行へ移動する（Edit / Split のとき） |
 | <kbd>Shift</kbd>+クリック | ファイル一覧の項目や相対リンクを、別のウィンドウで開く |
 

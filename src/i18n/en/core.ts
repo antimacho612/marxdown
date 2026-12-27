@@ -165,6 +165,15 @@ export const en = {
     ignoreAction: 'Ignore',
   },
 
+  changes: {
+    count: (n: number) => count(n, 'change', 'changes'),
+    position: (n: number, total: number) => `Change ${n} of ${total}`,
+    next: 'Go to Next Change',
+    previous: 'Go to Previous Change',
+    clear: 'Clear Change Marks',
+    removed: 'Content was removed here',
+  },
+
   save: {
     failed: 'Could not save',
     conflict: 'Could not save. The file was changed outside Marxdown',

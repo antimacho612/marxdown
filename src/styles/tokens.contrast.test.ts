@@ -3,6 +3,9 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import type { Preset } from '@/features/theme/lazy/preset';
+import { PRESETS } from '@/features/theme/lazy/presets';
+
 const SOURCE = readFileSync(fileURLToPath(new URL('./tokens.css', import.meta.url)), 'utf8');
 
 const TEXT_MIN = 4.5;
@@ -176,6 +179,45 @@ describe.each([
     const chip = mix(builtin, theme.get('bg')!, Number(CHIP) / 100);
     const ratio = contrast(builtin, chip);
     expect(ratio, `${builtin} on ${chip} = ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(TEXT_MIN);
+  });
+});
+
+const CHANGED_TINT = /--mx-changed-tint: light-dark\(rgb\(([\d ]+) \/ (\d+)%\), rgb\(([\d ]+) \/ (\d+)%\)\);/u.exec(
+  PREVIEW,
+);
+
+function changedTint(background: string, isDark: boolean): string {
+  expect(CHANGED_TINT, 'preview.css から印の背景の色を読めない').not.toBeNull();
+  const [channels, percent] = CHANGED_TINT!.slice(isDark ? 3 : 1);
+  const hex = channels!.split(' ').map((value) => Number(value).toString(16).padStart(2, '0'));
+  return mix(`#${hex.join('')}`, background, Number(percent) / 100);
+}
+
+/** 元の比が 4.52 で、どの色を重ねても 4.5 を下回る。 */
+const NO_CONTRAST_TO_SPARE = new Set(['tokyo-night']);
+
+describe.each([
+  ['ライト', LIGHT, false],
+  ['ダーク', DARK, true],
+] as const)('%s テーマの変更の印', (_name, theme, isDark) => {
+  it.each(['fg', 'fg-muted', 'accent'])('%s on 印の背景が 4.5:1 以上', (name) => {
+    const tint = changedTint(theme.get('bg')!, isDark);
+    const ratio = contrast(theme.get(name)!, tint);
+    expect(ratio, `${name} on ${tint} = ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(TEXT_MIN);
+  });
+});
+
+describe('配色ごとの変更の印', () => {
+  it.each(Object.entries(PRESETS))('%s の本文が印の背景の上で 4.5:1 以上', (id, preset: Preset) => {
+    if (NO_CONTRAST_TO_SPARE.has(id)) return;
+    for (const isDark of [false, true]) {
+      if (preset.scheme === (isDark ? 'light' : 'dark')) continue;
+      const { fg, bg } = preset.colors;
+      const pick = (color: typeof fg): string => (typeof color === 'string' ? color : color[isDark ? 1 : 0]);
+      // 配色が元から 4.5 に届かない場合は、印の影響ではない。
+      if (contrast(pick(fg), pick(bg)) < TEXT_MIN) continue;
+      expect(contrast(pick(fg), changedTint(pick(bg), isDark))).toBeGreaterThanOrEqual(TEXT_MIN);
+    }
   });
 });
 
