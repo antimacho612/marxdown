@@ -2,7 +2,7 @@ import { untrack } from 'svelte';
 
 import { reloadTree } from '@/features/explorer';
 import { enabledSyntax, settingsStore } from '@/features/settings';
-import { liveRender } from '@/features/workspace';
+import { changeTracker, liveRender } from '@/features/workspace';
 import { debounce } from '@/lib/debounce';
 import type { Settings } from '@/platform';
 
@@ -50,6 +50,14 @@ export function watchExcluded(): () => void {
       const isFirstRun = previous === null;
       previous = excluded;
       if (!isFirstRun) untrack(() => void reloadTree());
+    });
+  });
+}
+
+export function watchHighlightChanges(): () => void {
+  return $effect.root(() => {
+    $effect(() => {
+      if (!settingsStore.values['preview.highlightChanges']) untrack(() => changeTracker.clear());
     });
   });
 }

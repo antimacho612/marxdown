@@ -159,6 +159,15 @@ export const ja = {
     ignoreAction: '無視',
   },
 
+  changes: {
+    count: (n: number) => `変更 ${n}か所`,
+    position: (n: number, total: number) => `変更 ${n} / ${total}`,
+    next: '次の変更へ移動',
+    previous: '前の変更へ移動',
+    clear: '変更の印を消す',
+    removed: 'ここにあった内容が削除されました',
+  },
+
   save: {
     failed: '保存できませんでした',
     conflict: '保存できませんでした。ファイルが外部で変更されています',

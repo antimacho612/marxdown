@@ -62,6 +62,10 @@ export const jaSettings = {
     description:
       '段落の中の改行を、そのまま改行として表示します。オフにすると、空行で区切るまでは 1 行につながります。',
   },
+  highlightChanges: {
+    label: '変更の印',
+    description: 'ファイルがほかのアプリで書き換えられて読み直したとき、変わったブロックに背景色を付けます。',
+  },
   frontMatter: {
     label: 'Front Matter',
     description: '文書の先頭の --- で囲んだ YAML の見せ方を選びます。',

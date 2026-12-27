@@ -157,6 +157,7 @@ export type Settings = { theme: Theme,
 "preview.fontFamily": string,
 "preview.fontSize": number,
 "preview.frontMatter": FrontMatterStyle,
+"preview.highlightChanges": boolean,
 "preview.lineHeight": number,
 /**
  * 単位は `ch`。

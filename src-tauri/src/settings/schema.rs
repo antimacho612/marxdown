@@ -226,6 +226,7 @@ settings! {
     "preview.fontFamily" => preview_font_family: String = String::new(), Text;
     "preview.fontSize" => preview_font_size: f64 = 16.0, Number(8.0..=72.0);
     "preview.frontMatter" => preview_front_matter: FrontMatterStyle = FrontMatterStyle::Table, Choice;
+    "preview.highlightChanges" => preview_highlight_changes: bool = true, Toggle;
     "preview.lineHeight" => preview_line_height: f64 = 1.75, Number(1.0..=3.0);
     /// 単位は `ch`。
     "preview.maxWidth" => preview_max_width: f64 = 72.0, Number(20.0..=200.0);

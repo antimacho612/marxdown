@@ -18,7 +18,7 @@ import { runCommand } from '@/lib/commands';
 import { requestIdle } from '@/lib/idle';
 import type { Bootstrap, OpenRequest, Platform } from '@/platform';
 
-import { watchExcluded, watchRenderSettings } from '../watch-settings.svelte';
+import { watchExcluded, watchHighlightChanges, watchRenderSettings } from '../watch-settings.svelte';
 import { installWindowState, reportSnapLayoutsTarget } from '../window';
 import { installDrop } from './drop';
 
@@ -47,6 +47,7 @@ export function afterReady(platform: Platform, bootstrap: Bootstrap | null, keep
   keep(installSettingsWatch());
   keep(installWindowState());
   keep(watchRenderSettings());
+  keep(watchHighlightChanges());
   keep(watchExcluded());
   // 復元の途中の状態を保存しないよう、復元の後に購読する。
   keep(watchSession());

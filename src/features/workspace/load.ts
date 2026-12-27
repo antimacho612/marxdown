@@ -71,6 +71,7 @@ export async function openDocument(
 
   const isShown = navigation.commit();
   stashShown(session);
+  recordReplacement(session, payload, options);
 
   if (options.history !== false && payload.path !== null) session.history.push(payload.path, scrollTopOf(session));
   if (options.scrollTop !== undefined) session.scrollTop = options.scrollTop;
@@ -92,6 +93,7 @@ export async function openDocument(
     if (!isShown()) return 'superseded';
     traceMark(options, 'T7', `${first.blocks.length} blocks, parse=${first.parseMs.toFixed(1)}ms`);
 
+    if (head === null) session.seen.attach(content, first.blocks);
     const baseDir = dirOf(payload.path ?? '');
     let rendered = await previewSurface.render(first, { mode: 'replace', owner: session, baseDir, landing });
     if (!isShown()) return 'superseded';
@@ -112,6 +114,7 @@ export async function openDocument(
       await nextTask();
       parsed = await parser.parse(content, parseOptions);
       if (!isShown()) return 'superseded';
+      session.seen.attach(content, parsed.blocks);
       rendered = await previewSurface.render(parsed, { mode: 'extend', owner: session, baseDir });
       if (!isShown()) return 'superseded';
       publishText(parsed);
@@ -214,7 +217,24 @@ function stashShown(next: DocumentSession): void {
   if (session === next || session.closed || session.meta === null) return;
 
   session.scrollTop = scrollTopOf(session);
-  session.text = session.isDirty || session.meta.path === null ? getDocumentText() : null;
+  const text = getDocumentText();
+  session.text = session.isDirty || session.meta.path === null ? text : null;
+  session.seen.record({ text, byOthers: false });
+  session.seen.dropBlocks();
+}
+
+/** 本文を差し替える前に呼ぶ。別のファイルを開く場合は、前の内容と比べない。 */
+function recordReplacement(session: DocumentSession, payload: StoredPayload, options: LoadOptions): void {
+  const { seen, meta } = session;
+  const { path, content } = payload;
+  if (meta?.path !== path && content !== seen.latest) {
+    seen.reset();
+    session.changes = null;
+  } else if (shown.session === session && !session.closed) {
+    seen.record({ text: getDocumentText(), byOthers: false });
+  }
+  // 文字コードを選び直したときの違いは、ファイルの変更ではない。
+  seen.record({ text: content, byOthers: options.encoding === undefined });
 }
 
 export function externalOpenActions(path: string): NoticeAction[] {

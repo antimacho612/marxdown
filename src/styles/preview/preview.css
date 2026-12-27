@@ -693,3 +693,56 @@ pre.mx-front-matter {
   margin-left: 0.35em;
   text-decoration: none;
 }
+
+/* アプリからの合図のため、配色には追従させない（ADR-0015 §2）。GitHub Alerts と検索の一致のどちらとも異なる色にする。 */
+.mx-preview {
+  --mx-color-changed: light-dark(#008a85, #00b8b0);
+  --mx-changed-tint: light-dark(rgb(0 208 198 / 13%), rgb(0 160 154 / 13%));
+  --mx-changed-bleed: var(--mx-space-3);
+}
+
+/* NOTE: 本文の位置を変えず、要素が元から持つ背景と罫線も残すため、背景画像と影で塗る。 */
+.mx-content [data-mx-changed] {
+  background-image: linear-gradient(var(--mx-changed-tint), var(--mx-changed-tint));
+  box-shadow:
+    calc(-1 * var(--mx-changed-bleed)) 0 var(--mx-changed-tint),
+    var(--mx-changed-bleed) 0 var(--mx-changed-tint);
+}
+
+/* 固定した見出しは不透明な背景を持つため、重ねて塗る。 */
+.mx-content [data-mx-changed] thead th {
+  background-image: linear-gradient(var(--mx-changed-tint), var(--mx-changed-tint));
+}
+
+/* コードと GitHub Alerts は文字色のコントラストを保つため、水平線は高さが無いため、周りだけを塗る。 */
+.mx-content :is(pre, hr, .markdown-alert)[data-mx-changed] {
+  background-image: none;
+  box-shadow: 0 0 0 var(--mx-space-2) var(--mx-changed-tint);
+}
+
+.mx-content .mx-removed {
+  position: relative;
+  height: 0;
+  background: none;
+  box-shadow: none;
+  user-select: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--mx-space-4)) calc(-1 * var(--mx-changed-bleed)) auto;
+    height: var(--mx-space-2);
+    border-block-start: 2px dashed var(--mx-color-changed);
+  }
+}
+
+@media (forced-colors: active) {
+  .mx-content [data-mx-changed]:not(.mx-removed) {
+    outline: 2px solid Highlight;
+    outline-offset: var(--mx-space-1);
+  }
+
+  .mx-content .mx-removed::before {
+    border-color: Highlight;
+  }
+}

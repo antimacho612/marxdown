@@ -49,6 +49,7 @@ export const SETTINGS_SCHEMA: SettingsSchema = {
   "preview.fontFamily": {"kind":"string","default":""},
   "preview.fontSize": {"kind":"number","default":16,"min":8,"max":72},
   "preview.frontMatter": {"kind":"enum","values":["table","code","hidden"],"default":"table"},
+  "preview.highlightChanges": {"kind":"boolean","default":true},
   "preview.lineHeight": {"kind":"number","default":1.75,"min":1,"max":3},
   "preview.maxWidth": {"kind":"number","default":72,"min":20,"max":200},
   "preview.softBreak": {"kind":"boolean","default":false},

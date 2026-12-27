@@ -276,7 +276,7 @@ function lineOf(blocks: readonly string[]): number | null {
   return null;
 }
 
-function withoutLines(html: string): string {
+export function withoutLines(html: string): string {
   return html.replaceAll(LINE_ATTR, '$1"');
 }
 

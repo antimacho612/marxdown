@@ -9,10 +9,12 @@ import { DEFAULT_SETTINGS, type Settings } from '@/platform';
 
 const reloadTree = vi.fn(() => Promise.resolve());
 const renderNow = vi.fn(() => Promise.resolve());
+const clearMarks = vi.fn();
 
 vi.mock('@/features/workspace', async (importOriginal) => ({
   ...((await importOriginal()) as typeof WorkspaceFeature),
   liveRender: { renderNow: () => renderNow() },
+  changeTracker: { clear: () => clearMarks() },
 }));
 
 vi.mock('@/features/explorer', async (importOriginal) => ({
@@ -20,7 +22,7 @@ vi.mock('@/features/explorer', async (importOriginal) => ({
   reloadTree: () => reloadTree(),
 }));
 
-const { watchExcluded, watchRenderSettings } = await import('./watch-settings.svelte');
+const { watchExcluded, watchHighlightChanges, watchRenderSettings } = await import('./watch-settings.svelte');
 
 function change(patch: Partial<Settings>): void {
   settingsStore.values = { ...settingsStore.values, ...patch };
@@ -113,5 +115,18 @@ describe('watchExcluded', () => {
     stop();
 
     expect(reloadTree).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('watchHighlightChanges', () => {
+  it('OFF にしたときだけ、付いている印を消す', () => {
+    const stop = watchHighlightChanges();
+    flushSync();
+    change({ 'preview.fontSize': 21 });
+    expect(clearMarks).not.toHaveBeenCalled();
+
+    change({ 'preview.highlightChanges': false });
+    expect(clearMarks).toHaveBeenCalledTimes(1);
+    stop();
   });
 });
